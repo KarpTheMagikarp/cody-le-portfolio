@@ -420,8 +420,11 @@ body {
 :root.dark #bgVideo-night { opacity: 1; }
 
 
-/* the speaker is drawn black, so in dark mode it flips to white instead of leaning on a glow to show up */
-:root.dark #soundIcon { filter: invert(1); }
+/* hard pixel shadow instead of a soft glow, mostly so the pale sun holds up on the light bar.
+   the speaker is drawn black, so in dark mode it flips to white and keeps the same shadow */
+#darkIcon, #soundIcon { filter: drop-shadow(2px 2px 0 rgba(0,0,0,0.55)); }
+:root.dark #soundIcon { filter: invert(1) drop-shadow(2px 2px 0 rgba(0,0,0,0.55)); }
+.dock-icon { filter: drop-shadow(2px 2px 0 rgba(0,0,0,0.25)); }
 
 .app-window {
   transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease, filter 0.2s ease !important;
