@@ -99,8 +99,9 @@ body {
   pointer-events: none;
 }
 #topbar .left, #topbar .right { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }
-/* the toggles sit a little apart from the socials beside them */
-#soundToggle { margin-right: 6px; }
+/* settings, not links, so they stay unboxed and a divider sets them apart from the socials */
+.toggles { display: flex; align-items: center; gap: 14px; height: 28px; padding-right: 16px; margin-right: 4px; border-right: 2px solid rgba(17,17,17,0.35); }
+:root.dark .toggles { border-right-color: rgba(255,255,255,0.3); }
 #darkToggle, #soundToggle, .nav-link, .social-btn { pointer-events: auto; }
 #darkToggle, #soundToggle { margin-right: 4px; }
 
@@ -536,7 +537,7 @@ body {
     display: none !important;
   }
   /* the toggles live in here but sit fixed along the bottom on phones */
-  #topbar .right { display: contents !important; }
+  #topbar .right, #topbar .toggles { display: contents !important; }
 
   body:has(.app-window.open) #topbar {
     top: calc(env(safe-area-inset-top, 5px) + 10px) !important;
