@@ -7,8 +7,26 @@
   <meta name="description" content="Cody Le's portfolio. Tech art, tools and whatever else I've been building lately."/>
   <meta property="og:title" content="Cody's Workshop"/>
   <meta property="og:description" content="Cody Le's portfolio. Tech art, tools and whatever else I've been building lately."/>
+  <script>
+    // theme gets set before anything paints, and the matching still starts downloading first thing.
+    // waiting on script.js for this flashed the dark UI at light mode folks and fetched the wrong still
+    (function () {
+      var light = false;
+      try { light = localStorage.getItem("theme") === "light"; } catch (e) {}
+      document.documentElement.classList.toggle("dark", !light);
+      var still = document.createElement("link");
+      still.rel = "preload"; still.as = "image"; still.type = "image/webp"; still.fetchPriority = "high";
+      still.href = "assets/background/" + (light ? "day" : "night") + ".webp";
+      document.head.appendChild(still);
+    })();
+  </script>
   <link rel="preload" href="assets/fonts/dotgothic16.woff2" as="font" type="font/woff2" crossorigin/>
   <link rel="preload" href="assets/fonts/space-mono-400.woff2" as="font" type="font/woff2" crossorigin/>
+  <!-- the top bar and dock labels are bold, without this they swap in late and the buttons shift -->
+  <link rel="preload" href="assets/fonts/space-mono-700.woff2" as="font" type="font/woff2" crossorigin/>
+  <!-- just the DNS lookup, it's nearly free and a slow resolver was costing whole seconds before the trailer or demo -->
+  <link rel="dns-prefetch" href="https://www.youtube-nocookie.com"/>
+  <link rel="dns-prefetch" href="https://karpthemagikarp.github.io"/>
   <link rel="stylesheet" href="style.css"/>
   <script defer src="script.js"></script>
 </head>
@@ -25,6 +43,7 @@
       <div class="toggles">
         <button id="darkToggle" class="icon-btn" aria-pressed="true" aria-label="Dark mode" title="Toggle dark mode">
           <img id="darkIcon" src="assets/icons/moon.svg" alt=""/>
+          <script>if (!document.documentElement.classList.contains("dark")) darkIcon.src = "assets/icons/sun.svg";</script>
         </button>
         <button id="soundToggle" class="icon-btn" aria-pressed="false" aria-label="UI sounds" title="Toggle UI sounds">
           <img id="soundIcon" src="assets/icons/sound-off.svg" alt=""/>

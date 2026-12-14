@@ -75,6 +75,10 @@ body {
 }
 
 /* Backgrounds (day/night) */
+/* Safari before 17 can't read image-set with type(), and inside a variable that leaves no still at all */
+@supports not (background-image: image-set(url("x.webp") type("image/webp"))) {
+  :root { --img-bg-day: url("assets/background/day.jpg"); --img-bg-night: url("assets/background/night.jpg"); }
+}
 #bg {
   position: absolute; inset: 0;
   z-index: 0; pointer-events: none;
@@ -535,8 +539,10 @@ body {
   .bgvideo, #bg { transform: scale(1.08) !important; }
 }
 
-:root:not(.dark) #bgVideo-day { opacity: 1; }
-:root.dark #bgVideo-night { opacity: 1; }
+:root:not(.dark) #bgVideo-day.live { opacity: 1; }
+:root.dark #bgVideo-night.live { opacity: 1; }
+/* the scene you switched away from stays up until the new still has decoded, so a toggle never drops to black */
+.bgvideo.live.hold { opacity: 1; }
 
 
 /* hard pixel shadow instead of a soft glow, mostly so the pale sun holds up on the light bar.

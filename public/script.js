@@ -1,8 +1,17 @@
 (function () {
   const root = document.documentElement;
 
-  const storedTheme = localStorage.getItem("theme");
-  root.classList.toggle("dark", storedTheme !== "light");
+  // Safari with site data blocked throws on any localStorage touch, which used to take the whole script down with it
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch {} }
+  };
+  root.classList.toggle("dark", store.get("theme") !== "light");
+
+  // Save-Data or a 2g connection skips the extras nobody asked for yet (the hidden trailer player, the other scene's
+  // loop). only Chromium reports this, everywhere else it's just false
+  const net = navigator.connection;
+  const lean = !!(net && (net.saveData || /2g/.test(net.effectiveType)));
 
   const home        = document.getElementById("home");
   const launchers   = Array.from(document.querySelectorAll(".launch[data-app]"));
@@ -17,7 +26,7 @@
   const darkOffEl = document.getElementById("sfxDarkOff");
   const failEl    = document.getElementById("sfxFail");
 
-  let sfxOn = localStorage.getItem("sfx") === "on";
+  let sfxOn = store.get("sfx") === "on";
   if (clickEl)   clickEl.volume   = 0.35;
   if (darkOnEl)  darkOnEl.volume  = 0.5;
   if (darkOffEl) darkOffEl.volume = 0.5;
@@ -86,15 +95,21 @@
 
   darkToggle?.addEventListener("click", () => {
     const nowDark = root.classList.toggle("dark");
-    localStorage.setItem("theme", nowDark ? "dark" : "light");
+    store.set("theme", nowDark ? "dark" : "light");
     setDarkIconByTheme();
+    // the scene being left holds until the new still can actually paint, a cold switch on slow wifi was seconds of black
+    const leaving = Object.values(videos).find((v) => v && v !== wantedVideo() && v.classList.contains("live"));
+    leaving?.classList.add("hold");
+    const still = new Image();
+    still.src = stillFor(nowDark);
+    still.decode().catch(() => {}).then(() => { leaving?.classList.remove("hold"); setTimeout(syncVideos, 450); });
     crossfadeVideos();
     SFX.darkToggle(nowDark);
   });
   soundToggle?.addEventListener("click", () => {
     sfxOn = !sfxOn;
     loadSfx();
-    localStorage.setItem("sfx", sfxOn ? "on" : "off");
+    store.set("sfx", sfxOn ? "on" : "off");
     setSoundToggleVisual();
     if (sfxOn) SFX.click();
   });
@@ -225,7 +240,9 @@
     stack.push(app);
     raise(app);
     growFrom(win, x, y);
+    hurry(app);
     if (app === "armyofone") bootDemo(win);
+    if (app === "projects") warmTrailers();
   }
 
   // the demo is the real ArmyOfOne UI served off GitHub Pages, so it stays in sync with the repo.
@@ -484,6 +501,8 @@
   let fadingOut = null;
   let fadeTimer = 0;
 
+  const stillFor = (dark) => `assets/background/${dark ? "night" : "day"}.webp`;
+
   function wantedVideo() {
     if (calm()) return null;
     return root.classList.contains("dark") ? videos.night : videos.day;
@@ -503,7 +522,7 @@
         v.muted = true;
         warm(v);
         if (v.paused) v.play()?.catch(() => {});
-      } else if (v !== fadingOut && !v.paused) {
+      } else if (v !== fadingOut && !v.classList.contains("hold") && !v.paused) {
         v.pause();
       }
     });
@@ -522,12 +541,24 @@
     if (!v) return;
     // mobile Safari pauses muted background video on its own whim, so keep nudging the visible one back on
     ["pause", "stalled", "suspend", "emptied"].forEach((ev) => v.addEventListener(ev, () => setTimeout(syncVideos, 0)));
-    v.addEventListener("canplaythrough", () => {
-      if (v !== wantedVideo()) return;
-      // the other scene waits a few seconds first, so it never competes with the page or a window being opened
-      setTimeout(() => Object.values(videos).forEach((o) => o && o !== v && warm(o)), 4000);
+    // only shown once a real frame is on screen, so it fades in over the still instead of popping, and a loop that
+    // never arrives (or a phone in low power mode that won't autoplay) just leaves the still up.
+    // the timeout is there in case a browser skips frame callbacks for a see-through video
+    v.addEventListener("playing", () => {
+      if (v.classList.contains("live")) return;
+      const show = () => v.classList.add("live");
+      v.requestVideoFrameCallback?.(show);
+      setTimeout(show, 300);
+    });
+    // the other scene only comes down once this one's fully in, so it never eats the bandwidth the visible one plays from
+    v.addEventListener("progress", () => {
+      if (v !== wantedVideo() || lean || !v.duration || !v.buffered.length) return;
+      if (v.buffered.end(v.buffered.length - 1) >= v.duration - 0.5) warmOther();
     });
   });
+  const warmOther = () => Object.values(videos).forEach((o) => o && o !== wantedVideo() && warm(o));
+  // reaching for the toggle is a good sign they're about to want it
+  darkToggle?.addEventListener("pointerenter", () => lean || warmOther(), { once: true });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) syncVideos(); });
   ["pointerdown", "keydown", "touchstart"].forEach((ev) => window.addEventListener(ev, syncVideos, { once: true, passive: true }));
   setInterval(syncVideos, 5000);
@@ -573,20 +604,47 @@
   }));
 
   // the windows' pictures (photos, stickers, the trailer and its player, the Buster clip, Link and the cucco) all come
-  // down quietly right after the page is up, so opening a window shows everything at once, like it was always
-  // there. they still wait for the page first, so they never slow the first paint
+  // down quietly once the page is up, so opening a window shows everything at once, like it was always there.
+  // one window's worth at a time, likeliest first. all at once froze the background loop for a couple seconds
   const sheets = ["assets/stickers/cucco.png", "assets/stickers/link-net.png"];
-  function fetchTheRest() {
-    document.querySelectorAll('.app-window img[loading="lazy"]').forEach((img) => { img.loading = "eager"; });
+  const got = (src) => new Promise((done) => Object.assign(new Image(), { onload: done, onerror: done, src }));
+  const eager = (sel) => Promise.all([...document.querySelectorAll(sel)].map((img) => {
+    if (img.loading === "lazy") img.loading = "eager";
+    if (img.complete) return null;
+    return new Promise((done) => ["load", "error"].forEach((ev) => img.addEventListener(ev, done, { once: true })));
+  }));
+  let fetching = false;
+  async function fetchTheRest() {
+    if (fetching) return;
+    fetching = true;
+    await Promise.all([eager("#win-about img, #win-links img"), ...sheets.map(got)]);
+    document.querySelector(".chase-layer")?.classList.add("ready");
+    await eager("#win-projects img, #win-contact img");
     document.querySelectorAll("video.row-thumb").forEach((v) => { v.preload = "auto"; });
-    warmTrailers();
-    const layer = document.querySelector(".chase-layer");
-    Promise.all(sheets.map((src) => new Promise((done) => Object.assign(new Image(), { onload: done, onerror: done, src }))))
-      .then(() => layer?.classList.add("ready"));
+    await got(stillFor(!root.classList.contains("dark")));
+    if (!lean) warmTrailers();
   }
-  const whenIdle = window.requestIdleCallback || ((fn) => setTimeout(fn, 300));
-  if (document.readyState === "complete") whenIdle(fetchTheRest);
-  else window.addEventListener("load", () => whenIdle(fetchTheRest), { once: true });
+  // a window someone's heading for jumps the line
+  function hurry(app) {
+    document.querySelectorAll(`#win-${app} img[loading="lazy"]`).forEach((img) => { img.fetchPriority = "high"; img.loading = "eager"; });
+  }
+  launchers.forEach((btn) => ["pointerenter", "focus", "touchstart"].forEach((ev) => btn.addEventListener(ev, () => hurry(btn.dataset.app), { once: true, passive: true })));
+  // the demo's a whole page off GitHub, so hovering its button gets it started early
+  const demoBtn = document.querySelector('.launch[data-app="armyofone"]');
+  ["pointerenter", "focus"].forEach((ev) => demoBtn?.addEventListener(ev, () => lean || bootDemo(winFor("armyofone")), { once: true }));
+
+  // kicks off once the visible loop has a few seconds banked so it never stutters, or after 5s no matter what.
+  // reduced motion has no loop, so that just waits on the page
+  const loop = wantedVideo();
+  const banked = () => loop.buffered.length && loop.buffered.end(loop.buffered.length - 1) - loop.currentTime >= 6;
+  if (!loop) {
+    if (document.readyState === "complete") fetchTheRest();
+    else window.addEventListener("load", fetchTheRest, { once: true });
+  } else {
+    loop.addEventListener("progress", () => banked() && fetchTheRest());
+    loop.addEventListener("error", fetchTheRest, true);
+    setTimeout(fetchTheRest, 5000);
+  }
 
   // project thumbnails that are little videos only download and play while you can actually see them
   const seen = new IntersectionObserver((entries) => entries.forEach(({ target, isIntersecting }) => {
