@@ -414,10 +414,7 @@
   });
 
   // both videos run during the 0.4s crossfade so the switch stays seamless, then the hidden one parks.
-  // it still buffers in the background once the visible one is ready, so the first switch isn't a cold start.
-  // neither starts downloading until the page itself has loaded: the posters cover the wait, and megabytes of
-  // background were holding up the project photos and the trailer on slower connections
-  let pageReady = document.readyState === "complete";
+  // it still buffers in the background once the visible one is ready, so the first switch isn't a cold start
   const videos = { day: document.getElementById("bgVideo-day"), night: document.getElementById("bgVideo-night") };
   let fadingOut = null;
   let fadeTimer = 0;
@@ -428,7 +425,7 @@
   }
 
   function warm(v) {
-    if (!pageReady || v.preload === "auto") return;
+    if (v.preload === "auto") return;
     v.preload = "auto";
     v.load();
   }
@@ -440,7 +437,7 @@
       if (v === want) {
         v.muted = true;
         warm(v);
-        if (v.paused && pageReady) v.play()?.catch(() => {});
+        if (v.paused) v.play()?.catch(() => {});
       } else if (v !== fadingOut && !v.paused) {
         v.pause();
       }
@@ -462,20 +459,28 @@
     ["pause", "stalled", "suspend", "emptied"].forEach((ev) => v.addEventListener(ev, () => setTimeout(syncVideos, 0)));
     v.addEventListener("canplaythrough", () => {
       if (v !== wantedVideo()) return;
-      // the other scene waits a few more seconds on top of that, so it never competes with a window being opened
+      // the other scene waits a few seconds first, so it never competes with the page or a window being opened
       setTimeout(() => Object.values(videos).forEach((o) => o && o !== v && warm(o)), 4000);
     });
   });
-  const ready = () => { if (!pageReady) { pageReady = true; syncVideos(); } };
-  window.addEventListener("load", ready, { once: true });
-  // in case something on the page hangs and load never fires
-  setTimeout(ready, 8000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) syncVideos(); });
   ["pointerdown", "keydown", "touchstart"].forEach((ev) => window.addEventListener(ev, syncVideos, { once: true, passive: true }));
   setInterval(syncVideos, 5000);
   syncVideos();
 
-  // swap the trailer's thumbnail for the real player on click, autoplaying so it's still one press
+  // swap the trailer's thumbnail for the real player on click, autoplaying so it's still one press.
+  // reaching for it opens the connections to YouTube early, which takes a chunk off the wait after the click
+  let ytWarm = false;
+  const warmYouTube = () => {
+    if (ytWarm) return;
+    ytWarm = true;
+    ["https://www.youtube-nocookie.com", "https://www.google.com", "https://i.ytimg.com"].forEach((href) => {
+      document.head.append(Object.assign(document.createElement("link"), { rel: "preconnect", href }));
+    });
+  };
+  document.querySelectorAll(".yt-lite").forEach((btn) => {
+    ["pointerenter", "focus", "touchstart"].forEach((ev) => btn.addEventListener(ev, warmYouTube, { once: true, passive: true }));
+  });
   document.querySelectorAll(".yt-lite").forEach((btn) => btn.addEventListener("click", () => {
     const frame = document.createElement("iframe");
     frame.src = `https://www.youtube-nocookie.com/embed/${btn.dataset.video}?autoplay=1`;
