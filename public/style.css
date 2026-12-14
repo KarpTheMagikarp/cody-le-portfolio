@@ -10,6 +10,10 @@
   --img-bg-day: url("assets/background/day.jpg");
   --img-bg-night: url("assets/background/night.jpg");
 
+  /* ArmyOfOne's glove as the one cursor for the whole site. 3 1 is its
+     fingertip, and a browser that can't take image-set keeps its own arrow */
+  --glove: image-set(url("assets/cursor/glove.png") 1x, url("assets/cursor/glove@2x.png") 2x) 3 1, auto;
+
   --titlebar-h: 48px;
   --titlebar-font: 18px;
   --btn-size: 28px;
@@ -44,6 +48,8 @@
 }
 
 html, body { height: 100%; }
+html, a, button, select, label { cursor: var(--glove); }
+input, textarea { cursor: text; }
 body {
   margin: 0;
   font-family: 'DotGothic16', sans-serif;
@@ -100,7 +106,7 @@ body {
 .icon-btn {
   appearance: none; -webkit-appearance: none;
   background: transparent; border: 0; padding: 0; margin: 0; box-shadow: none;
-  display: inline-grid; place-items: center; cursor: pointer;
+  display: inline-grid; place-items: center; cursor: var(--glove);
   font-size: 24px; line-height: 1; color: inherit;
 }
 .icon-btn img { width: 22px; height: 22px; display: block; }
@@ -115,7 +121,7 @@ body {
   font-family: 'Space Mono', monospace;
   font-weight: 700; color: #111;
   padding: var(--nav-pad-y) var(--nav-pad-x);
-  cursor: pointer; font-size: var(--nav-font);
+  cursor: var(--glove); font-size: var(--nav-font);
 }
 .nav-link:active { transform: translate(1px,1px); box-shadow: 2px 2px 0 rgba(0,0,0,0.28); }
 .nav-link:focus-visible, .social-btn:focus-visible, .btn:focus-visible, #buddy:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -181,9 +187,8 @@ body {
   height: var(--titlebar-h); padding: 8px 12px;
   background: var(--accent); color: #fff;
   font-family: 'Space Mono', monospace; font-size: var(--titlebar-font);
-  cursor: grab;
+  cursor: var(--glove);
 }
-.titlebar:active { cursor: grabbing; }
 .titlebar.drag-handle { touch-action: none; }
 .titlebar .controls { display: inline-flex; gap: 8px; }
 
@@ -194,7 +199,7 @@ body {
   border: 2px solid rgba(17,17,17,0.6);
   background: #fff; color: #111;
   font-family: 'Space Mono', monospace;
-  font-size: 16px; line-height: 1; cursor: pointer;
+  font-size: 16px; line-height: 1; cursor: var(--glove);
   box-shadow: 2px 2px 0 rgba(0,0,0,0.28); border-radius: 4px;
 }
 .btn:active { transform: translate(1px,1px); box-shadow: 1px 1px 0 rgba(0,0,0,0.28); }
@@ -209,7 +214,7 @@ body {
   position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
   width: clamp(300px, 38vw, 520px); background: var(--paper); text-align: center;
 }
-#home .titlebar { cursor: default; }
+#home .titlebar { cursor: var(--glove); }
 .hello { font-size: 30px; margin: 8px 0 0; text-shadow: 0 2px 0 rgba(17,17,17,0.07); }
 .hello .name { color: #7B4F2E; }
 :root.dark .hello .name { color: #30e86a; }
@@ -223,7 +228,7 @@ body {
   background: #f3daba; box-shadow: 3px 3px 0 rgba(0,0,0,0.28);
   display: grid; place-items: center;
   font-family: 'Space Mono', monospace; font-weight: 700; font-size: 18px;
-  color: #111; cursor: pointer; transition: transform .05s; image-rendering: pixelated;
+  color: #111; cursor: var(--glove); transition: transform .05s; image-rendering: pixelated;
 }
 .icon:active { transform: translate(1px,1px); box-shadow: 2px 2px 0 rgba(0,0,0,0.28); }
 
@@ -346,7 +351,7 @@ body {
 .banner { margin: 14px 0; font-family: 'Space Mono', monospace; font-size: 14px; font-weight: 700; }
 .banner--top { margin: 0 0 18px; padding: 10px 12px; background: rgba(139,94,52,0.14); }
 :root.dark .banner--top { background: rgba(255,255,255,0.07); }
-.link-btn { all: unset; cursor: pointer; font-weight: 700; text-decoration: underline; }
+.link-btn { all: unset; cursor: var(--glove); font-weight: 700; text-decoration: underline; }
 .link-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .skills { display: grid; gap: 12px; margin: 22px 0 4px; }
 .skill-row { display: grid; grid-template-columns: 72px 1fr; align-items: center; gap: 12px; }
@@ -373,7 +378,7 @@ body {
   width: 64px; height: 64px; padding: 6px;
   border: 3px solid rgba(17,17,17,0.6);
   background: #f3daba; box-shadow: 3px 3px 0 rgba(0,0,0,0.28);
-  cursor: pointer;
+  cursor: var(--glove);
 }
 #buddy .buddy-media {
   width: 100%;
@@ -458,9 +463,9 @@ body {
 .app-window.tucked {
   z-index: 150;
   filter: brightness(0.75) saturate(0.85);
-  cursor: pointer;
+  cursor: var(--glove);
 }
-.app-window.tucked .titlebar { cursor: pointer; }
+.app-window.tucked .titlebar { cursor: var(--glove); }
 
 .app-window.closing {
   transform: scale(0.95) !important;
