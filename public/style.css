@@ -535,19 +535,35 @@ body {
     box-sizing: border-box !important;
   }
 
+  /* folder tabs. 38px tall so they land exactly on the window's top edge at
+     +48, and no drop shadow, which was poking down into the window */
   body:has(.app-window.open) .nav-link {
     display: block !important;
     flex: 1 !important;
+    height: 38px !important;
+    line-height: 36px !important;
     text-align: center !important;
-    background: var(--topbar-bg) !important;
+    background: var(--window) !important;
     border: 2px solid var(--topbar-border) !important;
     border-bottom: none !important;
     border-radius: 8px 8px 0 0 !important;
-    padding: 10px 2px !important;
+    padding: 0 2px !important;
     font-size: 13px !important;
     color: var(--ink) !important;
     text-decoration: none !important;
     box-sizing: border-box !important;
+    box-shadow: none !important;
+    transform: none !important;
+  }
+  /* the open window's tab is the same paper and runs 2px further down over
+     the window's border, so the two read as one piece */
+  body:has(#win-about.open) .nav-link[data-app=about],
+  body:has(#win-projects.open) .nav-link[data-app=projects],
+  body:has(#win-contact.open) .nav-link[data-app=contact],
+  body:has(#win-links.open) .nav-link[data-app=links] {
+    height: 40px !important;
+    margin-bottom: -2px !important;
+    background: var(--paper) !important;
   }
 
   .app-window.open {
@@ -588,8 +604,8 @@ body {
     flex-grow: 1 !important;
     overflow-y: auto !important;
     padding: 0 15px 20px 15px !important;
-    font-size: 15px !important;
-    line-height: 1.5 !important;
+    font-size: 16px !important;
+    line-height: 1.6 !important;
   }
 
   #darkToggle, #soundToggle, #buddy {
