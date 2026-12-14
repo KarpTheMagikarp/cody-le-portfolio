@@ -189,17 +189,19 @@
               <label for="message">Message</label>
               <textarea id="message" name="message" rows="8" required placeholder="Write your message here..."></textarea>
             </div>
-            <div class="form-row captcha">
-              <label id="captchaLabel" for="captchaAnswer">Prove you’re human:</label>
-              <div class="captcha-box">
-                <span id="captchaQuestion">What is 3 + 4?</span>
-                <input id="captchaAnswer" type="text" inputmode="numeric" required/>
+            <div class="form-row robot-check">
+              <p id="robotQ" aria-live="polite">Hello are you a robot?</p>
+              <div class="robot-btns">
+                <button type="button" class="btn btn--primary" data-robot="yes" aria-pressed="false">Yes I am</button>
+                <button type="button" class="btn btn--primary" data-robot="no" aria-pressed="false">Nah</button>
               </div>
             </div>
+            <!-- Formspree's honeypot: people never see it, bots fill it in and get dropped -->
+            <input type="text" name="_gotcha" class="honeypot" tabindex="-1" autocomplete="off" aria-hidden="true"/>
             <div class="form-actions">
               <button type="submit" class="btn btn--primary">Send</button>
             </div>
-            <p class="form-note">After passing the CAPTCHA, your message will be sent directly to my inbox.</p>
+            <p class="form-note">Once you let me know you're not a robot, your message goes straight to my inbox.</p>
           </form>
         </div>
       </div>

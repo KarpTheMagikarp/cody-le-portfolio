@@ -201,7 +201,6 @@
     stack.push(app);
     raise(app);
     growFrom(win, x, y);
-    if (app === "contact") initCaptcha();
     if (app === "armyofone") bootDemo(win);
   }
 
@@ -338,19 +337,24 @@
   });
 
   const form = document.getElementById("contactForm");
-  const captchaQ = document.getElementById("captchaQuestion");
-  const captchaA = document.getElementById("captchaAnswer");
+  const robotQ = document.getElementById("robotQ");
+  const robotRow = robotQ?.closest(".robot-check");
+  const ASK = "Hello are you a robot?";
 
-  const rand = (n, m) => Math.floor(Math.random() * (m - n + 1)) + n;
-  let captchaAnswer = null;
-  function initCaptcha() {
-    if (!captchaQ || !captchaA) return;
-    const a = rand(2, 9), b = rand(2, 9);
-    captchaAnswer = a + b;
-    captchaQ.textContent = `What is ${a} + ${b}?`;
-    captchaA.value = "";
+  // only a friendly speed bump, the real spam filtering is Formspree's plus the honeypot field
+  let robot = null;
+  function setRobot(answer) {
+    robot = answer;
+    robotRow?.querySelectorAll("[data-robot]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.robot === answer)));
+    if (robotQ) robotQ.textContent = answer === "yes" ? "Ah dang it's a robot" : ASK;
   }
-  initCaptcha();
+  robotRow?.querySelectorAll("[data-robot]").forEach((b) => b.addEventListener("click", () => setRobot(b.dataset.robot)));
+
+  function nudge(el) {
+    el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake");
+    wait(400).then(() => el.classList.remove("shake"));
+    SFX.fail();
+  }
 
   // sits on top of the contact window, so it lives outside the one-window state
   function openSuccess() {
@@ -372,7 +376,7 @@
     e.preventDefault();
     const val = (id) => (document.getElementById(id).value || "").trim();
     if (!val("name") || !val("email") || !val("subject") || !val("message")) { alert("Please fill out all fields."); return; }
-    if (String(captchaAnswer) !== (captchaA.value || "").trim()) { alert("CAPTCHA incorrect. Please try again."); initCaptcha(); return; }
+    if (robot !== "no") return nudge(robotRow);
 
     // Formspree takes the form as-is and mails it to me, JSON accept header so it doesn't redirect the page
     fetch(form.action, { method: "POST", headers: { "Accept": "application/json" }, body: new FormData(form) })
@@ -383,7 +387,7 @@
         }
         openSuccess();
         form.reset();
-        initCaptcha();
+        setRobot(null);
       })
       .catch((err) => alert("Sorry, your message could not be sent right now.\n\n" + err.message));
   });

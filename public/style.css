@@ -257,9 +257,11 @@ body {
 :root.dark .links-card a:hover { filter: brightness(1.1); }
 
 /* CAPTCHA */
-.captcha .captcha-box { display: flex; align-items: center; gap: 8px; }
-.captcha .captcha-box input { flex: 1; min-width: 0; }
-.captcha #captchaQuestion { display: inline-block; min-width: 120px; font-weight: 700; }
+.robot-check p { margin: 0; font-weight: 700; }
+.robot-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+.robot-btns .btn[aria-pressed="true"] { background: #f3daba; transform: translate(1px, 1px); box-shadow: 2px 2px 0 rgba(0,0,0,0.28); }
+.robot-check.shake { animation: shake 0.4s linear; }
+.honeypot { display: none; }
 .form-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-bottom: 10px; }
 .form-row input, .form-row textarea {
   border: 3px solid rgba(17,17,17,0.85); border-radius: 0;
@@ -424,6 +426,10 @@ body {
 /* hard pixel shadow instead of a soft glow, mostly so the pale sun holds up on the light bar.
    the speaker is drawn black, so in dark mode it flips to white and keeps the same shadow */
 #darkIcon, #soundIcon { filter: drop-shadow(2px 2px 0 rgba(0,0,0,0.55)); }
+/* the pale sun gets a 1px outline too, it's yellow on a cream bar otherwise */
+:root:not(.dark) #darkIcon {
+  filter: drop-shadow(1px 0 0 #3b2a14) drop-shadow(-1px 0 0 #3b2a14) drop-shadow(0 1px 0 #3b2a14) drop-shadow(0 -1px 0 #3b2a14) drop-shadow(2px 2px 0 rgba(0,0,0,0.45));
+}
 :root.dark #soundIcon { filter: invert(1) drop-shadow(2px 2px 0 rgba(0,0,0,0.55)); }
 .dock-icon { filter: drop-shadow(2px 2px 0 rgba(0,0,0,0.25)); }
 
