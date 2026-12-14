@@ -1,21 +1,16 @@
-# cody-Portfolio
+# cody-le-portfolio
 
-My portfolio, pretty much a little retro OS you can click around in. Live at [codyle.vercel.app](https://codyle.vercel.app).
+**My professional/personal portfolio, meant to be a fun way to know a little
+bit about me or to connect on future projects together.**
 
-It's plain HTML, CSS and JavaScript with no build step. Apps open in windows you can stack and drag around, clicking the desktop tucks them all under the dock, and the contact form goes through Formspree.
+You can check it out for yourself live at [codyle.vercel.app](https://codyle.vercel.app).
+If you want to work on something together or just say hi, there's a contact
+form on the site that sends straight to my inbox. Enjoy!
 
-## Running it locally
+## Built with
 
-Serve the `public` folder with anything, for example:
-
-```
-cd public
-python -m http.server 8000
-```
-
-Then open http://localhost:8000. That's it!
-
-Deploys go through Vercel. `npm run dev` works too if you have the Vercel CLI.
+Plain HTML, CSS and JavaScript, no frameworks or build step. It's hosted on
+Vercel and the contact form goes through Formspree.
 
 ## License
 
