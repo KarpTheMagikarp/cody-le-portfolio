@@ -132,7 +132,9 @@
     const pad = 12;
     const h = home.getBoundingClientRect();
     const w = win.getBoundingClientRect();
-    win.style.top  = Math.min(window.innerHeight - w.height - pad, h.bottom + pad) + "px";
+    // never above the top bar, short screens would otherwise tuck the titlebar under it
+    const minTop = document.getElementById("topbar").getBoundingClientRect().bottom + pad;
+    win.style.top  = Math.max(minTop, Math.min(window.innerHeight - w.height - pad, h.bottom + pad)) + "px";
     win.style.left = clamp(h.left + (h.width - w.width) / 2, pad, window.innerWidth - w.width - pad) + "px";
   }
 

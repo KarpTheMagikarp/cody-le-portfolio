@@ -258,8 +258,9 @@ body {
 
 /* CAPTCHA */
 .captcha .captcha-box { display: flex; align-items: center; gap: 8px; }
+.captcha .captcha-box input { flex: 1; min-width: 0; }
 .captcha #captchaQuestion { display: inline-block; min-width: 120px; font-weight: 700; }
-.form-row { display: grid; gap: 6px; margin-bottom: 10px; }
+.form-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-bottom: 10px; }
 .form-row input, .form-row textarea {
   border: 3px solid rgba(17,17,17,0.85); border-radius: 0;
   background: #fff; color: #111; caret-color: var(--accent);
@@ -371,8 +372,8 @@ body {
 }
 @media (max-height: 680px) {
   :root { --dock-icon: 56px; --project-thumb: 140px; }
-  .app-window { max-height: 80vh; }
-  .app-window .content { max-height: calc(80vh - var(--titlebar-h) - 12px); }
+  .app-window { max-height: calc(100vh - 96px); }
+  .app-window .content { max-height: calc(100vh - 96px - var(--titlebar-h) - 12px); }
 }
 @media (max-width: 768px) {
   .project-actions .launch { display: none; }
@@ -524,7 +525,8 @@ body {
     top: calc(env(safe-area-inset-top, 5px) + 48px) !important;
     left: 2.5vw !important;
     width: 95vw !important;
-    height: calc(100dvh - 120px) !important;
+    height: auto !important;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 88px) !important;
     max-width: none !important;
     max-height: none !important;
     border: 2px solid var(--topbar-border) !important;
