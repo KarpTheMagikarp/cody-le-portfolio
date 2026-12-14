@@ -353,11 +353,17 @@
   function setRobot(answer) {
     robot = answer;
     robotRow?.querySelectorAll("[data-robot]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.robot === answer)));
-    if (robotQ) robotQ.textContent = answer === "yes" ? "Ah dang it's a robot" : ASK;
+    if (robotQ) robotQ.textContent = { yes: "Ah dang it's a robot", no: "Send it on over!" }[answer] || ASK;
   }
-  robotRow?.querySelectorAll("[data-robot]").forEach((b) => b.addEventListener("click", () => setRobot(b.dataset.robot)));
+  robotRow?.querySelectorAll("[data-robot]").forEach((b) => b.addEventListener("click", () => {
+    setRobot(b.dataset.robot);
+    // same buzz as poking a window that's already up front, so "Yes I am" reads as the wrong answer.
+    // phones pin their window's transform, so the question shakes there instead
+    if (b.dataset.robot === "yes") nudge(isMobile() ? robotRow : winFor("contact"));
+  }));
 
   function nudge(el) {
+    if (!el) return;
     el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake");
     wait(400).then(() => el.classList.remove("shake"));
     SFX.fail();
