@@ -310,13 +310,9 @@ body {
 .project-row { display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: start; }
 .row-thumb { width: 96px; height: 96px; object-fit: cover; border: 2px solid rgba(17,17,17,0.8); }
 
-.banner {
-  margin: 14px 0; padding: 10px 12px;
-  font-family: 'Space Mono', monospace; font-size: 14px; font-weight: 700;
-  background: rgba(139,94,52,0.14);
-}
-:root.dark .banner { background: rgba(255,255,255,0.07); }
-.banner--top { margin: 0 0 18px; }
+.banner { margin: 14px 0; font-family: 'Space Mono', monospace; font-size: 14px; font-weight: 700; }
+.banner--top { margin: 0 0 18px; padding: 10px 12px; background: rgba(139,94,52,0.14); }
+:root.dark .banner--top { background: rgba(255,255,255,0.07); }
 .link-btn { all: unset; cursor: pointer; font-weight: 700; text-decoration: underline; }
 .link-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .skills { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; margin-top: 6px; }
