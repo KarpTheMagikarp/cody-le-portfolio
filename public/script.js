@@ -83,7 +83,7 @@
     const nowDark = root.classList.toggle("dark");
     localStorage.setItem("theme", nowDark ? "dark" : "light");
     setDarkIconByTheme();
-    syncVideos();
+    crossfadeVideos();
     SFX.darkToggle(nowDark);
   });
   soundToggle?.addEventListener("click", () => {
@@ -333,30 +333,54 @@
       .catch((err) => alert("Sorry, your message could not be sent right now.\n\n" + err.message));
   });
 
-  // only the video for the current theme plays, the other one never even downloads until you switch
+  // both videos run during the 0.4s crossfade so the switch stays seamless, then the hidden one parks.
+  // it still buffers in the background once the visible one is ready, so the first switch isn't a cold start
   const videos = { day: document.getElementById("bgVideo-day"), night: document.getElementById("bgVideo-night") };
+  let fadingOut = null;
+  let fadeTimer = 0;
 
   function wantedVideo() {
     if (calm()) return null;
     return root.classList.contains("dark") ? videos.night : videos.day;
   }
 
+  function warm(v) {
+    if (v.preload === "auto") return;
+    v.preload = "auto";
+    v.load();
+  }
+
   function syncVideos() {
     const want = wantedVideo();
     Object.values(videos).forEach((v) => {
       if (!v) return;
-      if (v !== want) return v.pause();
-      v.muted = true;
-      if (v.preload !== "auto") v.preload = "auto";
-      if (v.paused) v.play()?.catch(() => {});
+      if (v === want) {
+        v.muted = true;
+        warm(v);
+        if (v.paused) v.play()?.catch(() => {});
+      } else if (v !== fadingOut && !v.paused) {
+        v.pause();
+      }
     });
   }
 
-  // mobile Safari pauses muted background video on its own whim, so keep nudging the visible one back on
+  function crossfadeVideos() {
+    const want = wantedVideo();
+    const other = Object.values(videos).find((v) => v && v !== want);
+    fadingOut = other && !other.paused ? other : null;
+    syncVideos();
+    clearTimeout(fadeTimer);
+    fadeTimer = setTimeout(() => { fadingOut = null; syncVideos(); }, calm() ? 0 : 450);
+  }
+
   Object.values(videos).forEach((v) => {
     if (!v) return;
+    // mobile Safari pauses muted background video on its own whim, so keep nudging the visible one back on
     ["pause", "stalled", "suspend", "emptied"].forEach((ev) => v.addEventListener(ev, () => setTimeout(syncVideos, 0)));
-    v.addEventListener("canplay", syncVideos);
+    v.addEventListener("canplaythrough", () => {
+      if (v !== wantedVideo()) return;
+      Object.values(videos).forEach((o) => o && o !== v && warm(o));
+    });
   });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) syncVideos(); });
   ["pointerdown", "keydown", "touchstart"].forEach((ev) => window.addEventListener(ev, syncVideos, { once: true, passive: true }));
