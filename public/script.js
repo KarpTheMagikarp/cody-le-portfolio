@@ -362,10 +362,11 @@
     if (b.dataset.robot === "yes") nudge(isMobile() ? robotRow : winFor("contact"));
   }));
 
+  // the shake plus a red flicker, a wrong answer is a hit
   function nudge(el) {
     if (!el) return;
-    el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake");
-    wait(400).then(() => el.classList.remove("shake"));
+    el.classList.remove("shake", "hurt"); void el.offsetWidth; el.classList.add("shake", "hurt");
+    wait(450).then(() => el.classList.remove("shake", "hurt"));
     SFX.fail();
   }
 
@@ -389,6 +390,7 @@
     e.preventDefault();
     const val = (id) => (document.getElementById(id).value || "").trim();
     if (!val("name") || !val("email") || !val("subject") || !val("message")) { alert("Please fill out all fields."); return; }
+    if (robot === null && robotQ) robotQ.textContent = "Please tell me if you're a robot.";
     if (robot !== "no") return nudge(robotRow);
 
     // Formspree takes the form as-is and mails it to me, JSON accept header so it doesn't redirect the page

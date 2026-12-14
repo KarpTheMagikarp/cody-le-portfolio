@@ -271,6 +271,18 @@ body {
 .robot-btns { display: flex; flex-wrap: wrap; gap: 10px; }
 .robot-btns .btn[aria-pressed="true"] { background: #f3daba; transform: translate(1px, 1px); box-shadow: 2px 2px 0 rgba(0,0,0,0.28); }
 .robot-check.shake { animation: shake 0.4s linear; }
+/* a wrong answer flickers red like taking a hit. muted so it reads as a game cue, not an error page */
+@keyframes hurt { 0%, 50% { opacity: 1; } 25%, 100% { opacity: 0; } }
+.window.hurt::after {
+  content: ""; position: absolute; inset: 0; z-index: 5; pointer-events: none;
+  background: rgba(190, 50, 50, 0.26); animation: hurt 0.45s linear forwards;
+}
+@keyframes hurt-row {
+  0%, 50% { background: rgba(190, 50, 50, 0.2); box-shadow: 0 0 0 6px rgba(190, 50, 50, 0.2); color: var(--hurt-ink, #9b2c2c); }
+  25%, 100% { background: transparent; box-shadow: 0 0 0 6px transparent; }
+}
+.robot-check.hurt { animation: shake 0.4s linear, hurt-row 0.45s linear; }
+:root.dark .robot-check { --hurt-ink: #ff9a8f; }
 .honeypot { display: none; }
 .form-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 18px; }
 /* same breathing room as About, the form was stacked with barely a gap between fields */
