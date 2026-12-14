@@ -291,7 +291,9 @@ body {
 .link-tile .handle { display: none; }
 /* phones stack them, icon beside its name, and the whole row is the link */
 @media (max-width: 768px) {
-  .links-grid { flex-direction: column; align-items: stretch; gap: 12px; padding: 4px 0; }
+  /* the list is its own width and sits in the middle, a touch above center so it doesn't look like it's sinking */
+  .links-grid { flex-direction: column; align-items: stretch; gap: 12px; padding: 4px 0; width: fit-content; margin: 0 auto; }
+  #win-links .content { display: flex; flex-direction: column; justify-content: safe center; padding-bottom: 12vh !important; }
   .link-tile { flex-direction: row; gap: 16px; padding: 4px 10px; font-size: 16px; }
   /* the handle under the name fills the row with something worth reading, and says where it goes */
   .link-tile .text { display: flex; flex-direction: column; gap: 2px; }
