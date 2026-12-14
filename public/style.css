@@ -1,8 +1,8 @@
 :root {
-  --paper: #FFEED7;
+  --paper: #ECDCC6;
   --ink: #1d1b16;
   --accent: #8B5E34;
-  --window: #F8E7D2;
+  --window: #E8D5BA;
 
   --shadow-outer: rgba(0,0,0,0.28);
   --shadow-inner: rgba(17,17,17,0.55);
@@ -10,9 +10,10 @@
   --img-bg-day: url("assets/background/day.jpg");
   --img-bg-night: url("assets/background/night.jpg");
 
-  /* ArmyOfOne's glove as the one cursor for the whole site. 3 1 is its
-     fingertip, and a browser that can't take image-set keeps its own arrow */
-  --glove: image-set(url("assets/cursor/glove.png") 1x, url("assets/cursor/glove@2x.png") 2x) 3 1, auto;
+  /* ArmyOfOne's glove as the one cursor for the whole site, at about the size
+     of Windows' own. 4 2 is its fingertip, and a browser that can't take
+     image-set keeps its own arrow */
+  --glove: image-set(url("assets/cursor/glove.png") 1x, url("assets/cursor/glove@2x.png") 2x) 4 2, auto;
 
   --titlebar-h: 48px;
   --titlebar-font: 18px;
@@ -208,7 +209,8 @@ body {
 .btn--primary:active { transform: translate(1px,1px); box-shadow: 2px 2px 0 rgba(0,0,0,0.28); }
 
 /* Home */
-.content { padding: 12px; font-size: 14px; }
+/* DotGothic16 is drawn on a 16px grid, so anything smaller smears its pixels */
+.content { padding: 12px; font-size: 16px; line-height: 1.7; }
 
 #home {
   position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
@@ -341,7 +343,7 @@ body {
 .demo-window.ready .demo-disc { animation: none; }
 
 .tags { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 10px 0 4px; }
-.tags li { font-family: 'Space Mono', monospace; font-size: 11px; padding: 2px 8px; background: rgba(139,94,52,0.14); color: var(--ink); opacity: 0.9; }
+.tags li { font-family: 'Space Mono', monospace; font-size: 11px; padding: 2px 8px; background: rgba(139,94,52,0.2); color: var(--ink); opacity: 0.9; }
 :root.dark .tags li { background: rgba(255,255,255,0.1); }
 .list-head { margin: 20px 0 10px; padding-top: 14px; border-top: 1px solid rgba(127,127,127,0.35); }
 .list-head--first { margin-top: 0; padding-top: 0; border-top: 0; }
