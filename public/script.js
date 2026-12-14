@@ -93,11 +93,15 @@
     if (sfxOn) SFX.click();
   });
 
-  // One window at a time. Everything below reads and writes this, so z-index never has to be guessed again.
-  const state = { active: null, tucked: false, busy: false, queued: null, openedAt: 0 };
+  // open windows in stacking order, the last one is the front. z-index gets written from this, never read back
+  const stack = [];
+  const tucked = new Set();
+  const raisedAt = {};
   const winFor = (app) => document.getElementById("win-" + app);
   const isMobile = () => window.matchMedia("(max-width: 768px)").matches;
   const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const front = () => stack[stack.length - 1];
+  const isUpFront = (app) => app === front() && !tucked.has(app);
 
   // timer instead of animationend: reduced motion skips the animation and animationend would never fire
   const wait = (ms) => new Promise((r) => setTimeout(r, calm() ? 0 : ms));
@@ -107,8 +111,8 @@
     const btn = e.target.closest("button");
     if (!btn || btn.id === "darkToggle") return;
     if (btn.id === "soundToggle" && !sfxOn) return;
-    // the launcher for the window that's already up gets the fail sound (or nothing, mid double click) instead
-    if (btn.matches(".launch[data-app]") && btn.dataset.app === state.active && !state.tucked) return;
+    // the launcher for the window that's already up front gets the fail sound (or nothing, mid double click) instead
+    if (btn.matches(".launch[data-app]") && isUpFront(btn.dataset.app)) return;
     SFX.click();
   }, { capture: true });
 
@@ -143,60 +147,89 @@
     wait(180).then(() => win.classList.remove("opening"));
   }
 
+  function restack() {
+    stack.forEach((app, i) => {
+      const win = winFor(app);
+      // tucked ones slide under #home (z 200) so the dock sits on top, but keep their order for when they come back
+      win.style.zIndex = (tucked.has(app) ? 150 : 300) + i;
+      win.classList.toggle("tucked", tucked.has(app));
+    });
+  }
+
+  // new windows open down and right of whatever's in front, so every title bar behind stays visible to click
+  function cascade(win) {
+    const top = front() && !tucked.has(front()) ? winFor(front()) : null;
+    if (!top) return placeBelowHome(win);
+    const pad = 12, t = top.getBoundingClientRect(), r = win.getBoundingClientRect();
+    win.style.left = clamp(t.left + 28, pad, window.innerWidth - r.width - pad) + "px";
+    win.style.top  = clamp(t.top + 28, 80, window.innerHeight - r.height - pad) + "px";
+  }
+
+  function raise(app) {
+    stack.splice(stack.indexOf(app), 1);
+    stack.push(app);
+    tucked.delete(app);
+    raisedAt[app] = performance.now();
+    restack();
+  }
+
+  function forget(app) {
+    const i = stack.indexOf(app);
+    if (i !== -1) stack.splice(i, 1);
+    tucked.delete(app);
+  }
+
+  function hideNow(app) {
+    forget(app);
+    const win = winFor(app);
+    win.classList.remove("open", "closing", "tucked");
+    win.style.zIndex = "";
+  }
+
   function showWindow(app, x, y) {
     const win = winFor(app);
     if (!win) return;
-    win.classList.remove("tucked", "closing", "shake");
+    // phones only have room for one, the tabs just swap between them
+    if (isMobile()) stack.slice().forEach(hideNow);
+    win.classList.remove("closing", "shake");
     win.classList.add("open");
-    if (!win.dataset.posInit) { placeBelowHome(win); win.dataset.posInit = "1"; }
+    // a window you've dragged somewhere stays there, the rest cascade fresh each time
+    if (!win.dataset.dragged) cascade(win);
+    stack.push(app);
+    raise(app);
     growFrom(win, x, y);
-    state.active = app;
-    state.tucked = false;
-    state.openedAt = performance.now();
     if (app === "contact") initCaptcha();
   }
 
   async function hideWindow(app) {
     const win = winFor(app);
-    if (!win) return;
+    if (!win || !stack.includes(app)) return;
+    // out of the stack right away, so reopening it mid animation starts clean
+    forget(app);
     win.classList.add("closing");
     await wait(200);
+    if (stack.includes(app)) return;
     win.classList.remove("open", "closing", "tucked");
-    if (state.active === app) { state.active = null; state.tucked = false; }
+    win.style.zIndex = "";
+    restack();
   }
 
-  function tuck() {
-    if (!state.active || state.tucked || isMobile()) return;
-    state.tucked = true;
-    winFor(state.active).classList.add("tucked");
+  function tuckAll() {
+    if (!stack.length || isMobile()) return;
+    stack.forEach((app) => tucked.add(app));
+    restack();
   }
 
-  function untuck() {
-    if (!state.active || !state.tucked) return;
-    state.tucked = false;
-    winFor(state.active).classList.remove("tucked");
-  }
-
-  async function launch(app, x, y) {
-    // mid-swap clicks just overwrite the queue, so spamming icons lands on whatever you clicked last
-    if (state.busy) { state.queued = [app, x, y]; return; }
-    if (app === state.active) {
-      if (state.tucked) return untuck();
-      // second half of a double click lands on the window it just opened, that's not a mistake worth buzzing at
-      if (performance.now() - state.openedAt < 500) return;
-      const win = winFor(app);
-      win.classList.remove("shake"); void win.offsetWidth; win.classList.add("shake");
-      // left on, the class replays the shake the next time this window goes from hidden to shown
-      wait(400).then(() => win.classList.remove("shake"));
-      return SFX.fail();
-    }
-    state.busy = true;
-    if (state.active) await hideWindow(state.active);
-    showWindow(app, x, y);
-    state.busy = false;
-    const next = state.queued;
-    state.queued = null;
-    if (next && next[0] !== state.active) launch(...next);
+  function launch(app, x, y) {
+    if (!stack.includes(app)) return showWindow(app, x, y);
+    if (!isUpFront(app)) return raise(app);
+    // second half of a double click lands on the window it just raised, that's not a mistake worth buzzing at
+    if (performance.now() - raisedAt[app] < 500) return;
+    const win = winFor(app);
+    win.classList.remove("shake"); void win.offsetWidth; win.classList.add("shake");
+    // left on, the class replays the shake the next time this window goes from hidden to shown
+    wait(400).then(() => win.classList.remove("shake"));
+    SFX.fail();
   }
 
   launchers.forEach((btn) => btn.addEventListener("click", (e) => launch(btn.dataset.app, e.clientX, e.clientY)));
@@ -210,13 +243,13 @@
     });
   });
 
-  // anything that isn't the window, a launcher or a corner control sends it under the dock
+  // clicking a window raises it, anything that isn't a window, a launcher or a corner control sends them all under the dock
   document.addEventListener("pointerdown", (e) => {
-    if (!state.active || state.busy) return;
-    const win = winFor(state.active);
-    if (win.contains(e.target)) return untuck();
+    if (!stack.length) return;
+    const win = e.target.closest(".app-window");
+    if (win && win !== successWin) return raise(win.dataset.app);
     if (e.target.closest(".launch, #darkToggle, #soundToggle, #buddy, .social-btn, #win-sent")) return;
-    tuck();
+    tuckAll();
   });
 
   document.querySelectorAll(".app-window").forEach((win) => {
@@ -227,6 +260,7 @@
     handle.addEventListener("pointerdown", (e) => {
       if (e.target.closest(".controls") || !win.classList.contains("open")) return;
       dragging = true;
+      win.dataset.dragged = "1";
       document.body.classList.add("dragging");
       const rect = win.getBoundingClientRect();
       dx = e.clientX - rect.left; dy = e.clientY - rect.top;
@@ -261,7 +295,7 @@
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
     if (successWin?.classList.contains("open")) return closeSuccess();
-    if (state.active && !state.busy) hideWindow(state.active);
+    if (front()) hideWindow(front());
   });
 
   // mobile keyboards cover the lower half of the form otherwise
@@ -304,6 +338,7 @@
   function openSuccess() {
     if (!successWin) return;
     successWin.style.display = "block";
+    successWin.style.zIndex = 450;
     successWin.classList.add("open");
     const pad = 12;
     const r = successWin.getBoundingClientRect();

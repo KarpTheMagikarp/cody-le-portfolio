@@ -2,7 +2,7 @@
 
 My portfolio, pretty much a little retro OS you can click around in. Live at [codyle.vercel.app](https://codyle.vercel.app).
 
-It's plain HTML, CSS and JavaScript with no build step. Apps open one window at a time, clicking off a window tucks it under the dock, and the contact form goes through Formspree.
+It's plain HTML, CSS and JavaScript with no build step. Apps open in windows you can stack and drag around, clicking the desktop tucks them all under the dock, and the contact form goes through Formspree.
 
 ## Running it locally
 
