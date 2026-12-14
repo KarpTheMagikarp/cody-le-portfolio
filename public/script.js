@@ -2,19 +2,15 @@
   const root = document.documentElement;
 
   const storedTheme = localStorage.getItem("theme");
-  if (storedTheme === "light" || storedTheme === "dark") {
-    root.classList.toggle("dark", storedTheme === "dark");
-  } else {
-    root.classList.add("dark");
-  }
+  root.classList.toggle("dark", storedTheme !== "light");
 
   const home        = document.getElementById("home");
-  const appWindows  = Array.from(document.querySelectorAll(".app-window"));
   const launchers   = Array.from(document.querySelectorAll(".launch[data-app]"));
   const darkToggle  = document.getElementById("darkToggle");
   const soundToggle = document.getElementById("soundToggle");
   const darkIcon    = document.getElementById("darkIcon");
   const soundIcon   = document.getElementById("soundIcon");
+  const successWin  = document.getElementById("win-sent");
 
   const clickEl   = document.getElementById("sfxClick");
   const darkOnEl  = document.getElementById("sfxDarkOn");
@@ -27,47 +23,42 @@
   if (darkOffEl) darkOffEl.volume = 0.5;
   if (failEl)    failEl.volume    = 0.5;
 
+  // <audio> lags a frame or two on rapid clicks, so decode everything into buffers on the first gesture
   let audioCtx = null;
   const sfxBuffers = {};
 
   function initAudio() {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === "suspended") audioCtx.resume().catch(()=>{});
+    if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
   }
 
   document.addEventListener("pointerdown", () => {
     initAudio();
-    if (!audioCtx.preloaded) {
-      audioCtx.preloaded = true;
-      [clickEl, darkOnEl, darkOffEl, failEl].forEach(async (el) => {
-        if (!el || !el.src) return;
-        try {
-          const res = await fetch(el.src);
-          const data = await res.arrayBuffer();
-          sfxBuffers[el.id] = await audioCtx.decodeAudioData(data);
-        } catch (e) {}
-      });
-    }
+    [clickEl, darkOnEl, darkOffEl, failEl].forEach(async (el) => {
+      if (!el || !el.src) return;
+      try {
+        const data = await (await fetch(el.src)).arrayBuffer();
+        sfxBuffers[el.id] = await audioCtx.decodeAudioData(data);
+      } catch {}
+    });
   }, { once: true, capture: true });
 
   function playEl(el) {
-    if (!el || !sfxOn) return false;
+    if (!el || !sfxOn) return;
     initAudio();
-    if (sfxBuffers[el.id]) {
-      const source = audioCtx.createBufferSource();
-      source.buffer = sfxBuffers[el.id];
-      const gain = audioCtx.createGain();
-      gain.gain.value = el.volume || 1;
-      source.connect(gain).connect(audioCtx.destination);
-      source.start(0);
-      return true;
-    }
-    try { el.currentTime = 0; el.play().catch(()=>{}); return true; } catch { return false; }
+    const buf = sfxBuffers[el.id];
+    if (!buf) { el.currentTime = 0; el.play().catch(() => {}); return; }
+    const source = audioCtx.createBufferSource();
+    const gain = audioCtx.createGain();
+    source.buffer = buf;
+    gain.gain.value = el.volume || 1;
+    source.connect(gain).connect(audioCtx.destination);
+    source.start(0);
   }
 
   const SFX = {
     click() { playEl(clickEl); },
-    darkToggle(on) { on ? playEl(darkOnEl) : playEl(darkOffEl); },
+    darkToggle(on) { playEl(on ? darkOnEl : darkOffEl); },
     fail() { playEl(failEl); }
   };
 
@@ -81,156 +72,156 @@
   }
   function setSoundToggleVisual() {
     if (!soundToggle) return;
-    soundToggle.setAttribute("aria-pressed", String(!!sfxOn));
+    soundToggle.setAttribute("aria-pressed", String(sfxOn));
     if (soundIcon) soundIcon.src = sfxOn ? "assets/icons/sound-on.svg" : "assets/icons/sound-off.svg";
     soundToggle.title = sfxOn ? "UI sounds: on" : "UI sounds: off";
   }
   setDarkIconByTheme();
   setSoundToggleVisual();
 
-  if (darkToggle) {
-    darkToggle.addEventListener("click", () => {
-      const nowDark = root.classList.toggle("dark");
-      localStorage.setItem("theme", nowDark ? "dark" : "light");
-      setDarkIconByTheme();
-      SFX.darkToggle(nowDark);
-    });
-  }
-  if (soundToggle) {
-    soundToggle.addEventListener("click", () => {
-      sfxOn = !sfxOn;
-      localStorage.setItem("sfx", sfxOn ? "on" : "off");
-      setSoundToggleVisual();
-      if (sfxOn) SFX.click();
-    });
-  }
+  darkToggle?.addEventListener("click", () => {
+    const nowDark = root.classList.toggle("dark");
+    localStorage.setItem("theme", nowDark ? "dark" : "light");
+    setDarkIconByTheme();
+    SFX.darkToggle(nowDark);
+  });
+  soundToggle?.addEventListener("click", () => {
+    sfxOn = !sfxOn;
+    localStorage.setItem("sfx", sfxOn ? "on" : "off");
+    setSoundToggleVisual();
+    if (sfxOn) SFX.click();
+  });
+
+  // One window at a time. Everything below reads and writes this, so z-index never has to be guessed again.
+  const state = { active: null, tucked: false, busy: false, queued: null };
+  const winFor = (app) => document.getElementById("win-" + app);
+  const isMobile = () => window.matchMedia("(max-width: 768px)").matches;
+  const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // timer instead of animationend: reduced motion skips the animation and animationend would never fire
+  const wait = (ms) => new Promise((r) => setTimeout(r, calm() ? 0 : ms));
 
   document.addEventListener("pointerdown", (e) => {
     if (e.button !== 0) return;
     const btn = e.target.closest("button");
-    if (!btn) return;
-    // Don’t double-play for dark toggle itself
-    if (btn.id === "darkToggle") return;
-    // Don’t play if user just toggled sounds OFF
-    if (btn.id === "soundToggle" && sfxOn === false) return;
-
-    // Special case: if launching a window that’s already topmost, we’ll play fail later
-    if (btn.classList.contains("launch") && btn.hasAttribute("data-app")) {
-      const win = document.getElementById("win-" + btn.dataset.app);
-      if (win && win.classList.contains("open") && isTopmostOpen(win)) return;
-    }
+    if (!btn || btn.id === "darkToggle") return;
+    if (btn.id === "soundToggle" && !sfxOn) return;
+    // the launcher for the window that's already up gets the fail sound instead
+    if (btn.matches(".launch[data-app]") && btn.dataset.app === state.active && !state.tucked) return;
     SFX.click();
   }, { capture: true });
 
-  let z = 300;
-  function bringToFront(el) { z += 1; el.style.zIndex = String(z); }
   function clamp(v, min, max) { return Math.min(Math.max(v, min), max); }
 
-  function isTopmostOpen(win) {
-    if (!win || !win.classList.contains("open")) return false;
-    const openWins = Array.from(document.querySelectorAll(".app-window.open"));
-    if (!openWins.length) return false;
-    const maxZ = Math.max(...openWins.map(w => parseInt(getComputedStyle(w).zIndex || "0") || 0));
-    const zc = parseInt(getComputedStyle(win).zIndex || "0") || 0;
-    return zc >= maxZ;
-  }
-
-  function setTransformOriginFromPoint(win, x, y) {
-    const rect = win.getBoundingClientRect();
-    const ox = Math.min(Math.max(x - rect.left, 0), rect.width);
-    const oy = Math.min(Math.max(y - rect.top, 0), rect.height);
-    win.style.transformOrigin = `${ox}px ${oy}px`;
-  }
-  function growToFront(win, fromX, fromY) {
-    if (Number.isFinite(fromX) && Number.isFinite(fromY)) setTransformOriginFromPoint(win, fromX, fromY);
-    win.classList.remove("opening"); void win.offsetWidth; // restart animation
-    win.classList.add("opening");
-    win.addEventListener("animationend", () => win.classList.remove("opening"), { once: true });
-    bringToFront(win);
-  }
-
-  function cssNumber(varName, fallback) {
-    const val = getComputedStyle(root).getPropertyValue(varName).trim();
-    const n = parseFloat(val);
-    return Number.isFinite(n) ? n : fallback;
-  }
   function limitsFor(win) {
-    const tb = cssNumber("--titlebar-h", 48);
-    const minTop = 80;
-    const minLeft = -(win.offsetWidth - 80);
-    const maxLeft = window.innerWidth - 40;
-    const maxTop  = window.innerHeight - 40;
-    return { minTop, maxTop, minLeft, maxLeft };
+    return {
+      minTop: 80,
+      maxTop: window.innerHeight - 40,
+      minLeft: -(win.offsetWidth - 80),
+      maxLeft: window.innerWidth - 40
+    };
   }
-  function nudgeIntoView(win) {
-    const rect = win.getBoundingClientRect();
-    const { minTop, maxTop, minLeft, maxLeft } = limitsFor(win);
-    const newLeft = clamp(rect.left, minLeft, Math.max(minLeft, maxLeft));
-    const newTop  = clamp(rect.top,  minTop,  Math.max(minTop,  maxTop));
-    win.style.left = newLeft + "px";
-    win.style.top  = newTop + "px";
-  }
-  function placeBelowHome(win, offsetIndex) {
+
+  function placeBelowHome(win) {
     if (!home) return;
     const pad = 12;
     const h = home.getBoundingClientRect();
-    const showTemp = !win.classList.contains("open");
-    const prev = win.style.display;
-    if (showTemp) { win.style.visibility = "hidden"; win.style.display = "block"; }
     const w = win.getBoundingClientRect();
-    const top  = Math.min(window.innerHeight - w.height - pad, h.bottom + pad);
-    const left = Math.min(Math.max(pad, h.left + (h.width - w.width) / 2 + (offsetIndex || 0) * 24), window.innerWidth - w.width - pad);
-    win.style.top = top + "px";
-    win.style.left = left + "px";
-    if (showTemp) { win.style.display = prev; win.style.visibility = ""; }
+    win.style.top  = Math.min(window.innerHeight - w.height - pad, h.bottom + pad) + "px";
+    win.style.left = clamp(h.left + (h.width - w.width) / 2, pad, window.innerWidth - w.width - pad) + "px";
   }
 
-  function openApp(app, offsetIndex, fromX, fromY) {
-    const win = document.getElementById("win-" + app);
+  function growFrom(win, x, y) {
+    if (Number.isFinite(x) && Number.isFinite(y)) {
+      const r = win.getBoundingClientRect();
+      win.style.transformOrigin = `${clamp(x - r.left, 0, r.width)}px ${clamp(y - r.top, 0, r.height)}px`;
+    }
+    win.classList.remove("opening");
+    void win.offsetWidth; // restart the keyframes if it was mid-animation
+    win.classList.add("opening");
+    wait(180).then(() => win.classList.remove("opening"));
+  }
+
+  function showWindow(app, x, y) {
+    const win = winFor(app);
     if (!win) return;
+    win.classList.remove("tucked", "closing");
     win.classList.add("open");
-    if (!win.dataset.posInit) { placeBelowHome(win, offsetIndex); win.dataset.posInit = "1"; }
-    growToFront(win, fromX, fromY);
+    if (!win.dataset.posInit) { placeBelowHome(win); win.dataset.posInit = "1"; }
+    growFrom(win, x, y);
+    state.active = app;
+    state.tucked = false;
     if (app === "contact") initCaptcha();
   }
 
-  // Launchers: open, bring-to-front, or fail (shake+sound) if already front
-  launchers.forEach((btn, i) => btn.addEventListener("click", (e) => {
-    const win = document.getElementById("win-" + btn.dataset.app);
-    if (!win || !win.classList.contains("open")) return openApp(btn.dataset.app, i, e.clientX, e.clientY);
-    if (!isTopmostOpen(win)) return growToFront(win, e.clientX, e.clientY);
-    win.classList.remove("shake"); void win.offsetWidth; win.classList.add("shake");
-    SFX.fail();
-  }));
-
-  // Close buttons
-  function wireCloseButtons(scope = document) {
-    scope.querySelectorAll(".close").forEach((btn) => {
-      if (btn.dataset.wired) return;
-      btn.dataset.wired = "1";
-      btn.addEventListener("click", (e) => {
-        e.preventDefault(); e.stopPropagation();
-        const win = btn.closest(".app-window, .window");
-        if (!win || win.id === "home") return;
-        win.classList.remove("open");
-        if (win.id === "win-sent") win.style.display = "none";
-      });
-    });
+  async function hideWindow(app) {
+    const win = winFor(app);
+    if (!win) return;
+    win.classList.add("closing");
+    await wait(200);
+    win.classList.remove("open", "closing", "tucked");
+    if (state.active === app) { state.active = null; state.tucked = false; }
   }
-  wireCloseButtons();
 
-  // Drag windows
-  Array.from(document.querySelectorAll(".app-window")).forEach((win) => {
+  function tuck() {
+    if (!state.active || state.tucked || isMobile()) return;
+    state.tucked = true;
+    winFor(state.active).classList.add("tucked");
+  }
+
+  function untuck() {
+    if (!state.active || !state.tucked) return;
+    state.tucked = false;
+    winFor(state.active).classList.remove("tucked");
+  }
+
+  async function launch(app, x, y) {
+    // mid-swap clicks just overwrite the queue, so spamming icons lands on whatever you clicked last
+    if (state.busy) { state.queued = [app, x, y]; return; }
+    if (app === state.active) {
+      if (state.tucked) return untuck();
+      const win = winFor(app);
+      win.classList.remove("shake"); void win.offsetWidth; win.classList.add("shake");
+      return SFX.fail();
+    }
+    state.busy = true;
+    if (state.active) await hideWindow(state.active);
+    showWindow(app, x, y);
+    state.busy = false;
+    const next = state.queued;
+    state.queued = null;
+    if (next && next[0] !== state.active) launch(...next);
+  }
+
+  launchers.forEach((btn) => btn.addEventListener("click", (e) => launch(btn.dataset.app, e.clientX, e.clientY)));
+
+  document.querySelectorAll(".app-window .close").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const win = btn.closest(".app-window");
+      if (win === successWin) return closeSuccess();
+      if (win) hideWindow(win.dataset.app);
+    });
+  });
+
+  // anything that isn't the window, a launcher or a corner control sends it under the dock
+  document.addEventListener("pointerdown", (e) => {
+    if (!state.active || state.busy) return;
+    const win = winFor(state.active);
+    if (win.contains(e.target)) return untuck();
+    if (e.target.closest(".launch, #darkToggle, #soundToggle, #buddy, .social-btn, #win-sent")) return;
+    tuck();
+  });
+
+  document.querySelectorAll(".app-window").forEach((win) => {
     const handle = win.querySelector(".drag-handle");
     if (!handle) return;
     let dragging = false, dx = 0, dy = 0;
 
     handle.addEventListener("pointerdown", (e) => {
-      if (e.target.closest(".controls") || e.target.closest(".close")) return;
-      if (!win.classList.contains("open")) return;
+      if (e.target.closest(".controls") || !win.classList.contains("open")) return;
       dragging = true;
       document.body.classList.add("dragging");
-      bringToFront(win);
       const rect = win.getBoundingClientRect();
       dx = e.clientX - rect.left; dy = e.clientY - rect.top;
       handle.setPointerCapture?.(e.pointerId);
@@ -240,10 +231,8 @@
       if (!dragging) return;
       e.preventDefault();
       const { minTop, maxTop, minLeft, maxLeft } = limitsFor(win);
-      const left = clamp(e.clientX - dx, minLeft, maxLeft);
-      const top  = clamp(e.clientY - dy, minTop,  maxTop);
-      win.style.left = left + "px";
-      win.style.top  = top + "px";
+      win.style.left = clamp(e.clientX - dx, minLeft, maxLeft) + "px";
+      win.style.top  = clamp(e.clientY - dy, minTop, maxTop) + "px";
     }, { passive: false });
 
     window.addEventListener("pointerup", (e) => {
@@ -252,255 +241,132 @@
       document.body.classList.remove("dragging");
       handle.releasePointerCapture?.(e.pointerId);
     });
-
-    win.addEventListener("mousedown", () => bringToFront(win));
-    window.addEventListener("resize", () => nudgeIntoView(win));
   });
 
-  // ESC closes topmost open window
+  window.addEventListener("resize", () => {
+    document.querySelectorAll(".app-window.open").forEach((win) => {
+      const r = win.getBoundingClientRect();
+      const { minTop, maxTop, minLeft, maxLeft } = limitsFor(win);
+      win.style.left = clamp(r.left, minLeft, Math.max(minLeft, maxLeft)) + "px";
+      win.style.top  = clamp(r.top, minTop, Math.max(minTop, maxTop)) + "px";
+    });
+  });
+
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
-    const openWins = Array.from(document.querySelectorAll(".app-window.open"));
-    if (!openWins.length) return;
-    const topmost = openWins.reduce((a, b) =>
-      (parseInt(getComputedStyle(a).zIndex || "0") > parseInt(getComputedStyle(b).zIndex || "0")) ? a : b
-    );
-    topmost.classList.remove("open");
-    if (topmost.id === "win-sent") topmost.style.display = "none";
+    if (successWin?.classList.contains("open")) return closeSuccess();
+    if (state.active && !state.busy) hideWindow(state.active);
   });
 
-  // Keep inputs visible on mobile keyboards
+  // mobile keyboards cover the lower half of the form otherwise
   document.addEventListener("focusin", (e) => {
     const el = e.target;
-    if (!(el instanceof HTMLElement)) return;
-    if (!el.matches("input, textarea, select")) return;
-    const content = el.closest(".app-window .content");
-    if (content) {
-      setTimeout(() => { el.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" }); }, 100);
+    if (!(el instanceof HTMLElement) || !el.matches("input, textarea, select")) return;
+    if (el.closest(".app-window .content")) {
+      setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" }), 100);
     }
   });
 
   document.addEventListener("click", (e) => {
     const btn = e.target.closest(".viewmore");
     if (!btn) return;
-    const id = btn.getAttribute("data-target");
-    const panel = document.getElementById(id);
+    const panel = document.getElementById(btn.dataset.target);
     if (!panel) return;
     const isOpen = panel.classList.toggle("open");
-    if (isOpen) {
-      panel.removeAttribute("hidden");
-      btn.setAttribute("aria-expanded", "true");
-      if (btn.textContent.trim().toLowerCase() === "view more") btn.textContent = "View less";
-      panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    } else {
-      panel.setAttribute("hidden", "");
-      btn.setAttribute("aria-expanded", "false");
-      if (btn.textContent.trim().toLowerCase() === "view less") btn.textContent = "View more";
-    }
+    panel.hidden = !isOpen;
+    btn.setAttribute("aria-expanded", String(isOpen));
+    btn.textContent = isOpen ? "View less" : "View more";
+    if (isOpen) panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
   });
 
   const form = document.getElementById("contactForm");
   const captchaQ = document.getElementById("captchaQuestion");
   const captchaA = document.getElementById("captchaAnswer");
-  const successWin = document.getElementById("win-sent");
 
-  function rand(n, m) { return Math.floor(Math.random() * (m - n + 1)) + n; }
+  const rand = (n, m) => Math.floor(Math.random() * (m - n + 1)) + n;
   let captchaAnswer = null;
   function initCaptcha() {
     if (!captchaQ || !captchaA) return;
-    const a = rand(2, 9);
-    const b = rand(2, 9);
+    const a = rand(2, 9), b = rand(2, 9);
     captchaAnswer = a + b;
     captchaQ.textContent = `What is ${a} + ${b}?`;
     captchaA.value = "";
   }
   initCaptcha();
 
-  if (form) {
-    form.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const name = (document.getElementById("name").value || "").trim();
-      const email = (document.getElementById("email").value || "").trim();
-      const subject = (document.getElementById("subject").value || "").trim();
-      const message = (document.getElementById("message").value || "").trim();
-      const cap = (captchaA.value || "").trim();
-      if (!name || !email || !subject || !message) { alert("Please fill out all fields."); return; }
-      if (String(captchaAnswer) !== cap) { alert("CAPTCHA incorrect. Please try again."); initCaptcha(); return; }
-
-      // Send directly to Formspree (no Outlook, no backend needed)
-fetch(form.action, {
-  method: "POST",
-  headers: { "Accept": "application/json" },
-  body: new FormData(form) // sends name, email, subject, message
-})
-.then(async (r) => {
-  if (!r.ok) {
-    const err = await r.json().catch(() => ({}));
-    throw new Error(err.errors?.[0]?.message || "Failed to send");
-  }
-
-  // Show your tiny success window (keeps your current UI)
-  if (successWin) {
+  // sits on top of the contact window, so it lives outside the one-window state
+  function openSuccess() {
+    if (!successWin) return;
     successWin.style.display = "block";
     successWin.classList.add("open");
     const pad = 12;
-    successWin.style.visibility = "hidden"; successWin.style.display = "block";
-    const rr = successWin.getBoundingClientRect();
-    const left = Math.max(pad, (window.innerWidth - rr.width) / 2);
-    const top  = Math.max(pad, (window.innerHeight - rr.height) / 2);
-    successWin.style.left = left + "px"; successWin.style.top  = top + "px";
-    successWin.style.visibility = "";
+    const r = successWin.getBoundingClientRect();
+    successWin.style.left = Math.max(pad, (window.innerWidth - r.width) / 2) + "px";
+    successWin.style.top  = Math.max(pad, (window.innerHeight - r.height) / 2) + "px";
+  }
+  function closeSuccess() {
+    successWin.classList.remove("open");
+    successWin.style.display = "none";
   }
 
-  form.reset();
-  initCaptcha();
-})
-.catch((e) => {
-  alert("Sorry, your message could not be sent right now.\n\n" + e.message);
-});
+  form?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const val = (id) => (document.getElementById(id).value || "").trim();
+    if (!val("name") || !val("email") || !val("subject") || !val("message")) { alert("Please fill out all fields."); return; }
+    if (String(captchaAnswer) !== (captchaA.value || "").trim()) { alert("CAPTCHA incorrect. Please try again."); initCaptcha(); return; }
 
-    });
-  }
+    // Formspree takes the form as-is and mails it to me, JSON accept header so it doesn't redirect the page
+    fetch(form.action, { method: "POST", headers: { "Accept": "application/json" }, body: new FormData(form) })
+      .then(async (r) => {
+        if (!r.ok) {
+          const err = await r.json().catch(() => ({}));
+          throw new Error(err.errors?.[0]?.message || "Failed to send");
+        }
+        openSuccess();
+        form.reset();
+        initCaptcha();
+      })
+      .catch((err) => alert("Sorry, your message could not be sent right now.\n\n" + err.message));
+  });
 
   const buddy = document.getElementById("buddy");
   const buddyAudio = document.getElementById("buddyAudio");
   if (buddy && buddyAudio) {
     buddyAudio.volume = 0.25;
-    buddy.setAttribute("aria-pressed", "false");
-    function toggleBuddy() {
+    buddy.addEventListener("click", () => {
       const isPlaying = buddy.getAttribute("aria-pressed") === "true";
       buddy.setAttribute("aria-pressed", String(!isPlaying));
       if (isPlaying) { buddyAudio.pause(); buddyAudio.currentTime = 0; }
-      else { buddyAudio.play().catch(() => {}); }
-    }
-    buddy.addEventListener("click", toggleBuddy);
-    buddy.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleBuddy(); }
+      else buddyAudio.play().catch(() => {});
     });
   }
 })();
 
-document.querySelectorAll(".dock .icon.launch[data-app]").forEach(btn => {
-  const app = btn.dataset.app?.toLowerCase();
-  const existingImg = btn.querySelector("img");
-  if (existingImg) return; // already has icon, skip
-
-  let iconSrc = "";
-  switch (app) {
-    case "about":
-      iconSrc = "assets/icons/A.svg";
-      break;
-    case "projects":
-      iconSrc = "assets/icons/P.svg";
-      break;
-    case "contact":
-      iconSrc = "assets/icons/C.svg";
-      break;
-    case "links":
-      iconSrc = "assets/icons/L.svg";
-      break;
-  }
-
-  if (iconSrc) {
-    const img = document.createElement("img");
-    img.src = iconSrc;
-    img.alt = `${app} icon`;
-    img.classList.add("dock-icon");
-    btn.textContent = "";
-    btn.appendChild(img);
-  }
-});
-
+// mobile Safari pauses muted background video on its own whim, so keep nudging it back on
 (function () {
-  const ids = ["bgVideo-day", "bgVideo-night"];
-  const vids = ids.map(id => document.getElementById(id)).filter(Boolean);
+  const vids = ["bgVideo-day", "bgVideo-night"].map((id) => document.getElementById(id)).filter(Boolean);
 
   function arm(v) {
-    if (!v || v.dataset.autoArmed === "1") return;
-    v.dataset.autoArmed = "1";
-    // Ensure attrs + properties for mobile Safari & Chrome
     v.muted = true;
     v.playsInline = true;
-    v.setAttribute("muted", "");
-    v.setAttribute("playsinline", "");
-    v.setAttribute("autoplay", "");
-    v.setAttribute("loop", "");
-    v.setAttribute("disablepictureinpicture", "");
+    ["muted", "playsinline", "autoplay", "loop", "disablepictureinpicture"].forEach((a) => v.setAttribute(a, ""));
 
     const tryPlay = () => {
-      if (!document.body.contains(v)) return;
-      if (!v.paused && !v.ended) return;
-      const p = v.play();
-      if (p && typeof p.catch === "function") {
-        p.catch(() => { /* will retry on gesture/visibility */ });
-      }
+      if (!document.body.contains(v) || (!v.paused && !v.ended)) return;
+      v.play()?.catch(() => {});
     };
 
-    // Resume if the browser pauses/blocks
-    ["pause","ended","stalled","suspend","waiting","error","emptied"].forEach(ev =>
+    ["pause", "ended", "stalled", "suspend", "waiting", "error", "emptied"].forEach((ev) =>
       v.addEventListener(ev, () => setTimeout(tryPlay, 0), { passive: true })
     );
-
-    // When frames are ready
-    v.addEventListener("loadeddata", tryPlay, { passive: true });
-    v.addEventListener("canplay", tryPlay, { passive: true });
-    v.addEventListener("canplaythrough", tryPlay, { passive: true });
-
-    // After load + timed retries
-    window.addEventListener("load", () => { setTimeout(tryPlay, 0); setTimeout(tryPlay, 150); setTimeout(tryPlay, 600); }, { once: true });
-
-    // When tab becomes visible again
+    ["loadeddata", "canplay", "canplaythrough"].forEach((ev) => v.addEventListener(ev, tryPlay, { passive: true }));
+    window.addEventListener("load", () => [0, 150, 600].forEach((ms) => setTimeout(tryPlay, ms)), { once: true });
     document.addEventListener("visibilitychange", () => { if (!document.hidden) tryPlay(); });
+    ["pointerdown", "keydown", "touchstart"].forEach((evt) => window.addEventListener(evt, tryPlay, { once: true }));
 
-    // First user gesture (always allowed by browsers)
-    const onGesture = () => { tryPlay(); detachGestures(); };
-    function attachGestures() {
-      ["pointerdown","keydown","touchstart"].forEach(evt => window.addEventListener(evt, onGesture, { capture:false, once:true }));
-    }
-    function detachGestures() {
-      ["pointerdown","keydown","touchstart"].forEach(evt => window.removeEventListener(evt, onGesture, { capture:false }));
-    }
-    attachGestures();
-
-    // Gentle keep-alive for mobile throttling
-    let keepAlive = setInterval(tryPlay, 5000);
-    window.addEventListener("pagehide", () => clearInterval(keepAlive), { once:true });
+    const keepAlive = setInterval(tryPlay, 5000);
+    window.addEventListener("pagehide", () => clearInterval(keepAlive), { once: true });
   }
 
   vids.forEach(arm);
 })();
-
-document.querySelectorAll('.nav-link').forEach(link => {
-    link.addEventListener('click', () => {
-      if (window.innerWidth <= 768) {
-        setTimeout(() => {
-          const openWindows = Array.from(document.querySelectorAll('.app-window.open'));
-          openWindows.sort((a, b) => parseInt(b.style.zIndex || 0) - parseInt(a.style.zIndex || 0));
-          
-          for (let i = 1; i < openWindows.length; i++) {
-            const win = openWindows[i];
-            const closeBtn = win.querySelector('.controls button') || win.querySelector('.controls');
-            if (closeBtn) {
-              closeBtn.click();
-            } else {
-              win.classList.add('closing');
-              setTimeout(() => win.remove(), 200);
-            }
-          }
-        }, 15);
-      }
-    });
-  });
-
-  document.querySelectorAll('.close').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      const win = btn.closest('.app-window');
-      if (win) {
-        win.classList.add('closing');
-        setTimeout(() => {
-          win.classList.remove('open');
-          win.classList.remove('closing');
-        }, 200);
-      }
-    });
-  });

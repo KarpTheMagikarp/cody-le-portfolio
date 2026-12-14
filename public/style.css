@@ -507,7 +507,19 @@ input[type="email"] {
 }
 
 .app-window {
-  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease !important;
+  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease, filter 0.2s ease !important;
+}
+
+/* clicked away: slides under #home (z 200) so the dock sits on top, dimmed so it reads as parked */
+.app-window.tucked {
+  z-index: 150;
+  filter: brightness(0.75) saturate(0.85);
+  cursor: pointer;
+}
+.app-window.tucked .titlebar { cursor: pointer; }
+
+@media (prefers-reduced-motion: reduce) {
+  .app-window { transition: none !important; }
 }
 
 .app-window.closing {
