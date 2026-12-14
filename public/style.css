@@ -231,13 +231,15 @@ body {
 .underline { text-decoration: underline; }
 
 /* About */
-.about-card { position: relative; }
-.about-card .about-body {
-  text-align: left; max-width: 60ch; line-height: 1.5; font-size: 16px;
-  padding-right: 104px; padding-bottom: 96px;
-}
-.about-heading { margin: 0 0 10px 0; font-family: 'Space Mono', monospace; font-size: 22px; }
-.about-card .sticker { position: absolute; right: 10px; bottom: 10px; width: 84px; height: auto; image-rendering: pixelated; pointer-events: none; }
+#win-about { width: min(720px, 92vw); }
+.about-card { text-align: left; line-height: 1.6; font-size: 16px; }
+.about-heading { margin: 0 0 12px 0; font-family: 'Space Mono', monospace; font-size: 22px; }
+.about-reach .link-btn { color: inherit; }
+:root.dark .about-reach .link-btn { color: #ffd400; }
+/* the sticker waves goodbye next to the last line instead of reserving a margin down the whole card */
+.about-sign { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 10px; }
+.about-sign p { margin: 0 0 8px; }
+.about-card .sticker { width: 84px; height: auto; image-rendering: pixelated; pointer-events: none; flex: none; }
 
 /* Links: yellow in dark mode */
 :root.dark .links-card, :root.dark .links-card a { color: #ffd400; }
@@ -315,12 +317,13 @@ body {
 :root.dark .banner--top { background: rgba(255,255,255,0.07); }
 .link-btn { all: unset; cursor: pointer; font-weight: 700; text-decoration: underline; }
 .link-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.skills { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; margin-top: 6px; }
+.skills { display: grid; gap: 8px; margin: 14px 0 4px; }
+.skill-row { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 10px; }
+.skill-row .tags { margin: 0; }
 .skills h5, .list-head { font-family: 'Space Mono', monospace; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }
-.skills h5 { margin: 0 0 4px; }
+.skills h5 { margin: 0; }
 .see-more { margin: 18px 0 2px; padding-top: 12px; border-top: 1px solid rgba(127,127,127,0.35); font-family: 'Space Mono', monospace; font-size: 13px; }
 :root.dark .see-more a, :root.dark .banner .link-btn { color: #ffd400; }
-@media (max-width: 560px) { .skills { grid-template-columns: 1fr; } }
 
 .project-more[hidden] { display: none; }
 .project-more { margin-top: 12px; }
@@ -367,7 +370,7 @@ body {
 @media (max-width: 560px) {
   .project { grid-template-columns: 1fr; }
   .project-thumb { width: min(60vw, var(--project-thumb)); height: min(60vw, var(--project-thumb)); }
-  .about-card .about-body { max-width: 48ch; font-size: 15px; }
+  .about-card { font-size: 15px; }
   .about-card .sticker { width: 76px; }
   #win-contact { width: 94vw; }
 }
