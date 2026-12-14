@@ -153,6 +153,7 @@
       // tucked ones slide under #home (z 200) so the dock sits on top, but keep their order for when they come back
       win.style.zIndex = (tucked.has(app) ? 150 : 300) + i;
       win.classList.toggle("tucked", tucked.has(app));
+      win.classList.toggle("front", i === stack.length - 1 && !tucked.has(app));
     });
   }
 
@@ -199,6 +200,16 @@
     raise(app);
     growFrom(win, x, y);
     if (app === "contact") initCaptcha();
+    if (app === "armyofone") bootDemo(win);
+  }
+
+  // the demo is the real ArmyOfOne UI served off GitHub Pages, so it stays in sync with the repo.
+  // iframe load fires once its art and fonts are in, which is when the loading screen can go
+  function bootDemo(win) {
+    const frame = win.querySelector("iframe");
+    if (frame.src) return;
+    frame.addEventListener("load", () => wait(250).then(() => win.classList.add("ready")), { once: true });
+    frame.src = frame.dataset.src;
   }
 
   async function hideWindow(app) {

@@ -91,6 +91,21 @@
       </header>
       <div class="content">
         <div class="pixel-card">
+          <article class="project project--feature" id="project-armyofone">
+            <h4 class="project-title">ArmyOfOne</h4>
+            <p>One-click fixes and mod manager for the Final Fantasy XIII trilogy on Steam.</p>
+            <div class="project-video">
+              <iframe src="https://www.youtube-nocookie.com/embed/aKCYXz3vQlw" title="ArmyOfOne demo video" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+            </div>
+            <div class="project-actions">
+              <button class="btn btn--primary launch" data-app="armyofone" type="button">Try the live demo</button>
+              <a class="btn btn--primary" href="https://github.com/KarpTheMagikarp/ArmyOfOne" target="_blank" rel="noreferrer">View on GitHub</a>
+              <span class="demo-note">The live demo runs on desktop!</span>
+            </div>
+          </article>
+
+          <hr class="rule"/>
+
           <article class="project" id="project-buster">
             <div class="project-thumb">
               <img src="assets/projects/buster-sword.gif" alt="Buster Sword preview" loading="lazy" decoding="async" width="256" height="256"/>
@@ -177,6 +192,18 @@
             <li>YouTube: <a href="https://www.youtube.com/channel/UCtYxag5p0wB6rzl7D7_s23w" target="_blank" rel="noreferrer">youtube.com/@KarpTheMagikarp</a></li>
           </ul>
         </div>
+      </div>
+    </section>
+
+    <section id="win-armyofone" class="window app-window demo-window" data-app="armyofone" role="dialog" aria-labelledby="aooTitle">
+      <header class="titlebar drag-handle">
+        <div id="aooTitle">ArmyOfOne</div>
+        <div class="controls"><button type="button" class="btn btn--close close" aria-label="Close">×</button></div>
+      </header>
+      <div class="demo-frame">
+        <!-- src only gets set on first open, so the demo never loads for people who don't click it -->
+        <iframe title="ArmyOfOne live demo" data-src="https://karpthemagikarp.github.io/ArmyOfOne/ui/"></iframe>
+        <div class="demo-loading" aria-hidden="true"><span>Loading</span><i class="demo-disc"></i></div>
       </div>
     </section>
 
