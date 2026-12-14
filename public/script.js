@@ -468,36 +468,47 @@
   setInterval(syncVideos, 5000);
   syncVideos();
 
-  // swap the trailer's thumbnail for the real player on click, autoplaying so it's still one press.
-  // reaching for it opens the connections to YouTube early, which takes a chunk off the wait after the click
-  let ytWarm = false;
-  const warmYouTube = () => {
-    if (ytWarm) return;
-    ytWarm = true;
-    ["https://www.youtube-nocookie.com", "https://www.google.com", "https://i.ytimg.com"].forEach((href) => {
-      document.head.append(Object.assign(document.createElement("link"), { rel: "preconnect", href }));
-    });
-  };
-  document.querySelectorAll(".yt-lite").forEach((btn) => {
-    ["pointerenter", "focus", "touchstart"].forEach((ev) => btn.addEventListener(ev, warmYouTube, { once: true, passive: true }));
-  });
-  document.querySelectorAll(".yt-lite").forEach((btn) => btn.addEventListener("click", () => {
+  // the trailer shows its thumbnail and a play button up front, while YouTube's player loads hidden behind it once
+  // the page is up. pressing play just reveals the player and tells it to start over postMessage, so the click is
+  // instant instead of waiting on a megabyte of YouTube. clicking before it's ready builds one that autoplays
+  function ytFrame(id, query) {
     const frame = document.createElement("iframe");
-    frame.src = `https://www.youtube-nocookie.com/embed/${btn.dataset.video}?autoplay=1`;
+    frame.src = `https://www.youtube-nocookie.com/embed/${id}?${query}`;
     frame.title = "ArmyOfOne demo video";
     frame.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
     frame.allowFullscreen = true;
     frame.referrerPolicy = "strict-origin-when-cross-origin";
-    btn.replaceWith(frame);
+    return frame;
+  }
+  const trailers = [...document.querySelectorAll(".yt-lite")].map((btn) => ({ btn, frame: null, ready: false }));
+  function warmTrailers() {
+    trailers.forEach((t) => {
+      if (t.frame) return;
+      t.frame = ytFrame(t.btn.dataset.video, "enablejsapi=1&playsinline=1");
+      t.frame.classList.add("yt-behind");
+      t.frame.addEventListener("load", () => { t.ready = true; }, { once: true });
+      t.btn.before(t.frame);
+    });
+  }
+  trailers.forEach((t) => t.btn.addEventListener("click", () => {
+    if (!t.ready) {
+      t.frame?.remove();
+      t.btn.replaceWith(ytFrame(t.btn.dataset.video, "autoplay=1&playsinline=1"));
+      return;
+    }
+    t.frame.classList.remove("yt-behind");
+    t.btn.remove();
+    t.frame.contentWindow.postMessage(JSON.stringify({ event: "command", func: "playVideo", args: [] }), "*");
   }));
 
-  // the windows' pictures (photos, stickers, the trailer thumbnail, the Buster clip, Link and the cucco) all come
+  // the windows' pictures (photos, stickers, the trailer and its player, the Buster clip, Link and the cucco) all come
   // down quietly right after the page is up, so opening a window shows everything at once, like it was always
   // there. they still wait for the page first, so they never slow the first paint
   const sheets = ["assets/stickers/cucco.png", "assets/stickers/link-net.png"];
   function fetchTheRest() {
     document.querySelectorAll('.app-window img[loading="lazy"]').forEach((img) => { img.loading = "eager"; });
     document.querySelectorAll("video.row-thumb").forEach((v) => { v.preload = "auto"; });
+    warmTrailers();
     const layer = document.querySelector(".chase-layer");
     Promise.all(sheets.map((src) => new Promise((done) => Object.assign(new Image(), { onload: done, onerror: done, src }))))
       .then(() => layer?.classList.add("ready"));

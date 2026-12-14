@@ -387,10 +387,10 @@ body {
 .project-points { margin: 0; padding-left: 20px; line-height: 1.6; }
 .project-points li { margin: 6px 0; }
 .project-points + .tags { margin-top: 16px; }
-.project-video { aspect-ratio: 16 / 9; margin: 10px 0; border: 2px solid rgba(17,17,17,0.6); background: #000; }
+.project-video { position: relative; aspect-ratio: 16 / 9; margin: 10px 0; border: 2px solid rgba(17,17,17,0.6); background: #000; }
+.project-video .yt-behind { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
 .project-video iframe { width: 100%; height: 100%; border: 0; display: block; }
-/* the trailer starts as its thumbnail and a play button, and only pulls in YouTube's player (around 1MB of script)
-   once someone actually presses play */
+/* the trailer's thumbnail and play button sit over YouTube's player while it loads behind them */
 .yt-lite { position: relative; display: block; width: 100%; height: 100%; padding: 0; border: 0; background: #000; }
 .yt-lite img { width: 100%; height: 100%; object-fit: cover; display: block; image-rendering: auto; }
 .yt-play { position: absolute; left: 50%; top: 50%; width: 68px; height: 48px; margin: -24px 0 0 -34px; }
