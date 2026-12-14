@@ -408,7 +408,10 @@
   });
 
   // both videos run during the 0.4s crossfade so the switch stays seamless, then the hidden one parks.
-  // it still buffers in the background once the visible one is ready, so the first switch isn't a cold start
+  // it still buffers in the background once the visible one is ready, so the first switch isn't a cold start.
+  // neither starts downloading until the page itself has loaded: the posters cover the wait, and megabytes of
+  // background were holding up the project photos and the trailer on slower connections
+  let pageReady = document.readyState === "complete";
   const videos = { day: document.getElementById("bgVideo-day"), night: document.getElementById("bgVideo-night") };
   let fadingOut = null;
   let fadeTimer = 0;
@@ -419,7 +422,7 @@
   }
 
   function warm(v) {
-    if (v.preload === "auto") return;
+    if (!pageReady || v.preload === "auto") return;
     v.preload = "auto";
     v.load();
   }
@@ -453,9 +456,14 @@
     ["pause", "stalled", "suspend", "emptied"].forEach((ev) => v.addEventListener(ev, () => setTimeout(syncVideos, 0)));
     v.addEventListener("canplaythrough", () => {
       if (v !== wantedVideo()) return;
-      Object.values(videos).forEach((o) => o && o !== v && warm(o));
+      // the other scene waits a few more seconds on top of that, so it never competes with a window being opened
+      setTimeout(() => Object.values(videos).forEach((o) => o && o !== v && warm(o)), 4000);
     });
   });
+  const ready = () => { if (!pageReady) { pageReady = true; syncVideos(); } };
+  window.addEventListener("load", ready, { once: true });
+  // in case something on the page hangs and load never fires
+  setTimeout(ready, 8000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) syncVideos(); });
   ["pointerdown", "keydown", "touchstart"].forEach((ev) => window.addEventListener(ev, syncVideos, { once: true, passive: true }));
   setInterval(syncVideos, 5000);
