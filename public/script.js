@@ -109,6 +109,16 @@
   const front = () => stack[stack.length - 1];
   const isUpFront = (app) => app === front() && !tucked.has(app);
 
+  // keyboard vs pointer, so focus moving around only drags windows forward when it's someone tabbing, not a click
+  let usingKeys = false;
+  document.addEventListener("keydown", () => { usingKeys = true; }, { capture: true });
+  document.addEventListener("pointerdown", () => { usingKeys = false; }, { capture: true });
+
+  // where focus goes back to when a window closes
+  const openedFrom = {};
+  document.querySelectorAll(".window .content").forEach((c) => { c.tabIndex = -1; });
+  const focusWin = (app) => winFor(app)?.querySelector(".content")?.focus({ preventScroll: true });
+
   // timer instead of animationend: reduced motion skips the animation and animationend would never fire
   const wait = (ms) => new Promise((r) => setTimeout(r, calm() ? 0 : ms));
 
@@ -167,6 +177,10 @@
       win.classList.toggle("tucked", tucked.has(app));
       win.classList.toggle("front", i === stack.length - 1 && !tucked.has(app));
     });
+    // the phone tabs only show which one's open by color, this says it out loud
+    launchers.forEach((b) => b.dataset.app === front() && !tucked.has(front()) ? b.setAttribute("aria-current", "true") : b.removeAttribute("aria-current"));
+    // a phone window covers the whole welcome screen, so tabbing shouldn't wander into the dock hiding under it
+    if (home) home.inert = isMobile() && stack.length > 0;
   }
 
   // new windows open down and right of whatever's in front, so every title bar behind stays visible to click
@@ -228,12 +242,20 @@
     if (!win || !stack.includes(app)) return;
     // out of the stack right away, so reopening it mid animation starts clean
     forget(app);
+    const hadFocus = win.contains(document.activeElement) || document.activeElement === document.body;
     win.classList.add("closing");
     await wait(200);
     if (stack.includes(app)) return;
     win.classList.remove("open", "closing", "tucked", "front");
     win.style.zIndex = "";
     restack();
+    // focus would otherwise fall to the top of the page. the next window up takes it, or whatever opened this one.
+    // after restack, since a phone's dock only stops being inert once the last window is gone
+    if (!hadFocus || (document.activeElement !== document.body && !win.contains(document.activeElement))) return;
+    const next = front() && !tucked.has(front()) ? winFor(front()).querySelector(".content") : null;
+    const from = openedFrom[app];
+    const back = from?.isConnected && from.offsetParent && !from.closest("[inert]") ? from : launchers.find((l) => l.dataset.app === app && l.offsetParent && !l.closest("[inert]"));
+    (next || back)?.focus({ preventScroll: true });
   }
 
   function tuckAll() {
@@ -242,9 +264,16 @@
     restack();
   }
 
-  function launch(app, x, y) {
-    if (!stack.includes(app)) return showWindow(app, x, y);
-    if (!isUpFront(app)) return raise(app);
+  function launch(app, x, y, viaKeys) {
+    if (!isUpFront(app)) {
+      if (!stack.includes(app)) {
+        openedFrom[app] = document.activeElement;
+        showWindow(app, x, y);
+      } else raise(app);
+      return focusWin(app);
+    }
+    // from the keyboard it's someone looking for the window, not a misclick, so just put them in it
+    if (viaKeys) return focusWin(app);
     // second half of a double click lands on the window it just raised, that's not a mistake worth buzzing at
     if (performance.now() - raisedAt[app] < 500) return;
     const win = winFor(app);
@@ -254,7 +283,11 @@
     SFX.fail();
   }
 
-  launchers.forEach((btn) => btn.addEventListener("click", (e) => launch(btn.dataset.app, e.clientX, e.clientY)));
+  launchers.forEach((btn) => btn.addEventListener("click", (e) => {
+    // Enter and Space report a click at 0,0, so keyboard opens grow out of the button instead of the corner
+    const viaKeys = e.detail === 0, r = btn.getBoundingClientRect();
+    launch(btn.dataset.app, viaKeys ? r.left + r.width / 2 : e.clientX, viaKeys ? r.top + r.height / 2 : e.clientY, viaKeys);
+  }));
 
   document.querySelectorAll(".app-window .close").forEach((btn) => {
     btn.addEventListener("click", (e) => {
@@ -305,6 +338,16 @@
     });
   });
 
+  // tabbing does what clicking does: into a window behind raises it, onto the welcome dock tucks them all under it.
+  // otherwise focus sits on buttons a window is covering and nobody can see where they are
+  document.addEventListener("focusin", (e) => {
+    if (!usingKeys || !(e.target instanceof Element)) return;
+    const win = e.target.closest(".app-window");
+    // stack check matters, raise() on something not in the stack would yank out the front window
+    if (win) return win !== successWin && stack.includes(win.dataset.app) && !isUpFront(win.dataset.app) ? raise(win.dataset.app) : undefined;
+    if (e.target.closest("#home")) tuckAll();
+  });
+
   function keepIn(win) {
     if (!win.classList.contains("open")) return;
     const r = win.getBoundingClientRect();
@@ -312,7 +355,10 @@
     win.style.left = clamp(r.left, minLeft, maxLeft) + "px";
     win.style.top  = clamp(r.top, minTop, maxTop) + "px";
   }
-  window.addEventListener("resize", () => document.querySelectorAll(".app-window.open").forEach(keepIn));
+  window.addEventListener("resize", () => {
+    document.querySelectorAll(".app-window.open").forEach(keepIn);
+    if (home) home.inert = isMobile() && stack.length > 0;
+  });
   // a window that grows where it stands (View more, the sent note) gets pushed back up off the bottom edge too
   const grown = new ResizeObserver((entries) => entries.forEach((e) => keepIn(e.target)));
   document.querySelectorAll(".app-window").forEach((win) => grown.observe(win));
@@ -320,7 +366,8 @@
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
     if (successWin?.classList.contains("open")) return closeSuccess();
-    if (front()) hideWindow(front());
+    // everything tucked under the dock means nothing's in front to close
+    if (front() && !tucked.has(front())) hideWindow(front());
   });
 
   // mobile keyboards cover the lower half of the form otherwise
@@ -354,6 +401,14 @@
   const robotRow = robotQ?.closest(".robot-check");
   const ASK = "Hello are you a robot?";
 
+  // cleared first so saying the same thing twice still gets read out the second time
+  const robotSay = document.getElementById("robotSay");
+  function say(msg) {
+    if (!robotSay) return;
+    robotSay.textContent = "";
+    setTimeout(() => { robotSay.textContent = msg; }, 50);
+  }
+
   // only a friendly speed bump, the real spam filtering is Formspree's plus the honeypot field
   let robot = null;
   function setRobot(answer) {
@@ -370,7 +425,8 @@
 
   // the shake plus a red flicker, a wrong answer is a hit
   function nudge(el) {
-    if (!el) return;
+    // mashing it shouldn't stack flashes faster than the one hit
+    if (!el || el.classList.contains("hurt")) return;
     el.classList.remove("shake", "hurt"); void el.offsetWidth; el.classList.add("shake", "hurt");
     wait(450).then(() => el.classList.remove("shake", "hurt"));
     SFX.fail();
@@ -386,18 +442,27 @@
     const r = successWin.getBoundingClientRect();
     successWin.style.left = Math.max(pad, (window.innerWidth - r.width) / 2) + "px";
     successWin.style.top  = Math.max(pad, (window.innerHeight - r.height) / 2) + "px";
+    successWin.querySelector(".close")?.focus({ preventScroll: true });
   }
   function closeSuccess() {
     successWin.classList.remove("open");
     successWin.style.display = "none";
+    form?.querySelector('[type="submit"]')?.focus({ preventScroll: true });
   }
 
   form?.addEventListener("submit", (e) => {
     e.preventDefault();
     const val = (id) => (document.getElementById(id).value || "").trim();
     if (!val("name") || !val("email") || !val("subject") || !val("message")) { alert("Please fill out all fields."); return; }
-    if (robot === null && robotQ) robotQ.textContent = "Please tell me if you're a robot.";
-    if (robot !== "no") return nudge(isMobile() ? robotRow : winFor("contact"));
+    if (robot !== "no") {
+      const NAG = "Please tell me if you're a robot.";
+      // the shake and buzz say nothing to a screen reader, so the reason gets spoken too, then focus lands on Nah
+      if (robot === "yes") say("Ah dang it's a robot. Pick Nah to send it.");
+      else if (robotQ?.textContent === NAG) say(NAG);
+      else if (robotQ) robotQ.textContent = NAG;
+      robotRow?.querySelector('[data-robot="no"]')?.focus({ preventScroll: true });
+      return nudge(isMobile() ? robotRow : winFor("contact"));
+    }
 
     // Formspree takes the form as-is and mails it to me, JSON accept header so it doesn't redirect the page
     fetch(form.action, { method: "POST", headers: { "Accept": "application/json" }, body: new FormData(form) })
@@ -486,6 +551,8 @@
       if (t.frame) return;
       t.frame = ytFrame(t.btn.dataset.video, "enablejsapi=1&playsinline=1");
       t.frame.classList.add("yt-behind");
+      // invisible until play, so it stays out of the tab order and away from screen readers too
+      t.frame.inert = true;
       t.frame.addEventListener("load", () => { t.ready = true; }, { once: true });
       t.btn.before(t.frame);
     });
@@ -493,10 +560,14 @@
   trailers.forEach((t) => t.btn.addEventListener("click", () => {
     if (!t.ready) {
       t.frame?.remove();
-      t.btn.replaceWith(ytFrame(t.btn.dataset.video, "autoplay=1&playsinline=1"));
-      return;
+      const now = ytFrame(t.btn.dataset.video, "autoplay=1&playsinline=1");
+      t.btn.replaceWith(now);
+      return now.focus();
     }
     t.frame.classList.remove("yt-behind");
+    t.frame.inert = false;
+    // the button's about to vanish, focus goes to the player so it doesn't drop to the top of the page
+    t.frame.focus();
     t.btn.remove();
     t.frame.contentWindow.postMessage(JSON.stringify({ event: "command", func: "playVideo", args: [] }), "*");
   }));
@@ -629,10 +700,10 @@
     ["pointerenter", "focus", "touchstart"].forEach((ev) => buddy.addEventListener(ev, warmDance, { once: true, passive: true }));
 
     buddy.addEventListener("click", () => {
-      const isPlaying = buddy.getAttribute("aria-pressed") === "true";
-      buddy.setAttribute("aria-pressed", String(!isPlaying));
-      if (isPlaying) { buddyAudio.pause(); buddyAudio.currentTime = 0; groove(false); }
-      else buddyAudio.play().then(() => groove(true)).catch(() => {});
+      const isPlaying = !buddyAudio.paused;
+      // only claims to be playing once it actually is, a blocked play() leaves it saying off
+      if (isPlaying) { buddyAudio.pause(); buddyAudio.currentTime = 0; groove(false); buddy.setAttribute("aria-pressed", "false"); }
+      else buddyAudio.play().then(() => { groove(true); buddy.setAttribute("aria-pressed", "true"); }).catch(() => {});
     });
   }
 })();

@@ -42,7 +42,7 @@
     </div>
   </nav>
 
-  <div id="desktop">
+  <main id="desktop">
     <!-- #bg is the still underneath, so a video that's still loading (or blocked) never shows black -->
     <div id="bg" aria-hidden="true"></div>
     <video id="bgVideo-day" class="bgvideo" muted loop playsinline disablepictureinpicture preload="none" aria-hidden="true">
@@ -55,12 +55,12 @@
     </video>
 
     <section id="home" class="window" aria-labelledby="homeTitle">
-      <header class="titlebar">
-        <div id="homeTitle">Welcome</div>
+      <div class="titlebar">
+        <h2 id="homeTitle">Welcome</h2>
         <div class="controls"></div>
-      </header>
+      </div>
       <div class="content">
-        <div class="hello">Hi! I'm <span class="name">Cody</span></div>
+        <h1 class="hello">Hi! I'm <span class="name">Cody</span></h1>
         <p class="hello-subtitle">technical artist, game dev, and gamer :)</p>
         <div class="dock">
           <button class="icon launch" data-app="about"><img src="assets/icons/A.svg" alt="" class="dock-icon"><span class="icon-label">About</span></button>
@@ -72,10 +72,10 @@
     </section>
 
     <section id="win-about" class="window app-window" data-app="about" role="dialog" aria-labelledby="aboutTitle">
-      <header class="titlebar drag-handle">
-        <div id="aboutTitle">About Me</div>
-        <div class="controls"><button type="button" class="btn btn--close close" aria-label="Close">×</button></div>
-      </header>
+      <div class="titlebar drag-handle">
+        <h2 id="aboutTitle">About Me</h2>
+        <div class="controls"><button type="button" class="btn btn--close close" aria-label="Close About Me">×</button></div>
+      </div>
       <div class="content">
         <div class="pixel-card about-card">
           <header class="profile">
@@ -118,10 +118,10 @@
     </section>
 
     <section id="win-projects" class="window app-window" data-app="projects" role="dialog" aria-labelledby="projectsTitle">
-      <header class="titlebar drag-handle">
-        <div id="projectsTitle">Projects</div>
-        <div class="controls"><button type="button" class="btn btn--close close" aria-label="Close">×</button></div>
-      </header>
+      <div class="titlebar drag-handle">
+        <h2 id="projectsTitle">Projects</h2>
+        <div class="controls"><button type="button" class="btn btn--close close" aria-label="Close Projects">×</button></div>
+      </div>
       <div class="content">
         <div class="pixel-card">
           <p class="banner banner--top">Want to build something together? Reach out through <button class="link-btn launch" data-app="contact" type="button">Contact</button>!</p>
@@ -177,10 +177,10 @@
     </section>
 
     <section id="win-contact" class="window app-window" data-app="contact" role="dialog" aria-labelledby="contactTitle">
-      <header class="titlebar drag-handle">
-        <div id="contactTitle">Contact</div>
-        <div class="controls"><button type="button" class="btn btn--close close" aria-label="Close">×</button></div>
-      </header>
+      <div class="titlebar drag-handle">
+        <h2 id="contactTitle">Contact</h2>
+        <div class="controls"><button type="button" class="btn btn--close close" aria-label="Close Contact">×</button></div>
+      </div>
       <div class="content">
         <div class="pixel-card">
           <div class="form-row">
@@ -191,11 +191,11 @@
           <form id="contactForm" action="https://formspree.io/f/xpwygbrg" method="POST" autocomplete="on">
             <div class="form-row">
               <label for="name">Your Name</label>
-              <input id="name" name="name" type="text" required placeholder="e.g. Aerith">
+              <input id="name" name="name" type="text" autocomplete="name" required placeholder="e.g. Aerith">
             </div>
             <div class="form-row">
               <label for="email">Your Email</label>
-              <input id="email" name="email" type="email" required placeholder="your@emailhere.com">
+              <input id="email" name="email" type="email" autocomplete="email" required placeholder="your@emailhere.com">
             </div>
             <div class="form-row">
               <label for="subject">Subject</label>
@@ -207,7 +207,8 @@
             </div>
             <div class="form-row robot-check">
               <p id="robotQ" aria-live="polite">Hello are you a robot?</p>
-              <div class="robot-btns">
+              <p id="robotSay" class="sr-only" role="status"></p>
+              <div class="robot-btns" role="group" aria-label="Are you a robot?">
                 <button type="button" class="btn btn--primary" data-robot="yes" aria-pressed="false">Yes I am</button>
                 <button type="button" class="btn btn--primary" data-robot="no" aria-pressed="false">Nah</button>
               </div>
@@ -224,10 +225,10 @@
     </section>
 
     <section id="win-links" class="window app-window" data-app="links" role="dialog" aria-labelledby="linksTitle">
-      <header class="titlebar drag-handle">
-        <div id="linksTitle">Links</div>
-        <div class="controls"><button type="button" class="btn btn--close close" aria-label="Close">×</button></div>
-      </header>
+      <div class="titlebar drag-handle">
+        <h2 id="linksTitle">Links</h2>
+        <div class="controls"><button type="button" class="btn btn--close close" aria-label="Close Links">×</button></div>
+      </div>
       <div class="content">
         <div class="pixel-card links-card">
           <ul class="links-grid">
@@ -246,10 +247,10 @@
     </section>
 
     <section id="win-armyofone" class="window app-window demo-window" data-app="armyofone" role="dialog" aria-labelledby="aooTitle">
-      <header class="titlebar drag-handle">
-        <div id="aooTitle">ArmyOfOne</div>
-        <div class="controls"><button type="button" class="btn btn--close close" aria-label="Close">×</button></div>
-      </header>
+      <div class="titlebar drag-handle">
+        <h2 id="aooTitle">ArmyOfOne</h2>
+        <div class="controls"><button type="button" class="btn btn--close close" aria-label="Close ArmyOfOne">×</button></div>
+      </div>
       <div class="demo-frame">
         <!-- src only gets set on first open, so the demo never loads for people who don't click it -->
         <iframe title="ArmyOfOne live demo" data-src="https://karpthemagikarp.github.io/ArmyOfOne/ui/?demo"></iframe>
@@ -258,10 +259,10 @@
     </section>
 
     <section id="win-sent" class="window app-window tiny" data-app="sent" role="alertdialog" aria-labelledby="sentTitle" style="display:none;">
-      <header class="titlebar drag-handle">
-        <div id="sentTitle">Success</div>
-        <div class="controls"><button type="button" class="btn btn--close close" aria-label="Close">×</button></div>
-      </header>
+      <div class="titlebar drag-handle">
+        <h2 id="sentTitle">Success</h2>
+        <div class="controls"><button type="button" class="btn btn--close close" aria-label="Close Success">×</button></div>
+      </div>
       <div class="content">
         <div class="pixel-card"><p>Message has successfully been sent :)</p></div>
       </div>
@@ -270,13 +271,13 @@
     <button id="buddy" class="buddy" aria-label="Play music" aria-pressed="false">
       <img id="buddyImg" class="buddy-media" src="assets/stickers/buddy-still.png" data-dance="assets/stickers/buddy.gif" alt="" decoding="async">
     </button>
-    <!-- 2MB, so it only downloads once someone actually pokes the buddy -->
+    <!-- a megabyte, so it only downloads once someone actually pokes the buddy -->
     <audio id="buddyAudio" src="assets/audio/sticker-theme.mp3" preload="none" loop></audio>
 
     <audio id="sfxClick"   src="assets/audio/ui-click.mp3" preload="none"></audio>
     <audio id="sfxDarkOn"  src="assets/audio/dark-on.mp3"  preload="none"></audio>
     <audio id="sfxDarkOff" src="assets/audio/dark-off.mp3" preload="none"></audio>
     <audio id="sfxFail"    src="assets/audio/ui-fail.mp3"  preload="none"></audio>
-  </div>
+  </main>
 </body>
 </html>
