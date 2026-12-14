@@ -391,7 +391,7 @@
     const val = (id) => (document.getElementById(id).value || "").trim();
     if (!val("name") || !val("email") || !val("subject") || !val("message")) { alert("Please fill out all fields."); return; }
     if (robot === null && robotQ) robotQ.textContent = "Please tell me if you're a robot.";
-    if (robot !== "no") return nudge(robotRow);
+    if (robot !== "no") return nudge(isMobile() ? robotRow : winFor("contact"));
 
     // Formspree takes the form as-is and mails it to me, JSON accept header so it doesn't redirect the page
     fetch(form.action, { method: "POST", headers: { "Accept": "application/json" }, body: new FormData(form) })
