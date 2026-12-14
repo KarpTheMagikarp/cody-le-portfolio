@@ -475,6 +475,17 @@
   setInterval(syncVideos, 5000);
   syncVideos();
 
+  // swap the trailer's thumbnail for the real player on click, autoplaying so it's still one press
+  document.querySelectorAll(".yt-lite").forEach((btn) => btn.addEventListener("click", () => {
+    const frame = document.createElement("iframe");
+    frame.src = `https://www.youtube-nocookie.com/embed/${btn.dataset.video}?autoplay=1`;
+    frame.title = "ArmyOfOne demo video";
+    frame.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+    frame.allowFullscreen = true;
+    frame.referrerPolicy = "strict-origin-when-cross-origin";
+    btn.replaceWith(frame);
+  }));
+
   // project thumbnails that are little videos only download and play while you can actually see them
   const seen = new IntersectionObserver((entries) => entries.forEach(({ target, isIntersecting }) => {
     if (isIntersecting && !calm()) target.play()?.catch(() => {});
