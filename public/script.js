@@ -183,7 +183,7 @@
   function hideNow(app) {
     forget(app);
     const win = winFor(app);
-    win.classList.remove("open", "closing", "tucked");
+    win.classList.remove("open", "closing", "tucked", "front");
     win.style.zIndex = "";
   }
 
@@ -220,7 +220,7 @@
     win.classList.add("closing");
     await wait(200);
     if (stack.includes(app)) return;
-    win.classList.remove("open", "closing", "tucked");
+    win.classList.remove("open", "closing", "tucked", "front");
     win.style.zIndex = "";
     restack();
   }
@@ -327,7 +327,12 @@
     panel.hidden = !isOpen;
     btn.setAttribute("aria-expanded", String(isOpen));
     btn.textContent = isOpen ? "View less" : "View more";
-    if (isOpen) panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    // scrollIntoView also scrolls the overflow:hidden window itself, which shoved the titlebar out of view.
+    // scrolling just the content box keeps the window where it is
+    if (!isOpen) return;
+    const box = panel.closest(".content");
+    const below = panel.getBoundingClientRect().top - box.getBoundingClientRect().bottom + 80;
+    if (below > 0) box.scrollBy({ top: below, behavior: calm() ? "auto" : "smooth" });
   });
 
   const form = document.getElementById("contactForm");
