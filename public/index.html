@@ -14,13 +14,6 @@
 <body>
   <nav id="topbar" aria-label="Primary">
     <div class="left">
-      <button id="darkToggle" class="icon-btn" aria-pressed="true" aria-label="Dark mode" title="Toggle dark mode">
-        <img id="darkIcon" src="assets/icons/moon.svg" alt=""/>
-      </button>
-      <button id="soundToggle" class="icon-btn" aria-pressed="false" aria-label="UI sounds" title="Toggle UI sounds">
-        <img id="soundIcon" src="assets/icons/sound-off.svg" alt=""/>
-      </button>
-
       <button class="nav-link launch" data-app="about">About</button>
       <button class="nav-link launch" data-app="projects">Projects</button>
       <button class="nav-link launch" data-app="contact">Contact</button>
@@ -28,8 +21,17 @@
     </div>
 
     <div class="right">
-      <a class="social-btn" href="https://x.com/KarpTheMagikarp" target="_blank" rel="noreferrer" title="X / Twitter">
-        <img src="assets/icons/x.svg" alt="X / Twitter"/>
+      <button id="darkToggle" class="icon-btn" aria-pressed="true" aria-label="Dark mode" title="Toggle dark mode">
+        <img id="darkIcon" src="assets/icons/moon.svg" alt=""/>
+      </button>
+      <button id="soundToggle" class="icon-btn" aria-pressed="false" aria-label="UI sounds" title="Toggle UI sounds">
+        <img id="soundIcon" src="assets/icons/sound-off.svg" alt=""/>
+      </button>
+      <a class="social-btn" href="https://github.com/KarpTheMagikarp" target="_blank" rel="noreferrer" title="GitHub">
+        <img src="assets/icons/github.png" alt="GitHub"/>
+      </a>
+      <a class="social-btn" href="https://www.linkedin.com/in/letcody" target="_blank" rel="noreferrer" title="LinkedIn">
+        <img src="assets/icons/linkedin.png" alt="LinkedIn"/>
       </a>
       <a class="social-btn" href="https://www.youtube.com/channel/UCtYxag5p0wB6rzl7D7_s23w" target="_blank" rel="noreferrer" title="YouTube">
         <img src="assets/icons/yt.svg" alt="YouTube"/>
@@ -58,10 +60,10 @@
         <div class="hello">Hi! I'm <span class="name">Cody</span></div>
         <p class="hello-subtitle">technical artist, full-stack developer, and gamer :)</p>
         <div class="dock">
-          <button class="icon launch" data-app="about" aria-label="About"><img src="assets/icons/A.svg" alt="" class="dock-icon"></button>
-          <button class="icon launch" data-app="projects" aria-label="Projects"><img src="assets/icons/P.svg" alt="" class="dock-icon"></button>
-          <button class="icon launch" data-app="contact" aria-label="Contact"><img src="assets/icons/C.svg" alt="" class="dock-icon"></button>
-          <button class="icon launch" data-app="links" aria-label="Links"><img src="assets/icons/L.svg" alt="" class="dock-icon"></button>
+          <button class="icon launch" data-app="about"><img src="assets/icons/A.svg" alt="" class="dock-icon"><span class="icon-label">About</span></button>
+          <button class="icon launch" data-app="projects"><img src="assets/icons/P.svg" alt="" class="dock-icon"><span class="icon-label">Projects</span></button>
+          <button class="icon launch" data-app="contact"><img src="assets/icons/C.svg" alt="" class="dock-icon"><span class="icon-label">Contact</span></button>
+          <button class="icon launch" data-app="links"><img src="assets/icons/L.svg" alt="" class="dock-icon"><span class="icon-label">Links</span></button>
         </div>
       </div>
     </section>

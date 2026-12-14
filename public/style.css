@@ -98,8 +98,9 @@ body {
   border-radius: 6px;
   pointer-events: none;
 }
-#topbar .left, #topbar .right { display: flex; align-items: center; flex-wrap: wrap; }
-#topbar .left { gap: 14px; }
+#topbar .left, #topbar .right { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }
+/* the toggles sit a little apart from the socials beside them */
+#soundToggle { margin-right: 6px; }
 #darkToggle, #soundToggle, .nav-link, .social-btn { pointer-events: auto; }
 #darkToggle, #soundToggle { margin-right: 4px; }
 
@@ -137,6 +138,8 @@ body {
   font-family: 'Space Mono', monospace;
 }
 .social-btn img { width: 22px; height: 22px; display: block; }
+/* the pixel logos are drawn bigger than they show, so they shrink smooth instead of nearest-neighbor */
+.social-btn img[src$=".png"] { image-rendering: auto; }
 
 /* Windows */
 .window {
@@ -220,10 +223,10 @@ body {
 .hello { font-size: 30px; margin: 8px 0 0; text-shadow: 0 2px 0 rgba(17,17,17,0.07); }
 .hello .name { color: #7B4F2E; }
 :root.dark .hello .name { color: #30e86a; }
-.hello-subtitle { margin: 6px 0 6px; font-family: 'Space Mono', monospace; opacity: .95; }
+.hello-subtitle { margin: 6px 0 6px; font-family: 'Space Mono', monospace; font-size: 14px; opacity: .95; }
 :root.dark .hello-subtitle { color: #cfe9d7; }
 
-.dock { display: flex; justify-content: center; gap: 16px; padding: 16px 12px 20px; }
+.dock { display: flex; justify-content: center; gap: 16px; padding: 16px 12px 44px; }
 .icon {
   width: var(--dock-icon); height: var(--dock-icon);
   border: 3px solid rgba(17,17,17,0.6);
@@ -233,6 +236,13 @@ body {
   color: #111; cursor: var(--glove); transition: transform .05s; image-rendering: pixelated;
 }
 .icon:active { transform: translate(1px,1px); box-shadow: 2px 2px 0 rgba(0,0,0,0.28); }
+/* names under the icons like a real desktop. inside the button so the label's clickable too, hung below
+   the box so the box keeps its size */
+.icon { position: relative; }
+.icon-label {
+  position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%);
+  font-family: 'Space Mono', monospace; font-weight: 700; font-size: 13px; color: var(--ink); white-space: nowrap;
+}
 
 /* the window is already the frame, so cards inside it don't draw a second one */
 .pixel-card { padding: 6px 4px; }
@@ -522,9 +532,11 @@ body {
     z-index: 2000 !important;
   }
 
-  #topbar .right, .nav-link {
+  #topbar .social-btn, .nav-link {
     display: none !important;
   }
+  /* the toggles live in here but sit fixed along the bottom on phones */
+  #topbar .right { display: contents !important; }
 
   body:has(.app-window.open) #topbar {
     top: calc(env(safe-area-inset-top, 5px) + 10px) !important;
