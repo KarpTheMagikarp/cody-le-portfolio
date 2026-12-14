@@ -289,6 +289,10 @@ body {
 /* a small nod that these leave the site */
 .link-tile .name::after { content: "\2197"; margin-left: 3px; font-size: 11px; opacity: 0.6; }
 .link-tile .handle { display: none; }
+/* Link signing off the Links window, the way the Cyndaquil does About. 4x his 20px sprite keeps the pixels even */
+.links-sign { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 22px; }
+.links-sign p { margin: 0; color: var(--ink); }
+.links-sign .sticker { width: 80px; height: 80px; image-rendering: pixelated; pointer-events: none; flex: none; }
 /* phones stack them, icon beside its name, and the whole row is the link */
 @media (max-width: 768px) {
   /* the list is its own width and sits in the middle, a touch above center so it doesn't look like it's sinking */
