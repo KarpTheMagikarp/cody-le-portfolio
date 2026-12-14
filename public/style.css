@@ -232,22 +232,24 @@ body {
 
 /* About */
 #win-about { width: min(720px, 92vw); }
-.about-card { text-align: left; line-height: 1.6; font-size: 16px; }
+.about-card { text-align: left; line-height: 1.75; font-size: 16px; padding: 10px 14px; }
+.about-card p { margin: 0 0 16px; }
 /* who you're looking at comes first: avatar, name in the same color as on the welcome card, role */
-.profile { display: flex; align-items: center; justify-content: center; gap: 24px; padding: 14px 0 22px; margin-bottom: 18px; border-bottom: 1px solid rgba(127,127,127,0.35); }
-.profile-pic { width: 128px; height: 128px; object-fit: cover; border: 4px solid rgba(17,17,17,0.85); box-shadow: 3px 3px 0 rgba(0,0,0,0.28); flex: none; }
-.profile-name { margin: 0; font-family: 'Space Mono', monospace; font-size: 34px; line-height: 1.15; color: #7B4F2E; }
+.profile { display: flex; align-items: center; justify-content: center; gap: 26px; padding: 18px 0 28px; margin-bottom: 24px; border-bottom: 1px solid rgba(127,127,127,0.35); }
+.profile-pic, .project-photo, .row-thumb, .project-thumb img { image-rendering: auto; }
+.profile-pic { width: 176px; height: 176px; object-fit: cover; border: 4px solid rgba(17,17,17,0.85); box-shadow: 3px 3px 0 rgba(0,0,0,0.28); flex: none; }
+.profile-name { margin: 0; font-family: 'Space Mono', monospace; font-size: 42px; line-height: 1.15; color: #7B4F2E; }
 :root.dark .profile-name { color: #30e86a; }
-.profile-role { margin: 4px 0 0; font-family: 'Space Mono', monospace; font-size: 14px; opacity: 0.85; }
-.about-heading { margin: 0 0 8px 0; font-family: 'Space Mono', monospace; font-size: 18px; }
-.about-section { margin: 18px 0 6px; font-family: 'Space Mono', monospace; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }
+.profile-role { margin: 6px 0 0; font-family: 'Space Mono', monospace; font-size: 16px; opacity: 0.85; }
+.about-heading { margin: 0 0 14px 0; font-family: 'Space Mono', monospace; font-size: 18px; }
+.about-section { margin: 26px 0 10px; font-family: 'Space Mono', monospace; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }
 .interests { margin: 0; padding-left: 20px; }
-.interests li { margin: 2px 0; }
+.interests li { margin: 6px 0; }
 .about-reach .link-btn { color: inherit; }
 :root.dark .about-reach .link-btn { color: #ffd400; }
 /* the sticker waves goodbye next to the last line instead of reserving a margin down the whole card */
-.about-sign { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 10px; }
-.about-sign p { margin: 0 0 8px; }
+.about-sign { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 26px; }
+.about-card .about-sign p { margin: 0 0 8px; }
 .about-card .sticker { width: 84px; height: auto; image-rendering: pixelated; pointer-events: none; flex: none; }
 
 /* Links: yellow in dark mode */
@@ -326,8 +328,8 @@ body {
 :root.dark .banner--top { background: rgba(255,255,255,0.07); }
 .link-btn { all: unset; cursor: pointer; font-weight: 700; text-decoration: underline; }
 .link-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.skills { display: grid; gap: 8px; margin: 14px 0 4px; }
-.skill-row { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 10px; }
+.skills { display: grid; gap: 12px; margin: 22px 0 4px; }
+.skill-row { display: grid; grid-template-columns: 72px 1fr; align-items: center; gap: 12px; }
 .skill-row .tags { margin: 0; }
 .skills h5, .list-head { font-family: 'Space Mono', monospace; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }
 .skills h5 { margin: 0; }
@@ -380,7 +382,9 @@ body {
   .project { grid-template-columns: 1fr; }
   .project-thumb { width: min(60vw, var(--project-thumb)); height: min(60vw, var(--project-thumb)); }
   .about-card { font-size: 15px; }
-  .profile-pic { width: 96px; height: 96px; }
+  .profile-pic { width: 112px; height: 112px; }
+  .profile-name { font-size: 30px; }
+  .profile-role { font-size: 14px; }
   .about-card .sticker { width: 76px; }
   #win-contact { width: 94vw; }
 }
