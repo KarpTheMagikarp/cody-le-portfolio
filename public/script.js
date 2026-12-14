@@ -448,13 +448,21 @@
 
   const buddy = document.getElementById("buddy");
   const buddyAudio = document.getElementById("buddyAudio");
-  if (buddy && buddyAudio) {
+  const buddyImg = document.getElementById("buddyImg");
+  if (buddy && buddyAudio && buddyImg) {
     buddyAudio.volume = 0.25;
+    const still = buddyImg.getAttribute("src");
+    const dance = buddyImg.dataset.dance;
+    // he holds still until the music's on, then bops. swapping src restarts the gif from its first frame,
+    // which is the same pose as the still, so there's no jump either way
+    const groove = (on) => { buddyImg.src = on && !calm() ? dance : still; };
+    window.addEventListener("load", () => { new Image().src = dance; }, { once: true });
+
     buddy.addEventListener("click", () => {
       const isPlaying = buddy.getAttribute("aria-pressed") === "true";
       buddy.setAttribute("aria-pressed", String(!isPlaying));
-      if (isPlaying) { buddyAudio.pause(); buddyAudio.currentTime = 0; }
-      else buddyAudio.play().catch(() => {});
+      if (isPlaying) { buddyAudio.pause(); buddyAudio.currentTime = 0; groove(false); }
+      else buddyAudio.play().then(() => groove(true)).catch(() => {});
     });
   }
 })();

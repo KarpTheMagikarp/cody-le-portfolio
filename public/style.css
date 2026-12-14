@@ -257,12 +257,18 @@ body {
 :root.dark .links-card a:hover { filter: brightness(1.1); }
 
 /* CAPTCHA */
-.robot-check p { margin: 0; font-weight: 700; }
+.robot-check { margin-top: 6px; }
+.robot-check p { margin: 0 0 4px; font-weight: 700; }
 .robot-btns { display: flex; flex-wrap: wrap; gap: 10px; }
 .robot-btns .btn[aria-pressed="true"] { background: #f3daba; transform: translate(1px, 1px); box-shadow: 2px 2px 0 rgba(0,0,0,0.28); }
 .robot-check.shake { animation: shake 0.4s linear; }
 .honeypot { display: none; }
-.form-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-bottom: 10px; }
+.form-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 18px; }
+/* same breathing room as About, the form was stacked with barely a gap between fields */
+#win-contact .pixel-card { padding: 10px 14px; }
+#win-contact .rule { margin: 6px 0 22px; }
+.form-actions { margin: 22px 0 14px; }
+.form-note { margin: 0; font-size: 14px; opacity: 0.85; }
 .form-row input, .form-row textarea {
   border: 3px solid rgba(17,17,17,0.6); border-radius: 0;
   background: #fff; color: #111; caret-color: var(--accent);
