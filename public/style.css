@@ -289,35 +289,31 @@ body {
 /* a small nod that these leave the site */
 .link-tile .name::after { content: "\2197"; margin-left: 3px; font-size: 11px; opacity: 0.6; }
 .link-tile .handle { display: none; }
-/* Link chasing a cucco along the bottom of the Links window. Both run off one edge and come back in from it facing
-   the other way, so the cucco's always out in front and they never run through each other. Link starts a beat late */
-.links-chase { position: relative; height: 96px; margin-top: 18px; overflow: hidden; container-type: inline-size; }
-.runner { position: absolute; left: 0; bottom: 4px; animation: chase 10s linear infinite both; }
-.runner.link { bottom: 0; animation-delay: 0.9s; }
-.runner img { display: block; image-rendering: pixelated; filter: drop-shadow(2px 2px 0 rgba(0,0,0,0.35)); }
-:root.dark .runner img { filter: drop-shadow(2px 2px 0 rgba(0,0,0,0.55)); }
-/* both at 2x their sprites so the pixels stay even */
-.runner.cucco img { width: 32px; height: 38px; }
-.runner.link img { width: 96px; height: 88px; }
-@keyframes chase {
-  0%   { transform: translateX(-110px) scaleX(1); }
-  48%  { transform: translateX(calc(100cqw + 20px)) scaleX(1); }
-  50%  { transform: translateX(calc(100cqw + 20px)) scaleX(-1); }
-  98%  { transform: translateX(-110px) scaleX(-1); }
-  100% { transform: translateX(-110px) scaleX(1); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .runner { animation: none; }
-  .runner.link { left: calc(50% - 90px); }
-  .runner.cucco { left: calc(50% + 30px); }
-}
+/* Link chasing a cucco. .links-chase only holds the space, the two of them are drawn on a layer over the whole window
+   so they run clean off its edges, and script.js moves them */
+.links-chase { height: 110px; margin-top: 10px; }
+.chase-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 2; }
+.runner { position: absolute; left: 0; top: 0; will-change: transform; }
+/* sprite sheets stepped by script.js instead of gifs. gif frames that only redraw part of the image left stray
+   pixels behind in Chrome once they were moving. both are 2x their sprites so the pixels stay even */
+.runner i { display: block; background-repeat: no-repeat; image-rendering: pixelated; }
+.runner.cucco i { width: 32px; height: 38px; background-image: url("assets/stickers/cucco.png"); background-size: 416px 38px; }
+.runner.link i { width: 96px; height: 88px; background-image: url("assets/stickers/link-net.png"); background-size: 768px 88px; }
+/* Link's feet are 13 rows up from the bottom of his frame (the net swings through the rest), so the box ends at his feet
+   and he stands on the same ground as the cucco */
+.runner.link i { margin-bottom: -26px; }
+/* a little oval on the ground under each of them, like the game, in place of a drop shadow that smeared in motion */
+.runner::after { content: ""; position: absolute; left: 50%; bottom: -3px; width: 26px; height: 6px; margin-left: -13px; border-radius: 50%; background: rgba(0,0,0,0.18); }
+.runner.link::after { left: 48%; width: 30px; margin-left: -15px; }
+:root.dark .runner::after { background: rgba(0,0,0,0.35); }
 /* phones stack them, icon beside its name, and the whole row is the link */
 @media (max-width: 768px) {
   .links-grid { flex-direction: column; align-items: stretch; gap: 12px; padding: 4px 0; }
   /* the list stays up top and Link holds down the bottom, so the tall phone window doesn't read as empty */
   #win-links .content { display: flex; flex-direction: column; }
   #win-links .links-card { flex: 1 0 auto; display: flex; flex-direction: column; }
-  #win-links .links-chase { margin-top: auto; flex: none; }
+  /* on phones the chase gets all the room under the list and zigzags down it */
+  #win-links .links-chase { flex: 1 0 100px; height: auto; }
   .link-tile { flex-direction: row; gap: 16px; padding: 4px 10px; font-size: 16px; }
   /* the handle under the name fills the row with something worth reading, and says where it goes */
   .link-tile .text { display: flex; flex-direction: column; gap: 2px; }

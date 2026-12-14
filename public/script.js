@@ -461,6 +461,96 @@
   setInterval(syncVideos, 5000);
   syncVideos();
 
+  // Link chasing the cucco across the Links window. Done here instead of a CSS tween so every step lands on a whole
+  // sprite pixel (2px at 2x), a tween slides through half pixels and the art shimmers
+  const chaseWin = winFor("links");
+  const chaseSpot = chaseWin?.querySelector(".links-chase");
+  const cucco = chaseWin?.querySelector(".runner.cucco");
+  const chaser = chaseWin?.querySelector(".runner.link");
+  if (chaseSpot && cucco && chaser) {
+    const SPEED = 220;   // px a second
+    const BEHIND = 104;  // how far back along the path Link runs
+    const LANE = 110;    // a lane fits Link and his net's low swing
+    const OFF = 70;      // far enough past an edge that Link's net is out of sight
+
+    // the path is a list of points the cucco's feet visit. one lane (desktop) runs off one side, then back from it
+    // facing the other way, and the extra BEHIND past each edge means the two only ever pass each other out of sight.
+    // more lanes (phones) zigzag down the empty space and wrap back to the top once they've run off the bottom one
+    function pathFor(w, top, h) {
+      const lanes = Math.max(1, Math.floor(h / LANE));
+      // ground for each lane, high enough that the net's low swing still clears the window's bottom edge
+      const y = (i) => top + (i + 1) * (h / lanes) - 24;
+      if (lanes === 1) {
+        const far = OFF + BEHIND;
+        return { loop: true, pts: [[-far, y(0)], [w + far, y(0)], [-far, y(0)]] };
+      }
+      const pts = [[-OFF, y(0)]];
+      const edge = (i) => (i % 2 ? 24 : w - 24);
+      for (let i = 0; i < lanes; i++) {
+        const last = i === lanes - 1;
+        pts.push([last ? (i % 2 ? -OFF - BEHIND : w + OFF + BEHIND) : edge(i), y(i)]);
+        if (!last) pts.push([edge(i), y(i + 1)]);
+      }
+      return { loop: false, pts };
+    }
+
+    function measure(path) {
+      let total = 0;
+      path.lens = path.pts.slice(1).map((p, i) => { const l = Math.hypot(p[0] - path.pts[i][0], p[1] - path.pts[i][1]); total += l; return l; });
+      path.total = total;
+      return path;
+    }
+
+    // where a runner is at distance d along the path, and which way it's facing there
+    function at(path, d) {
+      d = ((d % path.total) + path.total) % path.total;
+      let face = 1;
+      for (let i = 0; i < path.lens.length; i++) {
+        const [x0, y0] = path.pts[i], [x1, y1] = path.pts[i + 1];
+        if (x1 !== x0) face = x1 > x0 ? 1 : -1;
+        if (d <= path.lens[i]) { const k = path.lens[i] ? d / path.lens[i] : 0; return [x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, face]; }
+        d -= path.lens[i];
+      }
+      return [...path.pts[path.pts.length - 1], face];
+    }
+
+    // [frames, ms a frame, px a frame at 2x]. Link's net swing is slowed from the source's 70ms
+    const SHEETS = new Map([[cucco, [13, 70, 32]], [chaser, [8, 110, 96]]]);
+    function step(el, now) {
+      const [count, ms, w] = SHEETS.get(el);
+      const i = calm() ? 0 : Math.floor(now / ms) % count;
+      if (el.dataset.f === String(i)) return;
+      el.dataset.f = i;
+      el.firstElementChild.style.backgroundPosition = `${-i * w}px 0`;
+    }
+
+    const snap = (v) => Math.round(v / 2) * 2;
+    function place(el, x, y, face) {
+      el.style.transform = `translate(${snap(x - el.offsetWidth / 2)}px, ${snap(y - el.offsetHeight)}px) scaleX(${face})`;
+    }
+
+    let path = null, key = "";
+    function frame(now) {
+      requestAnimationFrame(frame);
+      if (!chaseWin.classList.contains("open")) return;
+      const win = chaseWin.getBoundingClientRect(), spot = chaseSpot.getBoundingClientRect();
+      const top = spot.top - win.top - chaseWin.clientTop;
+      const shape = `${chaseWin.clientWidth}|${Math.round(top)}|${Math.round(spot.height)}`;
+      if (shape !== key) { key = shape; path = measure(pathFor(chaseWin.clientWidth, top, spot.height)); }
+      step(cucco, now); step(chaser, now);
+      if (calm()) {
+        // reduced motion: the two of them just stand together in the middle
+        const [, y] = path.pts[0], mid = chaseWin.clientWidth / 2;
+        place(chaser, mid - 50, y, 1); place(cucco, mid + 40, y, -1);
+        return;
+      }
+      const d = (now / 1000) * SPEED;
+      place(cucco, ...at(path, d));
+      place(chaser, ...at(path, d - BEHIND));
+    }
+    requestAnimationFrame(frame);
+  }
+
   const buddy = document.getElementById("buddy");
   const buddyAudio = document.getElementById("buddyAudio");
   const buddyImg = document.getElementById("buddyImg");
