@@ -1,2 +1,22 @@
 # cody-Portfolio
-A Retro OS styled portfolio built with HTML, CSS, and JavaScript, powered by backend Resend and session APIs for easy contact and single-tab functionality.
+
+My portfolio, pretty much a little retro OS you can click around in. Live at [codyle.vercel.app](https://codyle.vercel.app).
+
+It's plain HTML, CSS and JavaScript with no build step. Apps open one window at a time, clicking off a window tucks it under the dock, and the contact form goes through Formspree.
+
+## Running it locally
+
+Serve the `public` folder with anything, for example:
+
+```
+cd public
+python -m http.server 8000
+```
+
+Then open http://localhost:8000. That's it!
+
+Deploys go through Vercel. `npm run dev` works too if you have the Vercel CLI.
+
+## License
+
+CC BY-NC 4.0, see [LICENSE](LICENSE).
