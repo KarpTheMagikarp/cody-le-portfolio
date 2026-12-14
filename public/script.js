@@ -491,6 +491,21 @@
     btn.replaceWith(frame);
   }));
 
+  // the windows' pictures (photos, stickers, the trailer thumbnail, the Buster clip, Link and the cucco) all come
+  // down quietly right after the page is up, so opening a window shows everything at once, like it was always
+  // there. they still wait for the page first, so they never slow the first paint
+  const sheets = ["assets/stickers/cucco.png", "assets/stickers/link-net.png"];
+  function fetchTheRest() {
+    document.querySelectorAll('.app-window img[loading="lazy"]').forEach((img) => { img.loading = "eager"; });
+    document.querySelectorAll("video.row-thumb").forEach((v) => { v.preload = "auto"; });
+    const layer = document.querySelector(".chase-layer");
+    Promise.all(sheets.map((src) => new Promise((done) => Object.assign(new Image(), { onload: done, onerror: done, src }))))
+      .then(() => layer?.classList.add("ready"));
+  }
+  const whenIdle = window.requestIdleCallback || ((fn) => setTimeout(fn, 300));
+  if (document.readyState === "complete") whenIdle(fetchTheRest);
+  else window.addEventListener("load", () => whenIdle(fetchTheRest), { once: true });
+
   // project thumbnails that are little videos only download and play while you can actually see them
   const seen = new IntersectionObserver((entries) => entries.forEach(({ target, isIntersecting }) => {
     if (isIntersecting && !calm()) target.play()?.catch(() => {});

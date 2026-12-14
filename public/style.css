@@ -309,6 +309,8 @@ body {
 .runner.link i { margin-bottom: -26px; }
 /* a little oval on the ground under each of them, like the game, in place of a drop shadow that smeared in motion */
 .runner::after { content: ""; position: absolute; left: 50%; bottom: -3px; width: 26px; height: 6px; margin-left: -13px; border-radius: 50%; background: rgba(0,0,0,0.18); }
+/* nothing of them shows, shadows included, until both sprite sheets are in */
+.chase-layer:not(.ready) { visibility: hidden; }
 .runner.link::after { left: 48%; width: 30px; margin-left: -15px; }
 :root.dark .runner::after { background: rgba(0,0,0,0.35); }
 /* phones stack them, icon beside its name, and the whole row is the link */
