@@ -410,6 +410,9 @@ body {
   opacity: 0;
   transition: opacity 0.4s ease;
 }
+/* both loops (and their stills) have thin black bars baked into the top and bottom of the frame.
+   an 8% zoom pushes them past the edges on every screen shape */
+.bgvideo, #bg { transform: scale(1.08); }
 
 :root:not(.dark) #bgVideo-day { opacity: 1; }
 :root.dark #bgVideo-night { opacity: 1; }
