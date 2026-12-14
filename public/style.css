@@ -289,17 +289,19 @@ body {
 /* a small nod that these leave the site */
 .link-tile .name::after { content: "\2197"; margin-left: 3px; font-size: 11px; opacity: 0.6; }
 .link-tile .handle { display: none; }
-/* Link signing off the Links window, the way the Cyndaquil does About. 4x his 20px sprite keeps the pixels even,
+/* Link signing off the Links window, the way the Cyndaquil does About. 2x his 48px sprite keeps the pixels even,
    and the shadow is one sprite pixel so it reads as part of the art */
 .links-sign { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 22px; }
 .links-sign p { margin: 0; color: var(--ink); }
-.links-sign .sticker { width: 80px; height: 80px; image-rendering: pixelated; pointer-events: none; flex: none; filter: drop-shadow(4px 4px 0 rgba(0,0,0,0.3)); }
-:root.dark .links-sign .sticker { filter: drop-shadow(4px 4px 0 rgba(0,0,0,0.55)); }
+.links-sign .sticker { width: 96px; height: 88px; image-rendering: pixelated; pointer-events: none; flex: none; filter: drop-shadow(2px 2px 0 rgba(0,0,0,0.35)); }
+:root.dark .links-sign .sticker { filter: drop-shadow(2px 2px 0 rgba(0,0,0,0.55)); }
 /* phones stack them, icon beside its name, and the whole row is the link */
 @media (max-width: 768px) {
-  /* the list is its own width and sits in the middle, a touch above center so it doesn't look like it's sinking */
-  .links-grid { flex-direction: column; align-items: stretch; gap: 12px; padding: 4px 0; width: fit-content; margin: 0 auto; }
-  #win-links .content { display: flex; flex-direction: column; justify-content: safe center; padding-bottom: 12vh !important; }
+  .links-grid { flex-direction: column; align-items: stretch; gap: 12px; padding: 4px 0; }
+  /* the list stays up top and Link holds down the bottom, so the tall phone window doesn't read as empty */
+  #win-links .content { display: flex; flex-direction: column; }
+  #win-links .links-card { flex: 1 0 auto; display: flex; flex-direction: column; }
+  #win-links .links-sign { margin-top: auto; padding-top: 24px; }
   .link-tile { flex-direction: row; gap: 16px; padding: 4px 10px; font-size: 16px; }
   /* the handle under the name fills the row with something worth reading, and says where it goes */
   .link-tile .text { display: flex; flex-direction: column; gap: 2px; }
