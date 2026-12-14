@@ -27,7 +27,7 @@
 
   --project-thumb: 160px;
   --projects-max-w: 820px;
-  --contact-max_w: 760px;
+  --contact-max-w: 760px;
 }
 
 :root.dark {
@@ -103,7 +103,7 @@ body {
   display: inline-grid; place-items: center; cursor: pointer;
   font-size: 24px; line-height: 1; color: inherit;
 }
-.icon-btn img { width: 22px; height: 22px; display: block; } /* moon/sun/speaker size */
+.icon-btn img { width: 22px; height: 22px; display: block; }
 .icon-btn:focus-visible { outline: 2px solid var(--focus); border-radius: 6px; }
 .icon-btn:active { transform: translateY(1px); }
 
@@ -162,13 +162,8 @@ body {
 }
 .window.shake { animation: shake 0.4s linear; }
 
-/* Respect reduced motion */
-@media (prefers-reduced-motion: reduce) {
-  .app-window.opening { animation: none !important; }
-}
-
 #win-projects { width: min(var(--projects-max-w), 88vw); }
-#win-contact  { width: min(var(--contact-max_w), 90vw); }
+#win-contact  { width: min(var(--contact-max-w), 90vw); }
 
 .app-window .content {
   max-height: calc(85vh - var(--titlebar-h) - 16px);
@@ -200,16 +195,9 @@ body {
   box-shadow: 2px 2px 0 rgba(0,0,0,0.28); border-radius: 4px;
 }
 .btn:active { transform: translate(1px,1px); box-shadow: 1px 1px 0 rgba(0,0,0,0.28); }
-.btn--lg { width: 40px; height: 40px; font-size: 20px; }
 .btn--close { width: var(--btn-close-size); height: var(--btn-close-size); font-size: 22px; font-weight: 700; background: #fff; }
 .btn--primary { width: auto; height: auto; padding: 10px 16px; font-size: 16px; display: inline-block; box-shadow: 3px 3px 0 rgba(0,0,0,0.28); }
 .btn--primary:active { transform: translate(1px,1px); box-shadow: 2px 2px 0 rgba(0,0,0,0.28); }
-
-/* Hidden text for screen readers */
-.visually-hidden {
-  position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
-  overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
-}
 
 /* Home */
 .content { padding: 12px; font-size: 14px; }
@@ -221,7 +209,7 @@ body {
 #home .titlebar { cursor: default; }
 .hello { font-size: 30px; margin: 8px 0 0; text-shadow: 0 2px 0 rgba(17,17,17,0.07); }
 .hello .name { color: #7B4F2E; }
-:root.dark .hello .name { color: #30e86a; } /* green for dark mode */
+:root.dark .hello .name { color: #30e86a; }
 .hello-subtitle { margin: 6px 0 6px; font-family: 'Space Mono', monospace; opacity: .95; }
 :root.dark .hello-subtitle { color: #cfe9d7; }
 
@@ -243,10 +231,8 @@ body {
   box-shadow: 4px 4px 0 var(--shadow-outer), inset 0 0 0 1px var(--shadow-inner);
   padding: 12px;
 }
-.row { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
 .list { padding-left: 18px; }
 .rule { margin:14px 0; border:0; border-top: 2px solid rgba(17,17,17,0.85); }
-.meta { font-size: 13px; color: #555; }
 .underline { text-decoration: underline; }
 
 /* About */
@@ -272,11 +258,16 @@ body {
 }
 .form-row { display: grid; gap: 6px; margin-bottom: 10px; }
 .form-row input, .form-row textarea {
-  border: 3px solid rgba(17,17,17,0.85);
-  background: #fff; color: #111;
-  font-family: 'Space Mono', monospace; padding: 12px;
+  border: 3px solid rgba(17,17,17,0.85); border-radius: 0;
+  background: #fff; color: #111; caret-color: var(--accent);
+  font-family: 'Space Mono', monospace; padding: 10px 12px;
   box-shadow: 3px 3px 0 rgba(0,0,0,0.28); font-size: 15px;
+  outline: none;
 }
+.form-row input:focus, .form-row textarea:focus { border-color: var(--focus); }
+.form-row ::placeholder { color: rgba(17,17,17,0.5); letter-spacing: 0.5px; }
+:root.dark .form-row input, :root.dark .form-row textarea { border-color: rgba(0,0,0,0.9); }
+:root.dark .form-row input:focus, :root.dark .form-row textarea:focus { border-color: var(--focus); }
 #message { min-height: 220px; }
 
 /* Projects */
@@ -292,7 +283,6 @@ body {
 .project-title { margin: 0 0 6px; }
 
 .project-more[hidden] { display: none; }
-.project-more.open { display: block; }
 .project-more { margin-top: 12px; }
 .project-more-inner {
   border: 4px solid rgba(17,17,17,0.8);
@@ -345,100 +335,15 @@ body {
 }
 
 .dock-icon {
-  width: 60%;
-  height: 60%;
-  display: block;
-  margin: 0 auto;
-  pointer-events: none; /* so clicks go to the button, not the image */
-}
-
-.icon.launch:hover .dock-icon {
-  transform: translateY(-2px);
-  transition: transform 0.15s ease;
-}
-
-.icon.launch:active .dock-icon {
-  transform: translateY(1px);
-}
-
-/* Light mode glow */
-body:not(.dark) .icon.launch:hover .dock-icon {
-  filter: drop-shadow(0 0 4px rgba(0, 0, 0, 0.4));
-}
-
-/* Dark mode glow */
-body.dark .icon.launch:hover .dock-icon {
-  filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.6));
-}
-
-/* Smooth transitions */
-.dock-icon {
+  width: 60%; height: 60%;
+  display: block; margin: 0 auto;
+  pointer-events: none;
   transition: transform 0.15s ease, filter 0.3s ease;
 }
+.icon.launch:hover .dock-icon { transform: translateY(-2px); filter: drop-shadow(0 0 4px rgba(0,0,0,0.4)); }
+.icon.launch:active .dock-icon { transform: translateY(1px); }
+:root.dark .icon.launch:hover .dock-icon { filter: drop-shadow(0 0 5px rgba(255,255,255,0.6)); }
 
-/* === Contact form placeholder styling (pixel + readable) === */
-::placeholder {
-  font-family: 'pixel', monospace;  /* matches your pixel font */
-  font-style: normal;               /* no italics */
-  letter-spacing: 0.5px;
-  color: rgba(0, 0, 0, 0.55);       /* soft gray, readable on light bg */
-}
-
-body.dark ::placeholder {
-  color: rgba(255, 255, 255, 0.75); /* lighter tone for dark mode */
-}
-
-input[type="text"],
-input[type="email"],
-textarea {
-  font-family: 'pixel', monospace;      /* match your pixel font */
-  font-size: 14px;
-  color: var(--text, #000);
-  background-color: var(--surface, #f8f8f8);
-  border: 2px solid #222;
-  box-shadow: 0 0 0 1px #fff inset;     /* gives that 1px “screen” edge */
-  border-radius: 0;                     /* hard corners, pixel feel */
-  padding: 6px 8px;
-  outline: none;
-  transition: box-shadow 0.2s ease, background-color 0.2s ease;
-}
-
-body.dark input[type="text"],
-body.dark input[type="email"],
-body.dark textarea {
-  background-color: #222;
-  color: #fff;
-  border: 2px solid #555;
-  box-shadow: 0 0 0 1px #000 inset;
-}
-
-input[type="text"]:focus,
-input[type="email"]:focus,
-textarea:focus {
-  border-color: var(--accent, #4ee1ff);
-  box-shadow:
-    0 0 0 1px #fff inset,
-    0 0 0 2px var(--accent, #4ee1ff);
-  background-color: #fff;
-}
-
-body.dark input[type="text"]:focus,
-body.dark input[type="email"]:focus,
-body.dark textarea:focus {
-  border-color: var(--accent, #4ee1ff);
-  box-shadow:
-    0 0 0 1px #000 inset,
-    0 0 0 2px var(--accent, #4ee1ff);
-  background-color: #111;
-}
-
-textarea,
-input[type="text"],
-input[type="email"] {
-  caret-color: var(--accent, #4ee1ff);
-}
-
-/* Background videos with fade between light/dark mode */
 .bgvideo {
   position: absolute;
   inset: 0;
@@ -451,41 +356,11 @@ input[type="email"] {
   transition: opacity 0.4s ease;
 }
 
-/* Show only one at a time with fade */
 :root:not(.dark) #bgVideo-day { opacity: 1; }
 :root.dark #bgVideo-night { opacity: 1; }
 
-/* If user prefers less motion, disable video */
-@media (prefers-reduced-motion: reduce) {
-  .bgvideo {
-    transition: none;
-    display: none;
-  }
-}
-
-/* Slight drop shadow or glow around the icons (darkmodetog&soundtog) */
-#darkIcon,
-#soundIcon {
-  filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.6));
-  transition: filter 0.25s ease;
-}
-
-/* Light mode: use darker shadow for contrast */
-:root:not(.dark) #darkIcon,
-:root:not(.dark) #soundIcon {
-  filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.7));
-}
-
-/* Dark mode: softer glow (light) for contrast */
-:root.dark #darkIcon,
-:root.dark #soundIcon {
-  filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.65));
-}
-
-/* Optional hover pop */
-.icon-btn:hover img {
-  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.9));
-}
+#darkIcon, #soundIcon { filter: drop-shadow(0 0 3px rgba(0,0,0,0.7)); transition: filter 0.25s ease; }
+:root.dark #darkIcon, :root.dark #soundIcon { filter: drop-shadow(0 0 3px rgba(255,255,255,0.65)); }
 
 .app-window {
   transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease, filter 0.2s ease !important;
@@ -499,14 +374,16 @@ input[type="email"] {
 }
 .app-window.tucked .titlebar { cursor: pointer; }
 
-@media (prefers-reduced-motion: reduce) {
-  .app-window { transition: none !important; }
-}
-
 .app-window.closing {
   transform: scale(0.95) !important;
   opacity: 0 !important;
   pointer-events: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-window { transition: none !important; }
+  .app-window.opening { animation: none !important; }
+  .bgvideo { display: none; }
 }
 
 @media (max-width: 768px) {
@@ -573,7 +450,7 @@ input[type="email"] {
     border-radius: 8px 8px 0 0 !important;
     padding: 10px 2px !important;
     font-size: 13px !important;
-    color: var(--text) !important;
+    color: var(--ink) !important;
     text-decoration: none !important;
     box-sizing: border-box !important;
   }
@@ -636,6 +513,3 @@ input[type="email"] {
   #soundToggle { left: 65px !important; padding: 6px !important; }
   #buddy { right: 15px !important; padding: 4px !important; }
 }
-
-
-

@@ -4,6 +4,9 @@
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <title>Cody's Workshop</title>
+  <meta name="description" content="Cody Le's portfolio. Tech art, tools and whatever else I've been building lately."/>
+  <meta property="og:title" content="Cody's Workshop"/>
+  <meta property="og:description" content="Cody Le's portfolio. Tech art, tools and whatever else I've been building lately."/>
   <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DotGothic16&display=swap" rel="stylesheet"/>
   <link rel="stylesheet" href="style.css"/>
   <script defer src="script.js"></script>
@@ -11,15 +14,11 @@
 <body>
   <nav id="topbar" aria-label="Primary">
     <div class="left">
-      <!-- Floating icon-only controls (SVG icons) -->
-      <button id="darkToggle" class="icon-btn" aria-pressed="true" title="Toggle dark mode">
-        <img id="darkIcon" src="assets/icons/moon.svg" alt="Toggle dark mode"/>
-        <span class="visually-hidden">Toggle dark mode</span>
+      <button id="darkToggle" class="icon-btn" aria-pressed="true" aria-label="Dark mode" title="Toggle dark mode">
+        <img id="darkIcon" src="assets/icons/moon.svg" alt=""/>
       </button>
-
-      <button id="soundToggle" class="icon-btn" aria-pressed="false" title="Toggle UI sounds">
-        <img id="soundIcon" src="assets/icons/sound-off.svg" alt="Toggle UI sounds"/>
-        <span class="visually-hidden">Toggle UI sounds</span>
+      <button id="soundToggle" class="icon-btn" aria-pressed="false" aria-label="UI sounds" title="Toggle UI sounds">
+        <img id="soundIcon" src="assets/icons/sound-off.svg" alt=""/>
       </button>
 
       <button class="nav-link launch" data-app="about">About</button>
@@ -28,8 +27,7 @@
       <button class="nav-link launch" data-app="links">Links</button>
     </div>
 
-    <!-- Social links (SVG icons) -->
-    <div class="right" aria-label="Social links">
+    <div class="right">
       <a class="social-btn" href="https://x.com/KarpTheMagikarp" target="_blank" rel="noreferrer" title="X / Twitter">
         <img src="assets/icons/x.svg" alt="X / Twitter"/>
       </a>
@@ -40,22 +38,18 @@
   </nav>
 
   <div id="desktop">
-    <!-- Background element and video layers -->
-<div id="bg" aria-hidden="true"></div>
+    <!-- #bg is the still underneath, so a video that's still loading (or blocked) never shows black -->
+    <div id="bg" aria-hidden="true"></div>
+    <video id="bgVideo-day" class="bgvideo" muted loop playsinline disablepictureinpicture preload="none" poster="assets/background/day.jpg" aria-hidden="true">
+      <source src="assets/background/day.webm" type="video/webm">
+      <source src="assets/background/day.mp4" type="video/mp4">
+    </video>
+    <video id="bgVideo-night" class="bgvideo" muted loop playsinline disablepictureinpicture preload="none" poster="assets/background/night.jpg" aria-hidden="true">
+      <source src="assets/background/night.webm" type="video/webm">
+      <source src="assets/background/night.mp4" type="video/mp4">
+    </video>
 
-<!-- Background videos (day/night). Fallback is #bg image if videos fail -->
-<video id="bgVideo-day" class="bgvideo" autoplay muted loop playsinline preload="metadata" aria-hidden="true">
-  <source src="assets/background/day.webm" type="video/webm">
-  <source src="assets/background/day.mp4" type="video/mp4">
-</video>
-
-<video id="bgVideo-night" class="bgvideo" autoplay muted loop playsinline preload="metadata" aria-hidden="true">
-  <source src="assets/background/night.webm" type="video/webm">
-  <source src="assets/background/night.mp4" type="video/mp4">
-</video>
-
-
-    <section id="home" class="window" role="dialog" aria-labelledby="homeTitle">
+    <section id="home" class="window" aria-labelledby="homeTitle">
       <header class="titlebar">
         <div id="homeTitle">Welcome</div>
         <div class="controls"></div>
@@ -63,20 +57,12 @@
       <div class="content">
         <div class="hello">Hi! I'm <span class="name">Cody</span></div>
         <p class="hello-subtitle">technical artist, full-stack developer, and gamer :)</p>
-        <div class="dock" role="list">
-  <button class="icon launch" role="listitem" data-app="about" aria-label="About">
-    <img src="assets/icons/A.svg" alt="About" class="dock-icon">
-  </button>
-  <button class="icon launch" role="listitem" data-app="projects" aria-label="Projects">
-    <img src="assets/icons/P.svg" alt="Projects" class="dock-icon">
-  </button>
-  <button class="icon launch" role="listitem" data-app="contact" aria-label="Contact">
-    <img src="assets/icons/C.svg" alt="Contact" class="dock-icon">
-  </button>
-  <button class="icon launch" role="listitem" data-app="links" aria-label="Links">
-    <img src="assets/icons/L.svg" alt="Links" class="dock-icon">
-  </button>
-</div>
+        <div class="dock">
+          <button class="icon launch" data-app="about" aria-label="About"><img src="assets/icons/A.svg" alt="" class="dock-icon"></button>
+          <button class="icon launch" data-app="projects" aria-label="Projects"><img src="assets/icons/P.svg" alt="" class="dock-icon"></button>
+          <button class="icon launch" data-app="contact" aria-label="Contact"><img src="assets/icons/C.svg" alt="" class="dock-icon"></button>
+          <button class="icon launch" data-app="links" aria-label="Links"><img src="assets/icons/L.svg" alt="" class="dock-icon"></button>
+        </div>
       </div>
     </section>
 
@@ -213,23 +199,17 @@
       </div>
     </section>
 
-    <!-- Buddy: visible GIF, toggles music only -->
     <button id="buddy" class="buddy" aria-label="Play music" aria-pressed="false">
-      <img id="buddyImg" class="buddy-media"
-           src="assets/stickers/buddy.gif"
-           alt="dancing buddy"
-           loading="eager"
-           decoding="async">
+      <img id="buddyImg" class="buddy-media" src="assets/stickers/buddy.gif" alt="" decoding="async">
     </button>
-    <audio id="buddyAudio" src="assets/audio/sticker-theme.mp3" preload="auto" loop></audio>
+    <!-- 2MB, so it only downloads once someone actually pokes the buddy -->
+    <audio id="buddyAudio" src="assets/audio/sticker-theme.mp3" preload="none" loop></audio>
 
     <audio id="sfxClick"   src="assets/audio/ui-click.mp3" preload="auto"></audio>
     <audio id="sfxDarkOn"  src="assets/audio/dark-on.mp3"  preload="auto"></audio>
     <audio id="sfxDarkOff" src="assets/audio/dark-off.mp3" preload="auto"></audio>
-    <!-- Error/fail Zelda fail sound when clicking a launcher that’s already at the front -->
     <audio id="sfxFail"    src="assets/audio/ui-fail.mp3"  preload="auto"></audio>
   </div>
-
 </body>
 </html>
 
