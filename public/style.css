@@ -233,7 +233,16 @@ body {
 /* About */
 #win-about { width: min(720px, 92vw); }
 .about-card { text-align: left; line-height: 1.6; font-size: 16px; }
-.about-heading { margin: 0 0 12px 0; font-family: 'Space Mono', monospace; font-size: 22px; }
+/* who you're looking at comes first: avatar, name in the same color as on the welcome card, role */
+.profile { display: flex; align-items: center; gap: 16px; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid rgba(127,127,127,0.35); }
+.profile-pic { width: 76px; height: 96px; object-fit: contain; padding: 6px; background: #f3daba; border: 4px solid rgba(17,17,17,0.85); box-shadow: 3px 3px 0 rgba(0,0,0,0.28); flex: none; }
+.profile-name { margin: 0; font-family: 'Space Mono', monospace; font-size: 30px; line-height: 1.15; color: #7B4F2E; }
+:root.dark .profile-name { color: #30e86a; }
+.profile-role { margin: 4px 0 0; font-family: 'Space Mono', monospace; font-size: 14px; opacity: 0.85; }
+.about-heading { margin: 0 0 8px 0; font-family: 'Space Mono', monospace; font-size: 18px; }
+.about-section { margin: 18px 0 6px; font-family: 'Space Mono', monospace; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }
+.interests { margin: 0; padding-left: 20px; }
+.interests li { margin: 2px 0; }
 .about-reach .link-btn { color: inherit; }
 :root.dark .about-reach .link-btn { color: #ffd400; }
 /* the sticker waves goodbye next to the last line instead of reserving a margin down the whole card */
