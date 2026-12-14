@@ -7,7 +7,8 @@
   <meta name="description" content="Cody Le's portfolio. Tech art, tools and whatever else I've been building lately."/>
   <meta property="og:title" content="Cody's Workshop"/>
   <meta property="og:description" content="Cody Le's portfolio. Tech art, tools and whatever else I've been building lately."/>
-  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DotGothic16&display=swap" rel="stylesheet"/>
+  <link rel="preload" href="assets/fonts/dotgothic16.woff2" as="font" type="font/woff2" crossorigin/>
+  <link rel="preload" href="assets/fonts/space-mono-400.woff2" as="font" type="font/woff2" crossorigin/>
   <link rel="stylesheet" href="style.css"/>
   <script defer src="script.js"></script>
 </head>
@@ -44,11 +45,11 @@
   <div id="desktop">
     <!-- #bg is the still underneath, so a video that's still loading (or blocked) never shows black -->
     <div id="bg" aria-hidden="true"></div>
-    <video id="bgVideo-day" class="bgvideo" muted loop playsinline disablepictureinpicture preload="none" poster="assets/background/day.jpg" aria-hidden="true">
+    <video id="bgVideo-day" class="bgvideo" muted loop playsinline disablepictureinpicture preload="none" aria-hidden="true">
       <source src="assets/background/day.webm" type="video/webm">
       <source src="assets/background/day.mp4" type="video/mp4">
     </video>
-    <video id="bgVideo-night" class="bgvideo" muted loop playsinline disablepictureinpicture preload="none" poster="assets/background/night.jpg" aria-hidden="true">
+    <video id="bgVideo-night" class="bgvideo" muted loop playsinline disablepictureinpicture preload="none" aria-hidden="true">
       <source src="assets/background/night.webm" type="video/webm">
       <source src="assets/background/night.mp4" type="video/mp4">
     </video>
@@ -78,7 +79,7 @@
       <div class="content">
         <div class="pixel-card about-card">
           <header class="profile">
-            <img class="profile-pic" src="assets/profile.jpg" alt="Cody smiling in an airplane cockpit" width="869" height="869"/>
+            <img class="profile-pic" src="assets/profile.jpg" alt="Cody smiling in an airplane cockpit" width="869" height="869" loading="lazy" decoding="async"/>
             <div>
               <h3 class="profile-name">Cody Le</h3>
               <p class="profile-role">Technical Artist · Tools &amp; Pipeline</p>
@@ -110,7 +111,7 @@
 
           <div class="about-sign">
             <p>Hope you enjoy your stay!</p>
-            <img class="sticker" src="assets/stickers/about-sticker.gif" alt="" aria-hidden="true" width="498" height="396" decoding="async"/>
+            <img class="sticker" src="assets/stickers/about-sticker.webp" alt="" aria-hidden="true" width="498" height="396" loading="lazy" decoding="async"/>
           </div>
         </div>
       </div>
@@ -148,7 +149,7 @@
           </article>
           <h5 class="list-head">More projects</h5>
           <article class="project-row">
-            <video class="row-thumb" src="assets/projects/buster-sword.mp4" autoplay muted loop playsinline disablepictureinpicture preload="metadata" aria-label="Buster Sword preview"></video>
+            <video class="row-thumb" src="assets/projects/buster-sword.mp4" muted loop playsinline disablepictureinpicture preload="none" aria-label="Buster Sword preview"></video>
             <div class="project-details">
               <h4 class="project-title">Buster Sword</h4>
               <p>Life-sized replica inspired by <em>Final Fantasy VII</em>. Modeled in Fusion 360 with internal supports for structural integrity and balance.</p>
@@ -233,7 +234,7 @@
             <li><a class="link-tile" href="https://github.com/KarpTheMagikarp" target="_blank" rel="noreferrer" title="GitHub (opens in a new tab)"><span class="box"><img src="assets/icons/github.png" alt=""></span><span class="text"><span class="name">GitHub</span><span class="handle">@KarpTheMagikarp</span></span></a></li>
             <li><a class="link-tile" href="https://www.linkedin.com/in/letcody" target="_blank" rel="noreferrer" title="LinkedIn (opens in a new tab)"><span class="box"><img src="assets/icons/linkedin.png" alt=""></span><span class="text"><span class="name">LinkedIn</span><span class="handle">in/letcody</span></span></a></li>
             <li><a class="link-tile" href="https://www.youtube.com/channel/UCtYxag5p0wB6rzl7D7_s23w" target="_blank" rel="noreferrer" title="YouTube (opens in a new tab)"><span class="box"><img src="assets/icons/yt.svg" alt=""></span><span class="text"><span class="name">YouTube</span><span class="handle">@KarpTheMagikarp</span></span></a></li>
-            <li><a class="link-tile" href="https://x.com/KarpTheMagikarp" target="_blank" rel="noreferrer" title="X (opens in a new tab)"><span class="box"><img src="assets/icons/x.svg" alt=""></span><span class="text"><span class="name">X</span><span class="handle">@KarpTheMagikarp</span></span></a></li>
+            <li><a class="link-tile" href="https://x.com/KarpTheMagikarp" target="_blank" rel="noreferrer" title="X (opens in a new tab)"><span class="box"><img src="assets/icons/x.svg" alt="" loading="lazy"></span><span class="text"><span class="name">X</span><span class="handle">@KarpTheMagikarp</span></span></a></li>
           </ul>
           <div class="links-chase" aria-hidden="true"></div>
         </div>
@@ -272,10 +273,10 @@
     <!-- 2MB, so it only downloads once someone actually pokes the buddy -->
     <audio id="buddyAudio" src="assets/audio/sticker-theme.mp3" preload="none" loop></audio>
 
-    <audio id="sfxClick"   src="assets/audio/ui-click.mp3" preload="auto"></audio>
-    <audio id="sfxDarkOn"  src="assets/audio/dark-on.mp3"  preload="auto"></audio>
-    <audio id="sfxDarkOff" src="assets/audio/dark-off.mp3" preload="auto"></audio>
-    <audio id="sfxFail"    src="assets/audio/ui-fail.mp3"  preload="auto"></audio>
+    <audio id="sfxClick"   src="assets/audio/ui-click.mp3" preload="none"></audio>
+    <audio id="sfxDarkOn"  src="assets/audio/dark-on.mp3"  preload="none"></audio>
+    <audio id="sfxDarkOff" src="assets/audio/dark-off.mp3" preload="none"></audio>
+    <audio id="sfxFail"    src="assets/audio/ui-fail.mp3"  preload="none"></audio>
   </div>
 </body>
 </html>

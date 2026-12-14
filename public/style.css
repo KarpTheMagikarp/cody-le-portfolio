@@ -1,3 +1,8 @@
+/* the fonts live here instead of on Google, so the first paint doesn't wait on two more sites. latin cuts only */
+@font-face { font-family: 'DotGothic16'; font-weight: 400; font-display: swap; src: url("assets/fonts/dotgothic16.woff2") format("woff2"); }
+@font-face { font-family: 'Space Mono'; font-weight: 400; font-display: swap; src: url("assets/fonts/space-mono-400.woff2") format("woff2"); }
+@font-face { font-family: 'Space Mono'; font-weight: 700; font-display: swap; src: url("assets/fonts/space-mono-700.woff2") format("woff2"); }
+
 :root {
   --paper: #ECDCC6;
   --ink: #1d1b16;
@@ -7,8 +12,8 @@
   --shadow-outer: rgba(0,0,0,0.28);
   --shadow-inner: rgba(17,17,17,0.55);
 
-  --img-bg-day: url("assets/background/day.jpg");
-  --img-bg-night: url("assets/background/night.jpg");
+  --img-bg-day: image-set(url("assets/background/day.webp") type("image/webp"), url("assets/background/day.jpg") type("image/jpeg"));
+  --img-bg-night: image-set(url("assets/background/night.webp") type("image/webp"), url("assets/background/night.jpg") type("image/jpeg"));
 
   /* ArmyOfOne's glove as the one cursor for the whole site, at about the size
      of Windows' own. 4 2 is its fingertip, and a browser that can't take

@@ -32,7 +32,11 @@
     if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
   }
 
-  document.addEventListener("pointerdown", () => {
+  // sounds are off by default, so nothing downloads until someone turns them on
+  let sfxLoaded = false;
+  function loadSfx() {
+    if (sfxLoaded || !sfxOn) return;
+    sfxLoaded = true;
     initAudio();
     [clickEl, darkOnEl, darkOffEl, failEl].forEach(async (el) => {
       if (!el || !el.src) return;
@@ -41,7 +45,8 @@
         sfxBuffers[el.id] = await audioCtx.decodeAudioData(data);
       } catch {}
     });
-  }, { once: true, capture: true });
+  }
+  document.addEventListener("pointerdown", loadSfx, { once: true, capture: true });
 
   function playEl(el) {
     if (!el || !sfxOn) return;
@@ -88,6 +93,7 @@
   });
   soundToggle?.addEventListener("click", () => {
     sfxOn = !sfxOn;
+    loadSfx();
     localStorage.setItem("sfx", sfxOn ? "on" : "off");
     setSoundToggleVisual();
     if (sfxOn) SFX.click();
@@ -434,7 +440,7 @@
       if (v === want) {
         v.muted = true;
         warm(v);
-        if (v.paused) v.play()?.catch(() => {});
+        if (v.paused && pageReady) v.play()?.catch(() => {});
       } else if (v !== fadingOut && !v.paused) {
         v.pause();
       }
@@ -468,6 +474,13 @@
   ["pointerdown", "keydown", "touchstart"].forEach((ev) => window.addEventListener(ev, syncVideos, { once: true, passive: true }));
   setInterval(syncVideos, 5000);
   syncVideos();
+
+  // project thumbnails that are little videos only download and play while you can actually see them
+  const seen = new IntersectionObserver((entries) => entries.forEach(({ target, isIntersecting }) => {
+    if (isIntersecting && !calm()) target.play()?.catch(() => {});
+    else target.pause();
+  }));
+  document.querySelectorAll("video.row-thumb").forEach((v) => seen.observe(v));
 
   // Link chasing the cucco across the Links window. Done here instead of a CSS tween so every step lands on a whole
   // sprite pixel (2px at 2x), a tween slides through half pixels and the art shimmers
@@ -569,7 +582,9 @@
     // he holds still until the music's on, then bops. swapping src restarts the gif from its first frame,
     // which is the same pose as the still, so there's no jump either way
     const groove = (on) => { buddyImg.src = on && !calm() ? dance : still; };
-    window.addEventListener("load", () => { new Image().src = dance; }, { once: true });
+    // the dancing gif is 340KB, so it's only fetched once someone heads for him
+    const warmDance = () => { new Image().src = dance; };
+    ["pointerenter", "focus", "touchstart"].forEach((ev) => buddy.addEventListener(ev, warmDance, { once: true, passive: true }));
 
     buddy.addEventListener("click", () => {
       const isPlaying = buddy.getAttribute("aria-pressed") === "true";
