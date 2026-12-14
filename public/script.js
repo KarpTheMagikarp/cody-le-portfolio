@@ -118,12 +118,16 @@
 
   function clamp(v, min, max) { return Math.min(Math.max(v, min), max); }
 
+  // invisible walls: the whole window stays on screen and under the top bar, so it can't be dragged off and lost.
+  // a window bigger than the screen pins to the top left rather than flipping past it
   function limitsFor(win) {
+    const pad = 8;
+    const minTop = document.getElementById("topbar").getBoundingClientRect().bottom + pad;
     return {
-      minTop: 80,
-      maxTop: window.innerHeight - 40,
-      minLeft: -(win.offsetWidth - 80),
-      maxLeft: window.innerWidth - 40
+      minTop,
+      maxTop: Math.max(minTop, window.innerHeight - win.offsetHeight - pad),
+      minLeft: pad,
+      maxLeft: Math.max(pad, window.innerWidth - win.offsetWidth - pad)
     };
   }
 
@@ -295,14 +299,17 @@
     });
   });
 
-  window.addEventListener("resize", () => {
-    document.querySelectorAll(".app-window.open").forEach((win) => {
-      const r = win.getBoundingClientRect();
-      const { minTop, maxTop, minLeft, maxLeft } = limitsFor(win);
-      win.style.left = clamp(r.left, minLeft, Math.max(minLeft, maxLeft)) + "px";
-      win.style.top  = clamp(r.top, minTop, Math.max(minTop, maxTop)) + "px";
-    });
-  });
+  function keepIn(win) {
+    if (!win.classList.contains("open")) return;
+    const r = win.getBoundingClientRect();
+    const { minTop, maxTop, minLeft, maxLeft } = limitsFor(win);
+    win.style.left = clamp(r.left, minLeft, maxLeft) + "px";
+    win.style.top  = clamp(r.top, minTop, maxTop) + "px";
+  }
+  window.addEventListener("resize", () => document.querySelectorAll(".app-window.open").forEach(keepIn));
+  // a window that grows where it stands (View more, the sent note) gets pushed back up off the bottom edge too
+  const grown = new ResizeObserver((entries) => entries.forEach((e) => keepIn(e.target)));
+  document.querySelectorAll(".app-window").forEach((win) => grown.observe(win));
 
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
