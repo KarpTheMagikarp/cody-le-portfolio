@@ -83,6 +83,7 @@
     const nowDark = root.classList.toggle("dark");
     localStorage.setItem("theme", nowDark ? "dark" : "light");
     setDarkIconByTheme();
+    syncVideos();
     SFX.darkToggle(nowDark);
   });
   soundToggle?.addEventListener("click", () => {
@@ -93,7 +94,7 @@
   });
 
   // One window at a time. Everything below reads and writes this, so z-index never has to be guessed again.
-  const state = { active: null, tucked: false, busy: false, queued: null };
+  const state = { active: null, tucked: false, busy: false, queued: null, openedAt: 0 };
   const winFor = (app) => document.getElementById("win-" + app);
   const isMobile = () => window.matchMedia("(max-width: 768px)").matches;
   const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -106,7 +107,7 @@
     const btn = e.target.closest("button");
     if (!btn || btn.id === "darkToggle") return;
     if (btn.id === "soundToggle" && !sfxOn) return;
-    // the launcher for the window that's already up gets the fail sound instead
+    // the launcher for the window that's already up gets the fail sound (or nothing, mid double click) instead
     if (btn.matches(".launch[data-app]") && btn.dataset.app === state.active && !state.tucked) return;
     SFX.click();
   }, { capture: true });
@@ -151,6 +152,7 @@
     growFrom(win, x, y);
     state.active = app;
     state.tucked = false;
+    state.openedAt = performance.now();
     if (app === "contact") initCaptcha();
   }
 
@@ -180,6 +182,8 @@
     if (state.busy) { state.queued = [app, x, y]; return; }
     if (app === state.active) {
       if (state.tucked) return untuck();
+      // second half of a double click lands on the window it just opened, that's not a mistake worth buzzing at
+      if (performance.now() - state.openedAt < 500) return;
       const win = winFor(app);
       win.classList.remove("shake"); void win.offsetWidth; win.classList.add("shake");
       return SFX.fail();
@@ -272,7 +276,7 @@
     if (!btn) return;
     const panel = document.getElementById(btn.dataset.target);
     if (!panel) return;
-    const isOpen = panel.classList.toggle("open");
+    const isOpen = panel.hidden;
     panel.hidden = !isOpen;
     btn.setAttribute("aria-expanded", String(isOpen));
     btn.textContent = isOpen ? "View less" : "View more";
@@ -329,6 +333,36 @@
       .catch((err) => alert("Sorry, your message could not be sent right now.\n\n" + err.message));
   });
 
+  // only the video for the current theme plays, the other one never even downloads until you switch
+  const videos = { day: document.getElementById("bgVideo-day"), night: document.getElementById("bgVideo-night") };
+
+  function wantedVideo() {
+    if (calm()) return null;
+    return root.classList.contains("dark") ? videos.night : videos.day;
+  }
+
+  function syncVideos() {
+    const want = wantedVideo();
+    Object.values(videos).forEach((v) => {
+      if (!v) return;
+      if (v !== want) return v.pause();
+      v.muted = true;
+      if (v.preload !== "auto") v.preload = "auto";
+      if (v.paused) v.play()?.catch(() => {});
+    });
+  }
+
+  // mobile Safari pauses muted background video on its own whim, so keep nudging the visible one back on
+  Object.values(videos).forEach((v) => {
+    if (!v) return;
+    ["pause", "stalled", "suspend", "emptied"].forEach((ev) => v.addEventListener(ev, () => setTimeout(syncVideos, 0)));
+    v.addEventListener("canplay", syncVideos);
+  });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) syncVideos(); });
+  ["pointerdown", "keydown", "touchstart"].forEach((ev) => window.addEventListener(ev, syncVideos, { once: true, passive: true }));
+  setInterval(syncVideos, 5000);
+  syncVideos();
+
   const buddy = document.getElementById("buddy");
   const buddyAudio = document.getElementById("buddyAudio");
   if (buddy && buddyAudio) {
@@ -340,33 +374,4 @@
       else buddyAudio.play().catch(() => {});
     });
   }
-})();
-
-// mobile Safari pauses muted background video on its own whim, so keep nudging it back on
-(function () {
-  const vids = ["bgVideo-day", "bgVideo-night"].map((id) => document.getElementById(id)).filter(Boolean);
-
-  function arm(v) {
-    v.muted = true;
-    v.playsInline = true;
-    ["muted", "playsinline", "autoplay", "loop", "disablepictureinpicture"].forEach((a) => v.setAttribute(a, ""));
-
-    const tryPlay = () => {
-      if (!document.body.contains(v) || (!v.paused && !v.ended)) return;
-      v.play()?.catch(() => {});
-    };
-
-    ["pause", "ended", "stalled", "suspend", "waiting", "error", "emptied"].forEach((ev) =>
-      v.addEventListener(ev, () => setTimeout(tryPlay, 0), { passive: true })
-    );
-    ["loadeddata", "canplay", "canplaythrough"].forEach((ev) => v.addEventListener(ev, tryPlay, { passive: true }));
-    window.addEventListener("load", () => [0, 150, 600].forEach((ms) => setTimeout(tryPlay, ms)), { once: true });
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) tryPlay(); });
-    ["pointerdown", "keydown", "touchstart"].forEach((evt) => window.addEventListener(evt, tryPlay, { once: true }));
-
-    const keepAlive = setInterval(tryPlay, 5000);
-    window.addEventListener("pagehide", () => clearInterval(keepAlive), { once: true });
-  }
-
-  vids.forEach(arm);
 })();
