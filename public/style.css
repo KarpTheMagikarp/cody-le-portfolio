@@ -325,25 +325,6 @@ body {
 }
 #buddy:active { transform: translate(1px,1px); box-shadow: 2px 2px 0 rgba(0,0,0,0.28); }
 
-/* Standby overlay */
-.standby-overlay {
-  position: fixed; inset: 0; z-index: 999999;
-  background: rgba(0,0,0,0.84);
-  display: grid; place-items: center; padding: 24px;
-}
-.standby-card {
-  background: var(--paper); color: var(--ink);
-  border: 4px solid rgba(17,17,17,0.85); box-shadow: 4px 4px 0 rgba(0,0,0,0.28);
-  max-width: 520px; width: 92vw; padding: 16px; text-align: center;
-  font-family: 'Space Mono', monospace;
-}
-.standby-card h2 { margin: 6px 0 10px; }
-.standby-btn {
-  margin-top: 10px; border: 3px solid rgba(17,17,17,0.85);
-  background: #fff; padding: 10px 16px; cursor: pointer; font-weight: 700;
-  box-shadow: 3px 3px 0 rgba(0,0,0,0.28);
-}
-
 /* Responsive */
 @media (max-height: 800px) {
   :root { --titlebar-h: 42px; --titlebar-font: 16px; --btn-size: 26px; --btn-close-size: 30px; --dock-icon: 60px; --project-thumb: 150px; }
