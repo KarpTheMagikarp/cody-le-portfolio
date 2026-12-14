@@ -556,7 +556,10 @@ body {
     top: 0 !important;
     left: 0 !important;
     width: 100vw !important;
-    height: 100dvh !important;
+    /* the largest viewport, not the current one: Safari's toolbars float over the page now, and a background sized to
+       the space between them left a black strip showing through underneath */
+    height: 100vh !important;
+    height: 100lvh !important;
     object-fit: cover !important;
     z-index: -1 !important;
   }
