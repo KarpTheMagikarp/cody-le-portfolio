@@ -146,7 +146,7 @@
   function showWindow(app, x, y) {
     const win = winFor(app);
     if (!win) return;
-    win.classList.remove("tucked", "closing");
+    win.classList.remove("tucked", "closing", "shake");
     win.classList.add("open");
     if (!win.dataset.posInit) { placeBelowHome(win); win.dataset.posInit = "1"; }
     growFrom(win, x, y);
@@ -186,6 +186,8 @@
       if (performance.now() - state.openedAt < 500) return;
       const win = winFor(app);
       win.classList.remove("shake"); void win.offsetWidth; win.classList.add("shake");
+      // left on, the class replays the shake the next time this window goes from hidden to shown
+      wait(400).then(() => win.classList.remove("shake"));
       return SFX.fail();
     }
     state.busy = true;
