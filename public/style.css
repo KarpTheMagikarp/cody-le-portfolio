@@ -140,7 +140,10 @@ body {
   user-select: none; z-index: 200; overflow: hidden;
 }
 .app-window { display: none; max-width: 92vw; min-width: 320px; max-height: 85vh; z-index: 300; }
-.app-window.open { display: block; }
+/* titlebar on top, content takes whatever height is left, so the last line can always be scrolled to.
+   sizing the content off 85vh minus a guessed titlebar height clipped the bottom by the titlebar's padding */
+.app-window.open { display: flex; flex-direction: column; }
+.app-window .titlebar { flex: none; }
 
 /* Grow-in animation */
 @keyframes window-zoom-in {
@@ -166,7 +169,7 @@ body {
 #win-contact  { width: min(var(--contact-max-w), 90vw); }
 
 .app-window .content {
-  max-height: calc(85vh - var(--titlebar-h) - 16px);
+  flex: 1 1 auto; min-height: 0;
   overflow: auto; -webkit-overflow-scrolling: touch;
   padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
 }
@@ -228,7 +231,6 @@ body {
 .pixel-card { padding: 6px 4px; }
 .list { padding-left: 18px; }
 .rule { margin: 14px 0; border: 0; border-top: 1px solid rgba(127,127,127,0.35); }
-.underline { text-decoration: underline; }
 
 /* About */
 #win-about { width: min(720px, 92vw); }
@@ -391,7 +393,6 @@ body {
 @media (max-height: 680px) {
   :root { --dock-icon: 56px; --project-thumb: 140px; }
   .app-window { max-height: calc(100vh - 96px); }
-  .app-window .content { max-height: calc(100vh - 96px - var(--titlebar-h) - 12px); }
 }
 @media (max-width: 768px) {
   .project-actions .launch { display: none; }
