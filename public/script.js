@@ -62,11 +62,8 @@
     fail() { playEl(failEl); }
   };
 
-  // the browser's own bars take the sky colour at the top of whichever scene is up
-  const themeColor = document.querySelector('meta[name="theme-color"]');
   function setDarkIconByTheme() {
     const isDark = root.classList.contains("dark");
-    themeColor?.setAttribute("content", isDark ? "#31375e" : "#9cd5e0");
     if (darkIcon) darkIcon.src = isDark ? "assets/icons/moon.svg" : "assets/icons/sun.svg";
     if (darkToggle) {
       darkToggle.setAttribute("aria-pressed", String(isDark));
