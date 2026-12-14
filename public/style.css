@@ -554,6 +554,8 @@ body {
     box-sizing: border-box !important;
     box-shadow: none !important;
     transform: none !important;
+    /* the tabs you're not on sit back */
+    filter: brightness(0.8) !important;
   }
   /* the open window's tab is the same paper and runs 2px further down over
      the window's border, so the two read as one piece */
@@ -564,6 +566,16 @@ body {
     height: 40px !important;
     margin-bottom: -2px !important;
     background: var(--paper) !important;
+    filter: none !important;
+    position: relative !important;
+  }
+  /* and over the window's 1px inner shadow under it, the last of the line */
+  body:has(#win-about.open) .nav-link[data-app=about]::after,
+  body:has(#win-projects.open) .nav-link[data-app=projects]::after,
+  body:has(#win-contact.open) .nav-link[data-app=contact]::after,
+  body:has(#win-links.open) .nav-link[data-app=links]::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px;
+    background: var(--paper);
   }
 
   .app-window.open {
