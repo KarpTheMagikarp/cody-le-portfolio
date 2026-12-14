@@ -292,6 +292,9 @@ body {
 .project-details { min-width: 0; }
 .project-title { margin: 0 0 6px; font-family: 'Space Mono', monospace; font-size: 16px; }
 .project--feature .project-title { font-size: 22px; }
+/* project names share the name color from the welcome card, so a title always reads as a title */
+.project-title { color: #7B4F2E; }
+:root.dark .project-title { color: #30e86a; }
 
 .project--feature { display: block; }
 .project-blurb { margin: 18px 0 0; line-height: 1.7; }
@@ -334,6 +337,7 @@ body {
 .tags li { font-family: 'Space Mono', monospace; font-size: 11px; padding: 2px 8px; background: rgba(139,94,52,0.14); color: var(--ink); opacity: 0.9; }
 :root.dark .tags li { background: rgba(255,255,255,0.1); }
 .list-head { margin: 20px 0 10px; padding-top: 14px; border-top: 1px solid rgba(127,127,127,0.35); }
+.list-head--first { margin-top: 0; padding-top: 0; border-top: 0; }
 .project-row { display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: start; }
 .row-thumb { width: 96px; height: 96px; object-fit: cover; border: 2px solid rgba(17,17,17,0.6); }
 
@@ -348,6 +352,7 @@ body {
 .skills h5, .list-head { font-family: 'Space Mono', monospace; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }
 .skills h5 { margin: 0; }
 .see-more { margin: 18px 0 2px; padding-top: 12px; border-top: 1px solid rgba(127,127,127,0.35); font-family: 'Space Mono', monospace; font-size: 13px; }
+.see-more a { color: #7B4F2E; }
 :root.dark .see-more a, :root.dark .banner .link-btn { color: #ffd400; }
 
 .project-more[hidden] { display: none; }
