@@ -288,15 +288,12 @@ body {
 .link-tile:active .box { transform: translate(1px, 1px); box-shadow: 2px 2px 0 rgba(0,0,0,0.28); }
 /* a small nod that these leave the site */
 .link-tile .name::after { content: "\2197"; margin-left: 3px; font-size: 11px; opacity: 0.6; }
-/* phones stack them as full-width rows, the whole row is the link */
+/* phones stack them, icon beside its name, and the whole row is the link */
 @media (max-width: 768px) {
   .links-grid { flex-direction: column; align-items: stretch; gap: 12px; padding: 4px 0; }
-  .link-tile { flex-direction: row; gap: 16px; padding: 8px 10px; font-size: 16px; border: 2px solid rgba(17,17,17,0.25); background: rgba(139,94,52,0.08); }
-  :root.dark .link-tile { border-color: rgba(255,255,255,0.18); background: rgba(255,255,255,0.04); }
-  .link-tile .box { width: 52px; height: 52px; }
+  .link-tile { flex-direction: row; gap: 16px; padding: 4px 10px; font-size: 16px; }
+  .link-tile .box { width: 56px; height: 56px; }
   .link-tile img { width: 30px; height: 30px; }
-  .link-tile .name { flex: 1; display: flex; justify-content: space-between; align-items: center; }
-  .link-tile .name::after { font-size: 14px; }
 }
 
 /* CAPTCHA */
