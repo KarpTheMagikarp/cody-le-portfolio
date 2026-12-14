@@ -14,13 +14,6 @@
 <body>
   <nav id="topbar" aria-label="Primary">
     <div class="left">
-      <button id="darkToggle" class="icon-btn" aria-pressed="true" aria-label="Dark mode" title="Toggle dark mode">
-        <img id="darkIcon" src="assets/icons/moon.svg" alt=""/>
-      </button>
-      <button id="soundToggle" class="icon-btn" aria-pressed="false" aria-label="UI sounds" title="Toggle UI sounds">
-        <img id="soundIcon" src="assets/icons/sound-off.svg" alt=""/>
-      </button>
-
       <button class="nav-link launch" data-app="about">About</button>
       <button class="nav-link launch" data-app="projects">Projects</button>
       <button class="nav-link launch" data-app="contact">Contact</button>
@@ -28,8 +21,19 @@
     </div>
 
     <div class="right">
-      <a class="social-btn" href="https://x.com/KarpTheMagikarp" target="_blank" rel="noreferrer" title="X / Twitter">
-        <img src="assets/icons/x.svg" alt="X / Twitter"/>
+      <div class="toggles">
+        <button id="darkToggle" class="icon-btn" aria-pressed="true" aria-label="Dark mode" title="Toggle dark mode">
+          <img id="darkIcon" src="assets/icons/moon.svg" alt=""/>
+        </button>
+        <button id="soundToggle" class="icon-btn" aria-pressed="false" aria-label="UI sounds" title="Toggle UI sounds">
+          <img id="soundIcon" src="assets/icons/sound-off.svg" alt=""/>
+        </button>
+      </div>
+      <a class="social-btn" href="https://github.com/KarpTheMagikarp" target="_blank" rel="noreferrer" title="GitHub">
+        <img src="assets/icons/github.png" alt="GitHub"/>
+      </a>
+      <a class="social-btn" href="https://www.linkedin.com/in/letcody" target="_blank" rel="noreferrer" title="LinkedIn">
+        <img src="assets/icons/linkedin.png" alt="LinkedIn"/>
       </a>
       <a class="social-btn" href="https://www.youtube.com/channel/UCtYxag5p0wB6rzl7D7_s23w" target="_blank" rel="noreferrer" title="YouTube">
         <img src="assets/icons/yt.svg" alt="YouTube"/>
@@ -56,12 +60,12 @@
       </header>
       <div class="content">
         <div class="hello">Hi! I'm <span class="name">Cody</span></div>
-        <p class="hello-subtitle">technical artist, full-stack developer, and gamer :)</p>
+        <p class="hello-subtitle">technical artist, game dev, and gamer :)</p>
         <div class="dock">
-          <button class="icon launch" data-app="about" aria-label="About"><img src="assets/icons/A.svg" alt="" class="dock-icon"></button>
-          <button class="icon launch" data-app="projects" aria-label="Projects"><img src="assets/icons/P.svg" alt="" class="dock-icon"></button>
-          <button class="icon launch" data-app="contact" aria-label="Contact"><img src="assets/icons/C.svg" alt="" class="dock-icon"></button>
-          <button class="icon launch" data-app="links" aria-label="Links"><img src="assets/icons/L.svg" alt="" class="dock-icon"></button>
+          <button class="icon launch" data-app="about"><img src="assets/icons/A.svg" alt="" class="dock-icon"><span class="icon-label">About</span></button>
+          <button class="icon launch" data-app="projects"><img src="assets/icons/P.svg" alt="" class="dock-icon"><span class="icon-label">Projects</span></button>
+          <button class="icon launch" data-app="contact"><img src="assets/icons/C.svg" alt="" class="dock-icon"><span class="icon-label">Contact</span></button>
+          <button class="icon launch" data-app="links"><img src="assets/icons/L.svg" alt="" class="dock-icon"><span class="icon-label">Links</span></button>
         </div>
       </div>
     </section>
@@ -73,13 +77,41 @@
       </header>
       <div class="content">
         <div class="pixel-card about-card">
-          <div class="about-body">
-            <h3 class="about-heading">Hello! Welcome to my page.</h3>
-            <p>My name is Cody and this is where I'll be keeping my personal projects I decided to waste my time on.</p>
-            <p>I have a passion for all things computers, so I'm hoping to land a career where I can fully express that.</p>
-            <p>Hope you enjoy your stay!</p>
+          <header class="profile">
+            <img class="profile-pic" src="assets/profile.jpg" alt="Cody smiling in an airplane cockpit" width="869" height="869"/>
+            <div>
+              <h3 class="profile-name">Cody Le</h3>
+              <p class="profile-role">Technical Artist · Tools &amp; Pipeline</p>
+            </div>
+          </header>
+
+          <h4 class="about-heading">Hello! Welcome to my page.</h4>
+          <p>I'm Cody, and this is where I keep my personal and professional projects. I have a passion for the process behind game development and technical art, and here you'll find what I've been making in my spare time, from tools and pipeline projects to creating and editing videos, and of course the very website you're on right now.</p>
+          <p class="about-reach">Open to Tech Art internships and fun collabs, reach out through <button class="link-btn launch" data-app="contact" type="button">Contact</button>!</p>
+
+          <div class="skills">
+            <div class="skill-row">
+              <h5>Tools</h5>
+              <ul class="tags"><li>Maya</li><li>Fusion 360</li><li>Premiere Pro</li></ul>
+            </div>
+            <div class="skill-row">
+              <h5>Code</h5>
+              <ul class="tags"><li>Python</li><li>PySide</li><li>C++</li><li>HLSL</li><li>C#</li><li>JavaScript</li><li>HTML/CSS</li></ul>
+            </div>
           </div>
-          <img class="sticker" src="assets/stickers/about-sticker.gif" alt="" aria-hidden="true" loading="lazy" decoding="async"/>
+
+          <h5 class="about-section">Interests</h5>
+          <ul class="interests">
+            <li>Technical art</li>
+            <li>Game development</li>
+            <li>Pokémon, The Legend of Zelda, Final Fantasy</li>
+            <li>Lotssss of music</li>
+          </ul>
+
+          <div class="about-sign">
+            <p>Hope you enjoy your stay!</p>
+            <img class="sticker" src="assets/stickers/about-sticker.gif" alt="" aria-hidden="true" width="498" height="396" decoding="async"/>
+          </div>
         </div>
       </div>
     </section>
@@ -91,38 +123,54 @@
       </header>
       <div class="content">
         <div class="pixel-card">
-          <article class="project">
-            <div class="project-details">
-              <h4 class="project-title">Untitled 2D Platformer</h4>
-              <p>Independent 2D platformer in MonoGame with pixel-art aesthetics and movement influenced by <em>Celeste</em>. Built in C# / XNA. (Preview coming soon!)</p>
+          <p class="banner banner--top">Want to build something together? Reach out through <button class="link-btn launch" data-app="contact" type="button">Contact</button>!</p>
+          <h5 class="list-head list-head--first">Featured</h5>
+          <article class="project project--feature">
+            <h4 class="project-title">ArmyOfOne</h4>
+            <p>One-click fixes and mod manager for the Final Fantasy XIII trilogy on Steam.</p>
+            <div class="project-video"><iframe src="https://www.youtube-nocookie.com/embed/aKCYXz3vQlw" title="ArmyOfOne demo video" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+            <div class="project-actions">
+              <button class="btn btn--primary launch" data-app="armyofone" type="button">Try the live demo</button>
+              <a class="btn btn--primary" href="https://github.com/KarpTheMagikarp/ArmyOfOne" target="_blank" rel="noreferrer">View on GitHub</a>
+              <span class="demo-note">The live demo runs on desktop!</span>
             </div>
+            <p class="project-blurb">The Final Fantasy XIII trilogy on Steam unfortunately needs a pile of community fixes before it runs the way it should, and setting them up usually means an evening of guides, file copying and batch scripts. I wanted to fix this so it's easier to get the games up and running, for newcomers and for anyone who just wants to come back without the hassle.</p>
+            <h5 class="project-sub">What you get</h5>
+            <ul class="project-points">
+              <li>The essential fixes, already picked for you</li>
+              <li>Full drop-in mod support</li>
+              <li>Added mouse support for Lightning Returns, and engine fixes for its stutter</li>
+              <li>Sharper shadows and ambient occlusion for Lightning Returns</li>
+              <li>My very own Fabula-Lous (haha) shader for all three games</li>
+              <li>An easy revert option to go back to vanilla</li>
+            </ul>
+            <ul class="tags"><li>Python</li><li>pywebview</li><li>JavaScript</li><li>C++</li><li>HLSL</li></ul>
           </article>
-
-          <hr class="rule"/>
-
-          <article class="project" id="project-buster">
-            <div class="project-thumb">
-              <img src="assets/projects/buster-sword.gif" alt="Buster Sword preview" loading="lazy" decoding="async" width="256" height="256"/>
-            </div>
+          <h5 class="list-head">More projects</h5>
+          <article class="project-row">
+            <img class="row-thumb" src="assets/projects/buster-sword.gif" alt="Buster Sword preview" loading="lazy" decoding="async"/>
             <div class="project-details">
               <h4 class="project-title">Buster Sword</h4>
               <p>Life-sized replica inspired by <em>Final Fantasy VII</em>. Modeled in Fusion 360 with internal supports for structural integrity and balance.</p>
               <button class="btn btn--primary viewmore" data-target="bs-details" aria-expanded="false" aria-controls="bs-details" type="button">View more</button>
+              <ul class="tags"><li>Fusion 360</li><li>3D printing</li><li>Resin finishing</li></ul>
               <div id="bs-details" class="project-more" hidden>
                 <div class="project-more-inner">
-                  <h5 class="underline">Challenges</h5>
+                  <h5 class="project-sub">Challenges</h5>
                   <p>This was my first 3D print! There was a lot of trial and error since I was new to 3D modeling. I learned back in high-school on how to 3D model amateurishly using Fusion360, but this put my skills to the test since this was a more practical setting. I remember needing to mess with the supports and testing out several types of brims due to the parts I made constantly warping, but we got past the challenges! I played around with resin and plastic weld as a solution to fill in all the inconsistencies (and because I ran out of money for more filament) and I'm satisfied with how it came out in the end.</p>
-                  <h5>The final product!</h5>
+                  <h5 class="project-sub">The final product!</h5>
                   <figure class="project-photo-wrap">
                     <img src="assets/projects/buster-sword-final.jpg" alt="Finished Buster Sword mounted on the wall" class="project-photo" loading="lazy" decoding="async"/>
                     <figcaption class="caption">Finished build mounted on my wall :)</figcaption>
                   </figure>
-                  <h5>Final Thoughts</h5>
+                  <h5 class="project-sub">Final Thoughts</h5>
                   <p>I'm really happy with how the project came out! I'm really not sure why I chose to do something so huge as my first project honestly, but I admit its made doing smaller projects feel so much easier so I would gladly do it again.</p>
                 </div>
               </div>
             </div>
           </article>
+
+          <p class="see-more">See more on <a href="https://github.com/KarpTheMagikarp" target="_blank" rel="noreferrer">GitHub</a></p>
         </div>
       </div>
     </section>
@@ -156,17 +204,19 @@
               <label for="message">Message</label>
               <textarea id="message" name="message" rows="8" required placeholder="Write your message here..."></textarea>
             </div>
-            <div class="form-row captcha">
-              <label id="captchaLabel" for="captchaAnswer">Prove you’re human:</label>
-              <div class="captcha-box">
-                <span id="captchaQuestion">What is 3 + 4?</span>
-                <input id="captchaAnswer" type="text" inputmode="numeric" required/>
+            <div class="form-row robot-check">
+              <p id="robotQ" aria-live="polite">Hello are you a robot?</p>
+              <div class="robot-btns">
+                <button type="button" class="btn btn--primary" data-robot="yes" aria-pressed="false">Yes I am</button>
+                <button type="button" class="btn btn--primary" data-robot="no" aria-pressed="false">Nah</button>
               </div>
             </div>
+            <!-- Formspree's honeypot: people never see it, bots fill it in and get dropped -->
+            <input type="text" name="_gotcha" class="honeypot" tabindex="-1" autocomplete="off" aria-hidden="true"/>
             <div class="form-actions">
               <button type="submit" class="btn btn--primary">Send</button>
             </div>
-            <p class="form-note">After passing the CAPTCHA, your message will be sent directly to my inbox.</p>
+            <p class="form-note">Once you let me know you're not a robot, your message goes straight to my inbox.</p>
           </form>
         </div>
       </div>
@@ -179,13 +229,30 @@
       </header>
       <div class="content">
         <div class="pixel-card links-card">
-          <ul class="list links-list">
-            <li>GitHub: <a href="https://github.com/karpthemagikarp" target="_blank" rel="noreferrer">github.com/KarpTheMagikarp</a></li>
-            <li>LinkedIn: <a href="https://www.linkedin.com/in/letcody" target="_blank" rel="noreferrer">linkedin.com/in/letcody</a></li>
-            <li>Twitter/X: <a href="https://x.com/karpthemagikarp" target="_blank" rel="noreferrer">x.com/KarpTheMagikarp</a></li>
-            <li>YouTube: <a href="https://www.youtube.com/channel/UCtYxag5p0wB6rzl7D7_s23w" target="_blank" rel="noreferrer">youtube.com/@KarpTheMagikarp</a></li>
+          <ul class="links-grid">
+            <li><a class="link-tile" href="https://github.com/KarpTheMagikarp" target="_blank" rel="noreferrer" title="GitHub (opens in a new tab)"><span class="box"><img src="assets/icons/github.png" alt=""></span><span class="text"><span class="name">GitHub</span><span class="handle">@KarpTheMagikarp</span></span></a></li>
+            <li><a class="link-tile" href="https://www.linkedin.com/in/letcody" target="_blank" rel="noreferrer" title="LinkedIn (opens in a new tab)"><span class="box"><img src="assets/icons/linkedin.png" alt=""></span><span class="text"><span class="name">LinkedIn</span><span class="handle">in/letcody</span></span></a></li>
+            <li><a class="link-tile" href="https://www.youtube.com/channel/UCtYxag5p0wB6rzl7D7_s23w" target="_blank" rel="noreferrer" title="YouTube (opens in a new tab)"><span class="box"><img src="assets/icons/yt.svg" alt=""></span><span class="text"><span class="name">YouTube</span><span class="handle">@KarpTheMagikarp</span></span></a></li>
+            <li><a class="link-tile" href="https://x.com/KarpTheMagikarp" target="_blank" rel="noreferrer" title="X (opens in a new tab)"><span class="box"><img src="assets/icons/x.svg" alt=""></span><span class="text"><span class="name">X</span><span class="handle">@KarpTheMagikarp</span></span></a></li>
           </ul>
+          <div class="links-chase" aria-hidden="true"></div>
         </div>
+      </div>
+      <div class="chase-layer" aria-hidden="true">
+        <span class="runner cucco"><i></i></span>
+        <span class="runner link"><i></i></span>
+      </div>
+    </section>
+
+    <section id="win-armyofone" class="window app-window demo-window" data-app="armyofone" role="dialog" aria-labelledby="aooTitle">
+      <header class="titlebar drag-handle">
+        <div id="aooTitle">ArmyOfOne</div>
+        <div class="controls"><button type="button" class="btn btn--close close" aria-label="Close">×</button></div>
+      </header>
+      <div class="demo-frame">
+        <!-- src only gets set on first open, so the demo never loads for people who don't click it -->
+        <iframe title="ArmyOfOne live demo" data-src="https://karpthemagikarp.github.io/ArmyOfOne/ui/?demo"></iframe>
+        <div class="demo-loading" aria-hidden="true"><span>Loading</span><i class="demo-disc"></i></div>
       </div>
     </section>
 
@@ -200,7 +267,7 @@
     </section>
 
     <button id="buddy" class="buddy" aria-label="Play music" aria-pressed="false">
-      <img id="buddyImg" class="buddy-media" src="assets/stickers/buddy.gif" alt="" decoding="async">
+      <img id="buddyImg" class="buddy-media" src="assets/stickers/buddy-still.png" data-dance="assets/stickers/buddy.gif" alt="" decoding="async">
     </button>
     <!-- 2MB, so it only downloads once someone actually pokes the buddy -->
     <audio id="buddyAudio" src="assets/audio/sticker-theme.mp3" preload="none" loop></audio>
@@ -212,4 +279,3 @@
   </div>
 </body>
 </html>
-

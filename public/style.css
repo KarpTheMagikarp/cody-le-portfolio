@@ -1,14 +1,19 @@
 :root {
-  --paper: #FFEED7;
+  --paper: #ECDCC6;
   --ink: #1d1b16;
   --accent: #8B5E34;
-  --window: #F8E7D2;
+  --window: #E8D5BA;
 
   --shadow-outer: rgba(0,0,0,0.28);
   --shadow-inner: rgba(17,17,17,0.55);
 
   --img-bg-day: url("assets/background/day.jpg");
   --img-bg-night: url("assets/background/night.jpg");
+
+  /* ArmyOfOne's glove as the one cursor for the whole site, at about the size
+     of Windows' own. 4 2 is its fingertip, and a browser that can't take
+     image-set keeps its own arrow */
+  --glove: image-set(url("assets/cursor/glove.png") 1x, url("assets/cursor/glove@2x.png") 2x) 4 2, auto;
 
   --titlebar-h: 48px;
   --titlebar-font: 18px;
@@ -44,6 +49,8 @@
 }
 
 html, body { height: 100%; }
+html, a, button, select, label { cursor: var(--glove); }
+input, textarea { cursor: text; }
 body {
   margin: 0;
   font-family: 'DotGothic16', sans-serif;
@@ -82,7 +89,7 @@ body {
   padding-left: calc(10px + env(safe-area-inset-left, 0px));
   padding-right: calc(10px + env(safe-area-inset-right, 0px));
   background: var(--topbar-bg);
-  border: 4px solid var(--topbar-border);
+  border: 3px solid var(--topbar-border);
   box-shadow: 0 0 0 1px var(--shadow-inner) inset, 3px 3px 0 0 var(--topbar-shadow);
   z-index: 500;
   font-family: 'Space Mono', monospace;
@@ -91,8 +98,10 @@ body {
   border-radius: 6px;
   pointer-events: none;
 }
-#topbar .left, #topbar .right { display: flex; align-items: center; flex-wrap: wrap; }
-#topbar .left { gap: 14px; }
+#topbar .left, #topbar .right { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }
+/* settings, not links, so they stay unboxed and a divider sets them apart from the socials */
+.toggles { display: flex; align-items: center; gap: 14px; height: 28px; padding-right: 16px; margin-right: 4px; border-right: 2px solid rgba(17,17,17,0.35); }
+:root.dark .toggles { border-right-color: rgba(255,255,255,0.3); }
 #darkToggle, #soundToggle, .nav-link, .social-btn { pointer-events: auto; }
 #darkToggle, #soundToggle { margin-right: 4px; }
 
@@ -100,7 +109,7 @@ body {
 .icon-btn {
   appearance: none; -webkit-appearance: none;
   background: transparent; border: 0; padding: 0; margin: 0; box-shadow: none;
-  display: inline-grid; place-items: center; cursor: pointer;
+  display: inline-grid; place-items: center; cursor: var(--glove);
   font-size: 24px; line-height: 1; color: inherit;
 }
 .icon-btn img { width: 22px; height: 22px; display: block; }
@@ -109,13 +118,13 @@ body {
 
 /* Pixel nav buttons */
 .nav-link {
-  border: 4px solid rgba(17,17,17,0.85);
+  border: 3px solid rgba(17,17,17,0.6);
   background: #f3daba;
   box-shadow: 3px 3px 0 rgba(0,0,0,0.28);
   font-family: 'Space Mono', monospace;
   font-weight: 700; color: #111;
   padding: var(--nav-pad-y) var(--nav-pad-x);
-  cursor: pointer; font-size: var(--nav-font);
+  cursor: var(--glove); font-size: var(--nav-font);
 }
 .nav-link:active { transform: translate(1px,1px); box-shadow: 2px 2px 0 rgba(0,0,0,0.28); }
 .nav-link:focus-visible, .social-btn:focus-visible, .btn:focus-visible, #buddy:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -125,22 +134,27 @@ body {
   display: grid; place-items: center;
   width: 40px; height: 40px; text-decoration: none;
   color: #111; font-weight: 700; background: #f3daba;
-  border: 4px solid rgba(17,17,17,0.85);
+  border: 3px solid rgba(17,17,17,0.6);
   box-shadow: 3px 3px 0 rgba(0,0,0,0.28);
   font-family: 'Space Mono', monospace;
 }
 .social-btn img { width: 22px; height: 22px; display: block; }
+/* the pixel logos are drawn bigger than they show, so they shrink smooth instead of nearest-neighbor */
+.social-btn img[src$=".png"] { image-rendering: auto; }
 
 /* Windows */
 .window {
   position: absolute;
   background: var(--window);
-  border: 4px solid rgba(17,17,17,0.8);
+  border: 3px solid rgba(17,17,17,0.6);
   box-shadow: 0 0 0 1px var(--shadow-inner) inset, 4px 4px 0 0 var(--shadow-outer);
   user-select: none; z-index: 200; overflow: hidden;
 }
 .app-window { display: none; max-width: 92vw; min-width: 320px; max-height: 85vh; z-index: 300; }
-.app-window.open { display: block; }
+/* titlebar on top, content takes whatever height is left, so the last line can always be scrolled to.
+   sizing the content off 85vh minus a guessed titlebar height clipped the bottom by the titlebar's padding */
+.app-window.open { display: flex; flex-direction: column; }
+.app-window .titlebar { flex: none; }
 
 /* Grow-in animation */
 @keyframes window-zoom-in {
@@ -166,7 +180,7 @@ body {
 #win-contact  { width: min(var(--contact-max-w), 90vw); }
 
 .app-window .content {
-  max-height: calc(85vh - var(--titlebar-h) - 16px);
+  flex: 1 1 auto; min-height: 0;
   overflow: auto; -webkit-overflow-scrolling: touch;
   padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
 }
@@ -178,9 +192,8 @@ body {
   height: var(--titlebar-h); padding: 8px 12px;
   background: var(--accent); color: #fff;
   font-family: 'Space Mono', monospace; font-size: var(--titlebar-font);
-  cursor: grab;
+  cursor: var(--glove);
 }
-.titlebar:active { cursor: grabbing; }
 .titlebar.drag-handle { touch-action: none; }
 .titlebar .controls { display: inline-flex; gap: 8px; }
 
@@ -188,10 +201,10 @@ body {
 .btn {
   display: grid; place-items: center;
   width: var(--btn-size); height: var(--btn-size);
-  border: 2px solid rgba(17,17,17,0.8);
+  border: 2px solid rgba(17,17,17,0.6);
   background: #fff; color: #111;
   font-family: 'Space Mono', monospace;
-  font-size: 16px; line-height: 1; cursor: pointer;
+  font-size: 16px; line-height: 1; cursor: var(--glove);
   box-shadow: 2px 2px 0 rgba(0,0,0,0.28); border-radius: 4px;
 }
 .btn:active { transform: translate(1px,1px); box-shadow: 1px 1px 0 rgba(0,0,0,0.28); }
@@ -200,65 +213,142 @@ body {
 .btn--primary:active { transform: translate(1px,1px); box-shadow: 2px 2px 0 rgba(0,0,0,0.28); }
 
 /* Home */
-.content { padding: 12px; font-size: 14px; }
+/* DotGothic16 is drawn on a 16px grid, so anything smaller smears its pixels */
+.content { padding: 12px; font-size: 16px; line-height: 1.7; }
 
 #home {
   position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
   width: clamp(300px, 38vw, 520px); background: var(--paper); text-align: center;
 }
-#home .titlebar { cursor: default; }
+#home .titlebar { cursor: var(--glove); }
 .hello { font-size: 30px; margin: 8px 0 0; text-shadow: 0 2px 0 rgba(17,17,17,0.07); }
 .hello .name { color: #7B4F2E; }
 :root.dark .hello .name { color: #30e86a; }
-.hello-subtitle { margin: 6px 0 6px; font-family: 'Space Mono', monospace; opacity: .95; }
+.hello-subtitle { margin: 6px 0 6px; font-family: 'Space Mono', monospace; font-size: 14px; opacity: .95; }
 :root.dark .hello-subtitle { color: #cfe9d7; }
 
-.dock { display: flex; justify-content: center; gap: 16px; padding: 16px 12px 20px; }
+.dock { display: flex; justify-content: center; gap: 16px; padding: 16px 12px 44px; }
 .icon {
   width: var(--dock-icon); height: var(--dock-icon);
-  border: 4px solid rgba(17,17,17,0.85);
+  border: 3px solid rgba(17,17,17,0.6);
   background: #f3daba; box-shadow: 3px 3px 0 rgba(0,0,0,0.28);
   display: grid; place-items: center;
   font-family: 'Space Mono', monospace; font-weight: 700; font-size: 18px;
-  color: #111; cursor: pointer; transition: transform .05s; image-rendering: pixelated;
+  color: #111; cursor: var(--glove); transition: transform .05s; image-rendering: pixelated;
 }
 .icon:active { transform: translate(1px,1px); box-shadow: 2px 2px 0 rgba(0,0,0,0.28); }
-
-/* Cards & content */
-.pixel-card {
-  background: var(--paper);
-  border: 4px solid rgba(17,17,17,0.8);
-  box-shadow: 4px 4px 0 var(--shadow-outer), inset 0 0 0 1px var(--shadow-inner);
-  padding: 12px;
+/* names under the icons like a real desktop. inside the button so the label's clickable too, hung below
+   the box so the box keeps its size */
+.icon { position: relative; }
+.icon-label {
+  position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%);
+  font-family: 'Space Mono', monospace; font-weight: 700; font-size: 13px; color: var(--ink); white-space: nowrap;
 }
+
+/* the window is already the frame, so cards inside it don't draw a second one */
+.pixel-card { padding: 6px 4px; }
 .list { padding-left: 18px; }
-.rule { margin:14px 0; border:0; border-top: 2px solid rgba(17,17,17,0.85); }
-.underline { text-decoration: underline; }
+.rule { margin: 14px 0; border: 0; border-top: 1px solid rgba(127,127,127,0.35); }
 
 /* About */
-.about-card { position: relative; }
-.about-card .about-body {
-  text-align: left; max-width: 60ch; line-height: 1.5; font-size: 16px;
-  padding-right: 104px; padding-bottom: 96px;
-}
-.about-heading { margin: 0 0 10px 0; font-family: 'Space Mono', monospace; font-size: 22px; }
-.about-card .sticker { position: absolute; right: 10px; bottom: 10px; width: 84px; height: auto; image-rendering: pixelated; pointer-events: none; }
+#win-about { width: min(720px, 92vw); }
+.about-card { text-align: left; line-height: 1.75; font-size: 16px; padding: 10px 14px; }
+.about-card p { margin: 0 0 16px; }
+/* who you're looking at comes first: avatar, name in the same color as on the welcome card, role */
+.profile { display: flex; align-items: center; justify-content: center; gap: 26px; padding: 18px 0 28px; margin-bottom: 24px; border-bottom: 1px solid rgba(127,127,127,0.35); }
+.profile-pic, .project-photo, .row-thumb, .project-thumb img { image-rendering: auto; }
+.profile-pic { width: 176px; height: 176px; object-fit: cover; border: 3px solid rgba(17,17,17,0.6); box-shadow: 3px 3px 0 rgba(0,0,0,0.28); flex: none; }
+.profile-name { margin: 0; font-family: 'Space Mono', monospace; font-size: 42px; line-height: 1.15; color: #7B4F2E; }
+:root.dark .profile-name { color: #30e86a; }
+.profile-role { margin: 6px 0 0; font-family: 'Space Mono', monospace; font-size: 16px; opacity: 0.85; }
+.about-heading { margin: 0 0 14px 0; font-family: 'Space Mono', monospace; font-size: 18px; }
+.about-section { margin: 26px 0 10px; font-family: 'Space Mono', monospace; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }
+.interests { margin: 0; padding-left: 20px; }
+.interests li { margin: 6px 0; }
+.about-reach .link-btn { color: inherit; }
+:root.dark .about-reach .link-btn { color: #ffd400; }
+/* the sticker waves goodbye next to the last line instead of reserving a margin down the whole card */
+.about-sign { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 26px; }
+.about-card .about-sign p { margin: 0 0 8px; }
+.about-card .sticker { width: 84px; height: auto; image-rendering: pixelated; pointer-events: none; flex: none; }
 
 /* Links: yellow in dark mode */
 :root.dark .links-card, :root.dark .links-card a { color: #ffd400; }
 :root.dark .links-card a:hover { filter: brightness(1.1); }
+/* icon and name are one link, like the Welcome icons, so there's a big target and nothing to misread */
+.links-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px 22px; margin: 0; padding: 10px 6px 4px; list-style: none; }
+.link-tile { display: flex; flex-direction: column; align-items: center; gap: 8px; text-decoration: none; font-family: 'Space Mono', monospace; font-weight: 700; font-size: 13px; }
+.links-card .link-tile, :root.dark .links-card .link-tile { color: var(--ink); }
+.link-tile .box {
+  width: 64px; height: 64px; display: grid; place-items: center;
+  background: #f3daba; border: 3px solid rgba(17,17,17,0.6); box-shadow: 3px 3px 0 rgba(0,0,0,0.28);
+}
+.link-tile img { width: 34px; height: 34px; display: block; image-rendering: auto; transition: transform .05s; }
+.link-tile:hover img { transform: translateY(-2px); }
+.link-tile:active .box { transform: translate(1px, 1px); box-shadow: 2px 2px 0 rgba(0,0,0,0.28); }
+/* a small nod that these leave the site */
+.link-tile .name::after { content: "\2197"; margin-left: 3px; font-size: 11px; opacity: 0.6; }
+.link-tile .handle { display: none; }
+/* Link chasing a cucco. .links-chase only holds the space, the two of them are drawn on a layer over the whole window
+   so they run clean off its edges, and script.js moves them */
+.links-chase { height: 110px; margin-top: 10px; }
+.chase-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 2; }
+.runner { position: absolute; left: 0; top: 0; will-change: transform; }
+/* sprite sheets stepped by script.js instead of gifs. gif frames that only redraw part of the image left stray
+   pixels behind in Chrome once they were moving. both are 2x their sprites so the pixels stay even */
+.runner i { display: block; background-repeat: no-repeat; image-rendering: pixelated; }
+.runner.cucco i { width: 32px; height: 38px; background-image: url("assets/stickers/cucco.png"); background-size: 416px 38px; }
+.runner.link i { width: 96px; height: 88px; background-image: url("assets/stickers/link-net.png"); background-size: 768px 88px; }
+/* Link's feet are 13 rows up from the bottom of his frame (the net swings through the rest), so the box ends at his feet
+   and he stands on the same ground as the cucco */
+.runner.link i { margin-bottom: -26px; }
+/* a little oval on the ground under each of them, like the game, in place of a drop shadow that smeared in motion */
+.runner::after { content: ""; position: absolute; left: 50%; bottom: -3px; width: 26px; height: 6px; margin-left: -13px; border-radius: 50%; background: rgba(0,0,0,0.18); }
+.runner.link::after { left: 48%; width: 30px; margin-left: -15px; }
+:root.dark .runner::after { background: rgba(0,0,0,0.35); }
+/* phones stack them, icon beside its name, and the whole row is the link */
+@media (max-width: 768px) {
+  .links-grid { flex-direction: column; align-items: stretch; gap: 12px; padding: 4px 0; }
+  /* the list stays up top and Link holds down the bottom, so the tall phone window doesn't read as empty */
+  #win-links .content { display: flex; flex-direction: column; }
+  #win-links .links-card { flex: 1 0 auto; display: flex; flex-direction: column; }
+  /* on phones the chase gets all the room under the list and zigzags down it */
+  #win-links .links-chase { flex: 1 0 100px; height: auto; }
+  .link-tile { flex-direction: row; gap: 16px; padding: 4px 10px; font-size: 16px; }
+  /* the handle under the name fills the row with something worth reading, and says where it goes */
+  .link-tile .text { display: flex; flex-direction: column; gap: 2px; }
+  .link-tile .handle { display: block; font-weight: 400; font-size: 13px; opacity: 0.7; }
+  .link-tile .box { width: 56px; height: 56px; }
+  .link-tile img { width: 30px; height: 30px; }
+}
 
 /* CAPTCHA */
-.captcha .captcha-box { display: flex; align-items: center; gap: 8px; }
-.captcha #captchaQuestion {
-  display: inline-block; min-width: 120px; font-weight: 700;
-  padding: 6px 10px; border: 3px solid rgba(17,17,17,0.85);
-  background: #fff; box-shadow: 3px 3px 0 rgba(0,0,0,0.28);
-  color: #111;
+.robot-check { margin-top: 6px; }
+.robot-check p { margin: 0 0 4px; font-weight: 700; }
+.robot-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+.robot-btns .btn[aria-pressed="true"] { background: #f3daba; transform: translate(1px, 1px); box-shadow: 2px 2px 0 rgba(0,0,0,0.28); }
+.robot-check.shake { animation: shake 0.4s linear; }
+/* a wrong answer flickers red like taking a hit. muted so it reads as a game cue, not an error page */
+@keyframes hurt { 0%, 50% { opacity: 1; } 25%, 100% { opacity: 0; } }
+.window.hurt::after {
+  content: ""; position: absolute; inset: 0; z-index: 5; pointer-events: none;
+  background: rgba(190, 50, 50, 0.26); animation: hurt 0.45s linear forwards;
 }
-.form-row { display: grid; gap: 6px; margin-bottom: 10px; }
+@keyframes hurt-row {
+  0%, 50% { background: rgba(190, 50, 50, 0.2); box-shadow: 0 0 0 6px rgba(190, 50, 50, 0.2); color: var(--hurt-ink, #9b2c2c); }
+  25%, 100% { background: transparent; box-shadow: 0 0 0 6px transparent; }
+}
+.robot-check.hurt { animation: shake 0.4s linear, hurt-row 0.45s linear; }
+:root.dark .robot-check { --hurt-ink: #ff9a8f; }
+.honeypot { display: none; }
+.form-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 18px; }
+/* same breathing room as About, the form was stacked with barely a gap between fields */
+#win-contact .pixel-card { padding: 10px 14px; }
+#win-contact .rule { margin: 6px 0 22px; }
+.form-actions { margin: 22px 0 14px; }
+.form-note { margin: 0; font-size: 14px; opacity: 0.85; }
 .form-row input, .form-row textarea {
-  border: 3px solid rgba(17,17,17,0.85); border-radius: 0;
+  border: 3px solid rgba(17,17,17,0.6); border-radius: 0;
   background: #fff; color: #111; caret-color: var(--accent);
   font-family: 'Space Mono', monospace; padding: 10px 12px;
   box-shadow: 3px 3px 0 rgba(0,0,0,0.28); font-size: 15px;
@@ -274,27 +364,82 @@ body {
 .project { display: grid; grid-template-columns: auto 1fr; align-items: start; gap: 14px; margin: 8px 0; }
 .project-thumb {
   width: var(--project-thumb); height: var(--project-thumb);
-  border: 4px solid rgba(17,17,17,0.8);
-  box-shadow: 3px 3px 0 var(--shadow-outer), inset 0 0 0 1px var(--shadow-inner);
-  background: #fff; overflow: hidden;
+  border: 2px solid rgba(17,17,17,0.6); background: #fff; overflow: hidden;
 }
 .project-thumb img { width: 100%; height: 100%; object-fit: cover; }
 .project-details { min-width: 0; }
-.project-title { margin: 0 0 6px; }
+.project-title { margin: 0 0 6px; font-family: 'Space Mono', monospace; font-size: 16px; }
+.project--feature .project-title { font-size: 22px; }
+/* project names share the name color from the welcome card, so a title always reads as a title */
+.project-title { color: #7B4F2E; }
+:root.dark .project-title { color: #30e86a; }
+
+.project--feature { display: block; }
+.project-blurb { margin: 18px 0 0; line-height: 1.7; }
+.project-sub { margin: 20px 0 8px; font-family: 'Space Mono', monospace; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }
+.project-points { margin: 0; padding-left: 20px; line-height: 1.6; }
+.project-points li { margin: 6px 0; }
+.project-points + .tags { margin-top: 16px; }
+.project-video { aspect-ratio: 16 / 9; margin: 10px 0; border: 2px solid rgba(17,17,17,0.6); background: #000; }
+.project-video iframe { width: 100%; height: 100%; border: 0; display: block; }
+.project-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.project-actions a.btn { text-decoration: none; }
+.demo-note { display: none; font-family: 'Space Mono', monospace; font-size: 13px; opacity: 0.85; }
+
+@font-face { font-family: "Saira AoO"; src: url("https://karpthemagikarp.github.io/ArmyOfOne/assets/saira.woff2") format("woff2"); font-display: block; }
+
+/* sized off the height too, so the 16:9 app never gets squashed on short screens */
+.demo-window { width: min(960px, 82vw, calc((85vh - var(--titlebar-h) - 8px) * 16 / 9)); }
+.demo-frame { position: relative; aspect-ratio: 16 / 9; background: #05070a; }
+.demo-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+/* iframes swallow clicks, so a window that isn't in front gets a cover that lets the click raise it first */
+.demo-window:not(.front) .demo-frame iframe { pointer-events: none; }
+
+/* same near black the app boots on, same disc spinning at its own 1.15s, so it reads as the app starting up */
+.demo-loading {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  background: #05070a; color: #fff;
+  font-family: "Saira AoO", sans-serif; font-size: 20px; letter-spacing: 0.3em; text-transform: uppercase;
+  transition: opacity 0.4s ease;
+}
+.demo-disc {
+  position: absolute; right: 20px; bottom: 16px; width: 26px; height: 26px;
+  background: url("https://karpthemagikarp.github.io/ArmyOfOne/assets/disc.png") center / contain no-repeat;
+  animation: demo-spin 1.15s linear infinite;
+}
+@keyframes demo-spin { to { transform: rotate(360deg); } }
+.demo-window.ready .demo-loading { opacity: 0; pointer-events: none; }
+.demo-window.ready .demo-disc { animation: none; }
+
+.tags { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 10px 0 4px; }
+.tags li { font-family: 'Space Mono', monospace; font-size: 11px; padding: 2px 8px; background: rgba(139,94,52,0.2); color: var(--ink); opacity: 0.9; }
+:root.dark .tags li { background: rgba(255,255,255,0.1); }
+.list-head { margin: 20px 0 10px; padding-top: 14px; border-top: 1px solid rgba(127,127,127,0.35); }
+.list-head--first { margin-top: 0; padding-top: 0; border-top: 0; }
+.project-row { display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: start; }
+.row-thumb { width: 96px; height: 96px; object-fit: cover; border: 2px solid rgba(17,17,17,0.6); }
+
+.banner { margin: 14px 0; font-family: 'Space Mono', monospace; font-size: 14px; font-weight: 700; }
+.banner--top { margin: 0 0 18px; padding: 10px 12px; background: rgba(139,94,52,0.14); }
+:root.dark .banner--top { background: rgba(255,255,255,0.07); }
+.link-btn { all: unset; cursor: var(--glove); font-weight: 700; text-decoration: underline; }
+.link-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.skills { display: grid; gap: 12px; margin: 22px 0 4px; }
+.skill-row { display: grid; grid-template-columns: 72px 1fr; align-items: center; gap: 12px; }
+.skill-row .tags { margin: 0; }
+.skills h5, .list-head { font-family: 'Space Mono', monospace; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }
+.skills h5 { margin: 0; }
+.see-more { margin: 18px 0 2px; padding-top: 12px; border-top: 1px solid rgba(127,127,127,0.35); font-family: 'Space Mono', monospace; font-size: 13px; }
+.see-more a { color: #7B4F2E; }
+:root.dark .see-more a, :root.dark .banner .link-btn { color: #ffd400; }
 
 .project-more[hidden] { display: none; }
 .project-more { margin-top: 12px; }
-.project-more-inner {
-  border: 4px solid rgba(17,17,17,0.8);
-  box-shadow: 3px 3px 0 var(--shadow-outer), inset 0 0 0 1px var(--shadow-inner);
-  background: var(--paper); padding: 12px;
-}
+.project-more-inner { padding: 2px 0 2px 12px; border-left: 2px solid rgba(127,127,127,0.35); }
 .project-photo-wrap { margin: 10px 0; display: grid; justify-items: center; }
 .project-photo {
   width: 100%; height: auto; max-width: 1000px; max-height: 70vh; object-fit: contain;
-  border: 4px solid rgba(17,17,17,0.8);
-  box-shadow: 3px 3px 0 var(--shadow-outer), inset 0 0 0 1px var(--shadow-inner);
-  background: #fff;
+  border: 2px solid rgba(17,17,17,0.6); background: #fff;
 }
 .caption { font-family: 'Space Mono', monospace; font-size: 12px; opacity: 0.8; margin-top: 6px; text-align: center; }
 
@@ -302,9 +447,9 @@ body {
 #buddy {
   position: fixed; right: 10px; bottom: 10px; z-index: 520;
   width: 64px; height: 64px; padding: 6px;
-  border: 4px solid rgba(17,17,17,0.85);
+  border: 3px solid rgba(17,17,17,0.6);
   background: #f3daba; box-shadow: 3px 3px 0 rgba(0,0,0,0.28);
-  cursor: pointer;
+  cursor: var(--glove);
 }
 #buddy .buddy-media {
   width: 100%;
@@ -323,13 +468,19 @@ body {
 }
 @media (max-height: 680px) {
   :root { --dock-icon: 56px; --project-thumb: 140px; }
-  .app-window { max-height: 80vh; }
-  .app-window .content { max-height: calc(80vh - var(--titlebar-h) - 12px); }
+  .app-window { max-height: calc(100vh - 96px); }
+}
+@media (max-width: 768px) {
+  .project-actions .launch { display: none; }
+  .demo-note { display: block; }
 }
 @media (max-width: 560px) {
   .project { grid-template-columns: 1fr; }
   .project-thumb { width: min(60vw, var(--project-thumb)); height: min(60vw, var(--project-thumb)); }
-  .about-card .about-body { max-width: 48ch; font-size: 15px; }
+  .about-card { font-size: 15px; }
+  .profile-pic { width: 112px; height: 112px; }
+  .profile-name { font-size: 30px; }
+  .profile-role { font-size: 14px; }
   .about-card .sticker { width: 76px; }
   #win-contact { width: 94vw; }
 }
@@ -338,11 +489,10 @@ body {
   width: 60%; height: 60%;
   display: block; margin: 0 auto;
   pointer-events: none;
-  transition: transform 0.15s ease, filter 0.3s ease;
+  transition: transform 0.15s ease;
 }
-.icon.launch:hover .dock-icon { transform: translateY(-2px); filter: drop-shadow(0 0 4px rgba(0,0,0,0.4)); }
+.icon.launch:hover .dock-icon { transform: translateY(-2px); }
 .icon.launch:active .dock-icon { transform: translateY(1px); }
-:root.dark .icon.launch:hover .dock-icon { filter: drop-shadow(0 0 5px rgba(255,255,255,0.6)); }
 
 .bgvideo {
   position: absolute;
@@ -355,12 +505,26 @@ body {
   opacity: 0;
   transition: opacity 0.4s ease;
 }
+/* both loops (and their stills) have thin black bars baked into the top and bottom of the frame.
+   desktop and landscape show the whole frame on purpose, but a phone held upright crops it anyway,
+   so there an 8% zoom pushes the bars off instead of leaving empty strips */
+@media (max-width: 768px) and (orientation: portrait) {
+  .bgvideo, #bg { transform: scale(1.08) !important; }
+}
 
 :root:not(.dark) #bgVideo-day { opacity: 1; }
 :root.dark #bgVideo-night { opacity: 1; }
 
-#darkIcon, #soundIcon { filter: drop-shadow(0 0 3px rgba(0,0,0,0.7)); transition: filter 0.25s ease; }
-:root.dark #darkIcon, :root.dark #soundIcon { filter: drop-shadow(0 0 3px rgba(255,255,255,0.65)); }
+
+/* hard pixel shadow instead of a soft glow, mostly so the pale sun holds up on the light bar.
+   the speaker is drawn black, so in dark mode it flips to white and keeps the same shadow */
+#darkIcon, #soundIcon { filter: drop-shadow(2px 2px 0 rgba(0,0,0,0.55)); }
+/* the pale sun gets a 1px outline too, it's yellow on a cream bar otherwise */
+:root:not(.dark) #darkIcon {
+  filter: drop-shadow(1px 0 0 #3b2a14) drop-shadow(-1px 0 0 #3b2a14) drop-shadow(0 1px 0 #3b2a14) drop-shadow(0 -1px 0 #3b2a14) drop-shadow(2px 2px 0 rgba(0,0,0,0.45));
+}
+:root.dark #soundIcon { filter: invert(1) drop-shadow(2px 2px 0 rgba(0,0,0,0.55)); }
+.dock-icon { filter: drop-shadow(2px 2px 0 rgba(0,0,0,0.25)); }
 
 .app-window {
   transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease, filter 0.2s ease !important;
@@ -370,9 +534,9 @@ body {
 .app-window.tucked {
   z-index: 150;
   filter: brightness(0.75) saturate(0.85);
-  cursor: pointer;
+  cursor: var(--glove);
 }
-.app-window.tucked .titlebar { cursor: pointer; }
+.app-window.tucked .titlebar { cursor: var(--glove); }
 
 .app-window.closing {
   transform: scale(0.95) !important;
@@ -415,9 +579,11 @@ body {
     z-index: 2000 !important;
   }
 
-  #topbar .right, .nav-link {
+  #topbar .social-btn, .nav-link {
     display: none !important;
   }
+  /* the toggles live in here but sit fixed along the bottom on phones */
+  #topbar .right, #topbar .toggles { display: contents !important; }
 
   body:has(.app-window.open) #topbar {
     top: calc(env(safe-area-inset-top, 5px) + 10px) !important;
@@ -440,19 +606,47 @@ body {
     box-sizing: border-box !important;
   }
 
+  /* folder tabs. 38px tall so they land exactly on the window's top edge at
+     +48, and no drop shadow, which was poking down into the window */
   body:has(.app-window.open) .nav-link {
     display: block !important;
     flex: 1 !important;
+    height: 38px !important;
+    line-height: 36px !important;
     text-align: center !important;
-    background: var(--topbar-bg) !important;
+    background: var(--window) !important;
     border: 2px solid var(--topbar-border) !important;
     border-bottom: none !important;
     border-radius: 8px 8px 0 0 !important;
-    padding: 10px 2px !important;
+    padding: 0 2px !important;
     font-size: 13px !important;
     color: var(--ink) !important;
     text-decoration: none !important;
     box-sizing: border-box !important;
+    box-shadow: none !important;
+    transform: none !important;
+    /* the tabs you're not on sit back */
+    filter: brightness(0.8) !important;
+  }
+  /* the open window's tab is the same paper and runs 2px further down over
+     the window's border, so the two read as one piece */
+  body:has(#win-about.open) .nav-link[data-app=about],
+  body:has(#win-projects.open) .nav-link[data-app=projects],
+  body:has(#win-contact.open) .nav-link[data-app=contact],
+  body:has(#win-links.open) .nav-link[data-app=links] {
+    height: 40px !important;
+    margin-bottom: -2px !important;
+    background: var(--paper) !important;
+    filter: none !important;
+    position: relative !important;
+  }
+  /* and over the window's 1px inner shadow under it, the last of the line */
+  body:has(#win-about.open) .nav-link[data-app=about]::after,
+  body:has(#win-projects.open) .nav-link[data-app=projects]::after,
+  body:has(#win-contact.open) .nav-link[data-app=contact]::after,
+  body:has(#win-links.open) .nav-link[data-app=links]::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px;
+    background: var(--paper);
   }
 
   .app-window.open {
@@ -460,7 +654,8 @@ body {
     top: calc(env(safe-area-inset-top, 5px) + 48px) !important;
     left: 2.5vw !important;
     width: 95vw !important;
-    height: calc(100dvh - 120px) !important;
+    height: auto !important;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 88px) !important;
     max-width: none !important;
     max-height: none !important;
     border: 2px solid var(--topbar-border) !important;
@@ -492,8 +687,8 @@ body {
     flex-grow: 1 !important;
     overflow-y: auto !important;
     padding: 0 15px 20px 15px !important;
-    font-size: 15px !important;
-    line-height: 1.5 !important;
+    font-size: 16px !important;
+    line-height: 1.6 !important;
   }
 
   #darkToggle, #soundToggle, #buddy {

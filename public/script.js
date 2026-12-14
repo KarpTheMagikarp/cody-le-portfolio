@@ -118,12 +118,16 @@
 
   function clamp(v, min, max) { return Math.min(Math.max(v, min), max); }
 
+  // invisible walls: the whole window stays on screen and under the top bar, so it can't be dragged off and lost.
+  // a window bigger than the screen pins to the top left rather than flipping past it
   function limitsFor(win) {
+    const pad = 8;
+    const minTop = document.getElementById("topbar").getBoundingClientRect().bottom + pad;
     return {
-      minTop: 80,
-      maxTop: window.innerHeight - 40,
-      minLeft: -(win.offsetWidth - 80),
-      maxLeft: window.innerWidth - 40
+      minTop,
+      maxTop: Math.max(minTop, window.innerHeight - win.offsetHeight - pad),
+      minLeft: pad,
+      maxLeft: Math.max(pad, window.innerWidth - win.offsetWidth - pad)
     };
   }
 
@@ -132,7 +136,9 @@
     const pad = 12;
     const h = home.getBoundingClientRect();
     const w = win.getBoundingClientRect();
-    win.style.top  = Math.min(window.innerHeight - w.height - pad, h.bottom + pad) + "px";
+    // never above the top bar, short screens would otherwise tuck the titlebar under it
+    const minTop = document.getElementById("topbar").getBoundingClientRect().bottom + pad;
+    win.style.top  = Math.max(minTop, Math.min(window.innerHeight - w.height - pad, h.bottom + pad)) + "px";
     win.style.left = clamp(h.left + (h.width - w.width) / 2, pad, window.innerWidth - w.width - pad) + "px";
   }
 
@@ -153,6 +159,7 @@
       // tucked ones slide under #home (z 200) so the dock sits on top, but keep their order for when they come back
       win.style.zIndex = (tucked.has(app) ? 150 : 300) + i;
       win.classList.toggle("tucked", tucked.has(app));
+      win.classList.toggle("front", i === stack.length - 1 && !tucked.has(app));
     });
   }
 
@@ -182,7 +189,7 @@
   function hideNow(app) {
     forget(app);
     const win = winFor(app);
-    win.classList.remove("open", "closing", "tucked");
+    win.classList.remove("open", "closing", "tucked", "front");
     win.style.zIndex = "";
   }
 
@@ -198,7 +205,16 @@
     stack.push(app);
     raise(app);
     growFrom(win, x, y);
-    if (app === "contact") initCaptcha();
+    if (app === "armyofone") bootDemo(win);
+  }
+
+  // the demo is the real ArmyOfOne UI served off GitHub Pages, so it stays in sync with the repo.
+  // iframe load fires once its art and fonts are in, which is when the loading screen can go
+  function bootDemo(win) {
+    const frame = win.querySelector("iframe");
+    if (frame.src) return;
+    frame.addEventListener("load", () => wait(250).then(() => win.classList.add("ready")), { once: true });
+    frame.src = frame.dataset.src;
   }
 
   async function hideWindow(app) {
@@ -209,7 +225,7 @@
     win.classList.add("closing");
     await wait(200);
     if (stack.includes(app)) return;
-    win.classList.remove("open", "closing", "tucked");
+    win.classList.remove("open", "closing", "tucked", "front");
     win.style.zIndex = "";
     restack();
   }
@@ -283,14 +299,17 @@
     });
   });
 
-  window.addEventListener("resize", () => {
-    document.querySelectorAll(".app-window.open").forEach((win) => {
-      const r = win.getBoundingClientRect();
-      const { minTop, maxTop, minLeft, maxLeft } = limitsFor(win);
-      win.style.left = clamp(r.left, minLeft, Math.max(minLeft, maxLeft)) + "px";
-      win.style.top  = clamp(r.top, minTop, Math.max(minTop, maxTop)) + "px";
-    });
-  });
+  function keepIn(win) {
+    if (!win.classList.contains("open")) return;
+    const r = win.getBoundingClientRect();
+    const { minTop, maxTop, minLeft, maxLeft } = limitsFor(win);
+    win.style.left = clamp(r.left, minLeft, maxLeft) + "px";
+    win.style.top  = clamp(r.top, minTop, maxTop) + "px";
+  }
+  window.addEventListener("resize", () => document.querySelectorAll(".app-window.open").forEach(keepIn));
+  // a window that grows where it stands (View more, the sent note) gets pushed back up off the bottom edge too
+  const grown = new ResizeObserver((entries) => entries.forEach((e) => keepIn(e.target)));
+  document.querySelectorAll(".app-window").forEach((win) => grown.observe(win));
 
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
@@ -316,23 +335,40 @@
     panel.hidden = !isOpen;
     btn.setAttribute("aria-expanded", String(isOpen));
     btn.textContent = isOpen ? "View less" : "View more";
-    if (isOpen) panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    // scrollIntoView also scrolls the overflow:hidden window itself, which shoved the titlebar out of view.
+    // scrolling just the content box keeps the window where it is
+    if (!isOpen) return;
+    const box = panel.closest(".content");
+    const below = panel.getBoundingClientRect().top - box.getBoundingClientRect().bottom + 80;
+    if (below > 0) box.scrollBy({ top: below, behavior: calm() ? "auto" : "smooth" });
   });
 
   const form = document.getElementById("contactForm");
-  const captchaQ = document.getElementById("captchaQuestion");
-  const captchaA = document.getElementById("captchaAnswer");
+  const robotQ = document.getElementById("robotQ");
+  const robotRow = robotQ?.closest(".robot-check");
+  const ASK = "Hello are you a robot?";
 
-  const rand = (n, m) => Math.floor(Math.random() * (m - n + 1)) + n;
-  let captchaAnswer = null;
-  function initCaptcha() {
-    if (!captchaQ || !captchaA) return;
-    const a = rand(2, 9), b = rand(2, 9);
-    captchaAnswer = a + b;
-    captchaQ.textContent = `What is ${a} + ${b}?`;
-    captchaA.value = "";
+  // only a friendly speed bump, the real spam filtering is Formspree's plus the honeypot field
+  let robot = null;
+  function setRobot(answer) {
+    robot = answer;
+    robotRow?.querySelectorAll("[data-robot]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.robot === answer)));
+    if (robotQ) robotQ.textContent = { yes: "Ah dang it's a robot", no: "Send it on over!" }[answer] || ASK;
   }
-  initCaptcha();
+  robotRow?.querySelectorAll("[data-robot]").forEach((b) => b.addEventListener("click", () => {
+    setRobot(b.dataset.robot);
+    // same buzz as poking a window that's already up front, so "Yes I am" reads as the wrong answer.
+    // phones pin their window's transform, so the question shakes there instead
+    if (b.dataset.robot === "yes") nudge(isMobile() ? robotRow : winFor("contact"));
+  }));
+
+  // the shake plus a red flicker, a wrong answer is a hit
+  function nudge(el) {
+    if (!el) return;
+    el.classList.remove("shake", "hurt"); void el.offsetWidth; el.classList.add("shake", "hurt");
+    wait(450).then(() => el.classList.remove("shake", "hurt"));
+    SFX.fail();
+  }
 
   // sits on top of the contact window, so it lives outside the one-window state
   function openSuccess() {
@@ -354,7 +390,8 @@
     e.preventDefault();
     const val = (id) => (document.getElementById(id).value || "").trim();
     if (!val("name") || !val("email") || !val("subject") || !val("message")) { alert("Please fill out all fields."); return; }
-    if (String(captchaAnswer) !== (captchaA.value || "").trim()) { alert("CAPTCHA incorrect. Please try again."); initCaptcha(); return; }
+    if (robot === null && robotQ) robotQ.textContent = "Please tell me if you're a robot.";
+    if (robot !== "no") return nudge(isMobile() ? robotRow : winFor("contact"));
 
     // Formspree takes the form as-is and mails it to me, JSON accept header so it doesn't redirect the page
     fetch(form.action, { method: "POST", headers: { "Accept": "application/json" }, body: new FormData(form) })
@@ -365,7 +402,7 @@
         }
         openSuccess();
         form.reset();
-        initCaptcha();
+        setRobot(null);
       })
       .catch((err) => alert("Sorry, your message could not be sent right now.\n\n" + err.message));
   });
@@ -424,15 +461,113 @@
   setInterval(syncVideos, 5000);
   syncVideos();
 
+  // Link chasing the cucco across the Links window. Done here instead of a CSS tween so every step lands on a whole
+  // sprite pixel (2px at 2x), a tween slides through half pixels and the art shimmers
+  const chaseWin = winFor("links");
+  const chaseSpot = chaseWin?.querySelector(".links-chase");
+  const cucco = chaseWin?.querySelector(".runner.cucco");
+  const chaser = chaseWin?.querySelector(".runner.link");
+  if (chaseSpot && cucco && chaser) {
+    const SPEED = 220;   // px a second
+    const BEHIND = 104;  // how far back along the path Link runs
+    const LANE = 110;    // a lane fits Link and his net's low swing
+    const OFF = 70;      // far enough past an edge that Link's net is out of sight
+
+    // the path is a list of points the cucco's feet visit. one lane (desktop) runs off one side, then back from it
+    // facing the other way, and the extra BEHIND past each edge means the two only ever pass each other out of sight.
+    // more lanes (phones) zigzag down the empty space and wrap back to the top once they've run off the bottom one
+    function pathFor(w, top, h) {
+      const lanes = Math.max(1, Math.floor(h / LANE));
+      // ground for each lane, high enough that the net's low swing still clears the window's bottom edge
+      const y = (i) => top + (i + 1) * (h / lanes) - 24;
+      if (lanes === 1) {
+        const far = OFF + BEHIND;
+        return { loop: true, pts: [[-far, y(0)], [w + far, y(0)], [-far, y(0)]] };
+      }
+      const pts = [[-OFF, y(0)]];
+      const edge = (i) => (i % 2 ? 24 : w - 24);
+      for (let i = 0; i < lanes; i++) {
+        const last = i === lanes - 1;
+        pts.push([last ? (i % 2 ? -OFF - BEHIND : w + OFF + BEHIND) : edge(i), y(i)]);
+        if (!last) pts.push([edge(i), y(i + 1)]);
+      }
+      return { loop: false, pts };
+    }
+
+    function measure(path) {
+      let total = 0;
+      path.lens = path.pts.slice(1).map((p, i) => { const l = Math.hypot(p[0] - path.pts[i][0], p[1] - path.pts[i][1]); total += l; return l; });
+      path.total = total;
+      return path;
+    }
+
+    // where a runner is at distance d along the path, and which way it's facing there
+    function at(path, d) {
+      d = ((d % path.total) + path.total) % path.total;
+      let face = 1;
+      for (let i = 0; i < path.lens.length; i++) {
+        const [x0, y0] = path.pts[i], [x1, y1] = path.pts[i + 1];
+        if (x1 !== x0) face = x1 > x0 ? 1 : -1;
+        if (d <= path.lens[i]) { const k = path.lens[i] ? d / path.lens[i] : 0; return [x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, face]; }
+        d -= path.lens[i];
+      }
+      return [...path.pts[path.pts.length - 1], face];
+    }
+
+    // [frames, ms a frame, px a frame at 2x]. Link's net swing is slowed from the source's 70ms
+    const SHEETS = new Map([[cucco, [13, 70, 32]], [chaser, [8, 110, 96]]]);
+    function step(el, now) {
+      const [count, ms, w] = SHEETS.get(el);
+      const i = calm() ? 0 : Math.floor(now / ms) % count;
+      if (el.dataset.f === String(i)) return;
+      el.dataset.f = i;
+      el.firstElementChild.style.backgroundPosition = `${-i * w}px 0`;
+    }
+
+    const snap = (v) => Math.round(v / 2) * 2;
+    function place(el, x, y, face) {
+      el.style.transform = `translate(${snap(x - el.offsetWidth / 2)}px, ${snap(y - el.offsetHeight)}px) scaleX(${face})`;
+    }
+
+    let path = null, key = "";
+    function frame(now) {
+      requestAnimationFrame(frame);
+      if (!chaseWin.classList.contains("open")) return;
+      const win = chaseWin.getBoundingClientRect(), spot = chaseSpot.getBoundingClientRect();
+      const top = spot.top - win.top - chaseWin.clientTop;
+      const shape = `${chaseWin.clientWidth}|${Math.round(top)}|${Math.round(spot.height)}`;
+      if (shape !== key) { key = shape; path = measure(pathFor(chaseWin.clientWidth, top, spot.height)); }
+      step(cucco, now); step(chaser, now);
+      if (calm()) {
+        // reduced motion: the two of them just stand together in the middle
+        const [, y] = path.pts[0], mid = chaseWin.clientWidth / 2;
+        place(chaser, mid - 50, y, 1); place(cucco, mid + 40, y, -1);
+        return;
+      }
+      const d = (now / 1000) * SPEED;
+      place(cucco, ...at(path, d));
+      place(chaser, ...at(path, d - BEHIND));
+    }
+    requestAnimationFrame(frame);
+  }
+
   const buddy = document.getElementById("buddy");
   const buddyAudio = document.getElementById("buddyAudio");
-  if (buddy && buddyAudio) {
+  const buddyImg = document.getElementById("buddyImg");
+  if (buddy && buddyAudio && buddyImg) {
     buddyAudio.volume = 0.25;
+    const still = buddyImg.getAttribute("src");
+    const dance = buddyImg.dataset.dance;
+    // he holds still until the music's on, then bops. swapping src restarts the gif from its first frame,
+    // which is the same pose as the still, so there's no jump either way
+    const groove = (on) => { buddyImg.src = on && !calm() ? dance : still; };
+    window.addEventListener("load", () => { new Image().src = dance; }, { once: true });
+
     buddy.addEventListener("click", () => {
       const isPlaying = buddy.getAttribute("aria-pressed") === "true";
       buddy.setAttribute("aria-pressed", String(!isPlaying));
-      if (isPlaying) { buddyAudio.pause(); buddyAudio.currentTime = 0; }
-      else buddyAudio.play().catch(() => {});
+      if (isPlaying) { buddyAudio.pause(); buddyAudio.currentTime = 0; groove(false); }
+      else buddyAudio.play().then(() => groove(true)).catch(() => {});
     });
   }
 })();
