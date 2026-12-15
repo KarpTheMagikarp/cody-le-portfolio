@@ -998,39 +998,73 @@
     const MONS = ["charmander", "squirtle", "chikorita", "cyndaquil", "totodile", "treecko", "torchic", "turtwig", "chimchar",
       "snivy", "tepig", "chespin", "froakie", "rowlet", "litten", "popplio", "vaporeon", "jolteon", "flareon", "espeon",
       "umbreon", "leafeon", "glaceon", "sylveon"];
+    // how long each sparkle frame holds, in 60ths of a second, straight off the capture
+    const SPARKLE = [2, 1, 1, 1, 2, 1, 1, 1, 1, 2, 1, 1, 1, 1, 2, 1, 1, 1, 1, 2, 1, 1, 1, 1, 2, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1];
     const cellPx = () => parseFloat(page.style.getPropertyValue("--c")) || 4.8;
     function plant() {
+      // replanting throws the old buttons away, so hand focus to the same patch in the new set
+      const had = [...grassLayer.children].indexOf(document.activeElement);
       grassLayer.textContent = "";
-      const c = cellPx(), W = page.clientWidth;
-      const col = Math.min(1060, W - 48), gutter = (W - col) / 2;
-      const pw = 32 * c, ph = 30 * c, pad = 2 * c;
-      if (gutter < pw + 2 * pad) return;
+      const c = cellPx(), W = page.clientWidth, off = route.offsetTop;
+      const pw = 32 * c, ph = 30 * c, pad = 2 * c, edge = (W - Math.min(1060, W - 48)) / 2;
+      // go by where the sections really are, since the work one gets a lot wider while the demo's open
+      const blocks = [...page.querySelectorAll(".sect")].map((s) => ({ t: s.offsetTop - off, b: s.offsetTop - off + s.offsetHeight, l: s.offsetLeft, r: s.offsetLeft + s.offsetWidth }));
       let seed = 1301;
       const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
       const snap = (v) => Math.round(v / c) * c;
-      const top = 61 * c + 8 * c, bottom = foot.offsetTop - route.offsetTop - ph - 6 * c;
+      const top = 61 * c + 8 * c, bottom = foot.offsetTop - off - ph - 6 * c;
       for (let y = top, left = true; y < bottom; y += 460 + rand() * 300, left = !left) {
-        const room = gutter - pw - 2 * pad;
-        const x = left ? pad + rand() * room : W - gutter + pad + rand() * room;
+        const across = rand(), py = snap(y + rand() * 120);
+        // whatever comes up out of it stands about 12 cells over the patch, so that needs to be clear too
+        let lo = edge, hi = W - edge;
+        for (const k of blocks) if (k.t < py + ph && k.b > py - 12 * c) { lo = Math.min(lo, k.l); hi = Math.max(hi, k.r); }
+        const [from, to] = left ? [0, lo] : [hi, W];
+        const room = to - from - pw - 2 * pad;
+        if (room < 0) continue;
         const patch = document.createElement("button");
         patch.type = "button";
         patch.className = "tallgrass";
         patch.setAttribute("aria-label", "Tall grass");
         // the sprites face left, so the ones on the left side turn round to face the page
         if (left) patch.dataset.flip = "";
-        patch.style.left = snap(x) + "px";
-        patch.style.top = snap(y + rand() * 120) + "px";
-        patch.innerHTML = '<span class="row back"></span><span class="mon-clip"><img class="mon" alt=""></span><span class="row front"></span>';
+        Object.assign(patch.dataset, { lo: from, hi: to });
+        patch.style.left = snap(from + pad + across * room) + "px";
+        patch.style.top = py + "px";
+        patch.innerHTML = '<span class="row back"></span><span class="mon-clip"><img class="mon" alt=""></span><span class="row front"></span><span class="sparkle"></span>';
         grassLayer.append(patch);
       }
+      if (had >= 0) grassLayer.children[Math.min(had, grassLayer.children.length - 1)]?.focus({ preventScroll: true });
     }
     let replant = 0;
-    window.addEventListener("resize", () => { clearTimeout(replant); replant = setTimeout(plant, 200); });
+    const replantSoon = () => { clearTimeout(replant); replant = setTimeout(plant, 200); };
+    window.addEventListener("resize", replantSoon);
+    // the sections changing size (the demo opening, mostly) moves the gaps, and this waits out the widen animation
+    const sizes = new ResizeObserver(replantSoon);
+    page.querySelectorAll(".sect").forEach((s) => sizes.observe(s));
     window.addEventListener("load", plant, { once: true });
     plant();
 
     const said = page.querySelector("#encounter");
     const title = (n) => n[0].toUpperCase() + n.slice(1);
+    function sparkle(patch, tuft, w, h, c, fast) {
+      const el = patch.querySelector(".sparkle"), fw = 35.5 * c;
+      // centred on the sprite, which stands with its feet 19 cells down the patch
+      el.style.left = (tuft - Math.floor(w / 2) + w / 2) * c - fw / 2 + "px";
+      el.style.top = (19 - h / 2) * c - 34.5 * c / 2 + "px";
+      if (sfxOn) Object.assign(new Audio("assets/audio/shiny.mp3"), { volume: 0.35 }).play().catch(() => {});
+      // reduced motion gets one still frame from the middle of the burst for as long as the sprite's up
+      if (fast) { el.style.backgroundPosition = -17 * fw + "px 0"; el.style.visibility = "visible"; return; }
+      const total = SPARKLE.reduce((a, b) => a + b);
+      let at = 0;
+      const frames = SPARKLE.map((d, k) => {
+        const f = { backgroundPosition: -k * fw + "px 0", visibility: "visible", offset: at / total, easing: "step-end" };
+        at += d;
+        return f;
+      });
+      frames.push({ ...frames.at(-1), offset: 1 });
+      el.animate(frames, { duration: total * 1000 / 60 });
+    }
+
     grassLayer.addEventListener("click", async (e) => {
       const patch = e.target.closest(".tallgrass");
       if (!patch || patch.dataset.busy) return;
@@ -1045,21 +1079,36 @@
       // the rustle moves in whole cells, like the game's
       const shake = [0, 1, -1, 1, 0].map((k) => ({ transform: `translateX(${k * c}px)` }));
       await Promise.all([...rows].map((r, k) => r.animate(k ? shake.slice().reverse() : shake, { duration: fast ? 0 : 320, easing: "steps(4)" }).finished));
-      if (!name) { delete patch.dataset.busy; return; }
+      if (!name) { said.textContent = "Nothing in the grass."; delete patch.dataset.busy; return; }
       await ready;
-      mon.style.width = mon.naturalWidth * c + "px";
+      // a resize can replant mid rustle, and then this patch is gone
+      if (!patch.isConnected) return;
+      const w = mon.naturalWidth;
+      mon.style.width = w * c + "px";
       mon.style.height = mon.naturalHeight * c + "px";
-      patch.classList.toggle("shiny", shiny);
+      // it hides in one tuft, like the games. the two tufts are 16 cells apart, and if one would put it off the page or
+      // under a card it takes the other
+      const fits = (t) => {
+        const x = patch.offsetLeft + (t - Math.floor(w / 2)) * c;
+        return x >= +patch.dataset.lo && x + w * c <= +patch.dataset.hi;
+      };
+      let tuft = Math.random() < 0.5 ? 8 : 24;
+      if (!fits(tuft) && fits(32 - tuft)) tuft = 32 - tuft;
+      patch.style.setProperty("--tuft", tuft);
+      // whole cells from the clip's edge (it starts 20 cells out), so odd widths stay on the grid instead of centring on half a cell
+      mon.style.left = (20 + tuft - Math.floor(w / 2)) * c + "px";
       said.textContent = `A wild ${shiny ? "shiny " : ""}${title(name)} appeared!`;
       if (sfxOn) Object.assign(new Audio(`assets/cries/${name}.mp3`), { volume: 0.35 }).play().catch(() => {});
       const flip = "flip" in patch.dataset ? -1 : 1;
-      const at = (y) => ({ transform: `translate(-50%, ${y}) scaleX(${flip})` });
+      const at = (y) => ({ transform: `translateY(${y}) scaleX(${flip})` });
       const hop = -2 * c + "px";
       await mon.animate([at("100%"), at("0px")], { duration: fast ? 0 : 360, easing: "steps(6)", fill: "forwards" }).finished;
       if (!fast) await mon.animate([at("0px"), at(hop), at("0px"), at(hop), at("0px")], { duration: 520, easing: "steps(8)" }).finished;
-      await wait(1500);
+      if (shiny) sparkle(patch, tuft, w, mon.naturalHeight, c, fast);
+      // not wait(): with reduced motion it still pops up, it just doesn't move, so it has to stay up long enough to see
+      await new Promise((r) => setTimeout(r, 1500));
+      patch.querySelector(".sparkle").style.visibility = "";
       await mon.animate([at("0px"), at("100%")], { duration: fast ? 0 : 320, easing: "steps(6)", fill: "forwards" }).finished;
-      patch.classList.remove("shiny");
       delete patch.dataset.busy;
     });
 

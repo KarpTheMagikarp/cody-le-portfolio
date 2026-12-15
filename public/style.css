@@ -599,10 +599,10 @@ body.below .app-window.open:not(.floating, #win-sent) { opacity: 0 !important; p
   position: relative; z-index: 2; overflow-x: clip; color: var(--ink); background-color: var(--page-bg);
   padding: calc(var(--hinge) - var(--bar) + var(--c) * 61 + 64px) 24px calc(var(--c) * 70);
 }
-#page > :not(.route, .page-nav, .ds-hinge) { position: relative; z-index: 1; }
+#page > :not(.route, .route-grass, .page-nav, .ds-hinge) { position: relative; z-index: 1; }
 /* the desktop is the top screen and the route the bottom one, so a DS hinge splits them. it sits over the art's
    black bottom edge wherever the screen shows it, and the route starts right under it */
-.route { position: absolute; inset: calc(var(--hinge) - var(--bar)) 0 0 0; z-index: 0; pointer-events: none; image-rendering: pixelated;
+.route { position: absolute; inset: calc(var(--hinge) - var(--bar)) 0 0 0; pointer-events: none; image-rendering: pixelated;
   background: url("assets/route/grass-day.png") 0 0 / calc(var(--c) * 90) calc(var(--c) * 80) repeat; }
 .route-trees { position: absolute; left: 0; right: 0; top: 0; height: calc(var(--c) * 61);
   background: url("assets/route/trees-day.png") 0 0 / calc(var(--c) * 32) 100% repeat-x; }
@@ -658,7 +658,7 @@ body.below .app-window.open:not(.floating, #win-sent) { opacity: 0 !important; p
 
 /* tall grass out in the empty sides. a click rustles it, and sometimes a Pokémon comes up out of it, hops and sinks
    back. it stands between the two rows like in the games: in front of the back row, feet hidden by the front one */
-.route-grass { position: absolute; inset: 0; }
+.route-grass { position: absolute; inset: calc(var(--hinge) - var(--bar)) 0 0 0; z-index: 0; pointer-events: none; image-rendering: pixelated; }
 .tallgrass {
   position: absolute; width: calc(var(--c) * 32); height: calc(var(--c) * 30); padding: 0; border: 0; background: none;
   pointer-events: auto; cursor: var(--glove);
@@ -667,21 +667,23 @@ body.below .app-window.open:not(.floating, #win-sent) { opacity: 0 !important; p
 .tallgrass .row.back { top: 0; z-index: 0; }
 .tallgrass .row.front { top: calc(var(--c) * 14); z-index: 2; }
 :root.dark .tallgrass .row { background-image: url("assets/route/tallgrass-row-night.png"); }
-.tallgrass .mon-clip { position: absolute; z-index: 1; left: -60%; right: -60%; bottom: calc(var(--c) * 11); height: 320%; overflow: hidden; pointer-events: none; }
-.tallgrass .mon { position: absolute; left: 50%; bottom: 0; transform: translate(-50%, 100%); }
+.tallgrass .mon-clip { position: absolute; z-index: 1; left: calc(var(--c) * -20); right: calc(var(--c) * -20); bottom: calc(var(--c) * 11); height: 320%; overflow: hidden; pointer-events: none; }
+/* --tuft is the middle of whichever tuft it's hiding in, in cells from the patch's left edge */
+.tallgrass .mon { position: absolute; left: calc(var(--c) * (20 + var(--tuft, 8))); bottom: 0; transform: translateY(100%); }
 :root.dark .tallgrass .mon { filter: brightness(0.82) saturate(0.9); }
-.tallgrass:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
-/* a shiny twinkles: a few white pixel crosses that blink on and off */
-.tallgrass .mon-clip::after {
-  content: ""; position: absolute; left: 50%; bottom: 30%; width: var(--c); height: var(--c); opacity: 0;
-  box-shadow: calc(var(--c) * -6) calc(var(--c) * -8) 0 #fff, calc(var(--c) * 7) calc(var(--c) * -4) 0 #fff,
-              calc(var(--c) * -3) calc(var(--c) * -14) 0 #fff, calc(var(--c) * 5) calc(var(--c) * -12) 0 #fffbe0;
+/* white on the inside, dark on the outside, so it reads on day grass and night grass alike */
+.tallgrass:focus-visible { outline: 3px solid #0d1424; outline-offset: 5px; box-shadow: 0 0 0 3px #fff; border-radius: 2px; }
+/* a shiny gets the gen 3 sparkle, 35 frames on one strip. it's drawn at half a cell a pixel because the game's sparkle
+   is sized for a 64px battle sprite and these are about half that */
+.tallgrass .sparkle {
+  position: absolute; z-index: 3; width: calc(var(--c) * 35.5); height: calc(var(--c) * 34.5); visibility: hidden; pointer-events: none;
+  background: url("assets/mons/shiny-sparkle.png") 0 0 / calc(var(--c) * 1242.5) 100% no-repeat;
 }
-.tallgrass.shiny .mon-clip::after { animation: twinkle 0.3s steps(1) 0.35s 5; }
-@keyframes twinkle { 0% { opacity: 1; } 50% { opacity: 0; } }
 
 /* the same DS style screen grid that's baked into the desktop art: soft dark columns, fainter rows, one cell a pixel */
-.route::after { content: ""; position: absolute; inset: 0;
+/* the route doesn't make its own layer, so the grid can sit up at z-index 1 over the grass (which comes last in the
+   page for tab order) and still go under the cards */
+.route::after { content: ""; position: absolute; inset: 0; z-index: 1;
   background-image: linear-gradient(90deg, rgba(0,0,0,var(--gx)), transparent 40%, transparent 60%, rgba(0,0,0,var(--gx))),
                     linear-gradient(180deg, transparent 66%, rgba(0,0,0,var(--gy)) 66%);
   background-size: var(--c) var(--c); --gx: 0.11; --gy: 0.065; }
