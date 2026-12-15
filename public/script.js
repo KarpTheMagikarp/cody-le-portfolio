@@ -955,7 +955,12 @@
       document.body.classList.toggle("below", below);
       // the section bar waits until the desktop's nearly gone, so it never sits on the welcome window
       document.body.classList.toggle("nav-on", e.intersectionRatio < 0.1);
-      document.querySelectorAll(".app-window.open:not(.floating):not(#win-sent)").forEach((w) => { w.inert = below; });
+      // scrolling down past the desktop closes its windows instead of just hiding them, so nothing in them (the demo,
+      // a trailer) keeps running out of sight. ones opened from the page float along with you and stay
+      if (below) {
+        const left = stack.filter((app) => !winFor(app).matches(".floating, #win-sent"));
+        if (left.length) { left.forEach(hideNow); restack(); }
+      }
       const up = e.isIntersecting;
       if (up !== heroUp) { heroUp = up; syncVideos(); }
     }, { threshold: [0, 0.1, 0.35] }).observe(document.getElementById("desktop"));
