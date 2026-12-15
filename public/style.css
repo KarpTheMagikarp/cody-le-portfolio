@@ -552,9 +552,9 @@ body {
   .bgvideo, #bg { transform: scale(1.08) !important; }
   /* an upright phone only fits a slice of the scene, and the middle one is mostly sky. this one has Dawn and her bike
      in it, coming up under the Welcome card, which sits up top to make room */
-  .bgvideo { object-position: 82% center; }
-  #bg { background-position: 82% center; }
-  #home { top: 38%; }
+  .bgvideo { object-position: 84% center; }
+  #bg { background-position: 84% center; }
+  #home { top: max(38%, 222px); }
 }
 
 :root:not(.dark) #bgVideo-day.live { opacity: 1; }
@@ -926,6 +926,8 @@ body:focus, #page .sect:focus { outline: none; }
 .page-nav .nav-tools button:hover { background: rgba(127, 127, 127, 0.15); }
 .page-nav .nav-tools img { width: 20px; height: 20px; display: block; }
 :root.dark .page-nav [data-mirror="soundToggle"] img { filter: invert(1); }
+/* Kirby's music has its own button in the bar on phones only, where he scrolls away with the title screen */
+.page-nav .nav-tools .nav-music { display: none; }
 
 /* narrower desktops and tablets: the featured card, the open demo and Contact stack into one column */
 @media (max-width: 1100px) {
@@ -989,7 +991,6 @@ body:focus, #page .sect:focus { outline: none; }
   .page-nav .nav-tools button { width: 40px; height: 44px; }
   .page-nav .to-top { flex: 0 0 40px; padding: 13px 0; }
   /* only the bottom of the tree line, so Work isn't a third of a screen of canopy away from the hinge */
-  .route-trees { height: calc(var(--c) * 36); background-size: calc(var(--c) * 32) calc(var(--c) * 61); background-position: 0 100%; }
   #page { padding-top: calc(var(--hinge) - var(--bar) + var(--c) * 36 + 24px); }
   /* the big card with the trailer is obviously the featured one, so the chip only stays for screen readers */
   #page .list-head--first { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
@@ -1011,19 +1012,35 @@ body:focus, #page .sect:focus { outline: none; }
   #page #message-p { height: 150px; min-height: 0; }
   #page #contact .form-row { margin-bottom: 14px; }
   #page .sect#contact { margin-bottom: 56px; }
-  /* the title screen's Welcome card: a slimmer title bar, and the corner buttons all one family with the page's
-     stepped corners */
+  /* the title screen's Welcome card gets a slimmer title bar */
   #home .titlebar { height: 44px; padding: 6px 12px; font-size: 16px; }
   .dock { padding-bottom: 36px; }
-  #darkToggle, #soundToggle, #buddy {
-    border-radius: 0 !important; box-shadow: none !important;
-    clip-path: polygon(0 2px, 2px 2px, 2px 0, calc(100% - 2px) 0, calc(100% - 2px) 2px, 100% 2px, 100% calc(100% - 2px),
-      calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 2px calc(100% - 2px), 0 calc(100% - 2px));
-  }
-  #darkToggle, #soundToggle { width: 44px !important; height: 44px !important; padding: 0 !important; }
-  #darkToggle { left: 14px !important; }
-  #soundToggle { left: 64px !important; }
-  #buddy { width: 56px !important; height: 56px !important; right: 14px !important; }
+  /* jumps land with the section's title clear of the bar */
+  .sect, #about { scroll-margin-top: 84px; }
+  /* iPhones zoom the whole page in on any field with text under 16px */
+  #page .form-row :is(input, textarea) { font-size: 16px; }
+  /* the way back up is as solid as the rest of the bar, it read as greyed out */
+  .page-nav .to-top { color: var(--ink); }
+  /* the music button only rides along in the bar while it's playing, so it can be stopped from anywhere */
+  body:has(#buddy[aria-pressed="true"]) .page-nav .nav-tools .nav-music { display: grid; }
+  .page-nav .nav-music img { width: 24px; height: 24px; }
+  /* the trees are drawn whole and slid up out of sight instead of cut short, a cut tile left a hairline seam */
+  .route { overflow: hidden; }
+  .route-trees { top: calc(var(--c) * -25); }
+  /* "message sent" gets the page's stepped corners, sits close under its ×, and dims what's behind it */
+  #win-sent.open { border-radius: 0 !important; clip-path: none; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.35) !important; }
+  #win-sent .titlebar { height: 34px !important; padding: 4px 6px 0 !important; }
+}
+@media (max-width: 340px) {
+  .page-nav a { font-size: 12px; }
+  .page-nav .nav-tools button { width: 34px; }
+}
+/* a phone on its side: the column stays a readable width instead of stretching the trailer taller than the screen,
+   and the Welcome card fills the height so the hint underneath it goes */
+@media (max-width: 768px) and (orientation: landscape) {
+  #page .sect, #page #work, #page #about, #page #contact { max-width: 560px; margin-left: auto; margin-right: auto; }
+  #seeWork { display: none; }
+  .bgvideo, #bg { transform: scale(1.08) !important; }
 }
 @media (prefers-reduced-motion: reduce) {
   .emote.on { animation: none; }
@@ -1214,14 +1231,18 @@ body:focus, #page .sect:focus { outline: none; }
     bottom: auto !important;
     background: var(--topbar-bg) !important;
     border: 2px solid var(--topbar-border) !important;
-    border-radius: 6px !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    clip-path: polygon(0 2px, 2px 2px, 2px 0, calc(100% - 2px) 0, calc(100% - 2px) 2px, 100% 2px, 100% calc(100% - 2px),
+      calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 2px calc(100% - 2px), 0 calc(100% - 2px));
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
     pointer-events: auto !important;
   }
 
-  #darkToggle { left: 15px !important; padding: 6px !important; }
-  #soundToggle { left: 65px !important; padding: 6px !important; }
-  #buddy { right: 15px !important; padding: 4px !important; }
+  #darkToggle, #soundToggle { width: 44px !important; height: 44px !important; padding: 0 !important; }
+  #darkToggle { left: 14px !important; }
+  #soundToggle { left: 64px !important; }
+  #buddy { width: 56px !important; height: 56px !important; right: 14px !important; padding: 4px !important; }
 }

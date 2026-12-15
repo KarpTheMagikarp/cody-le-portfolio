@@ -905,7 +905,10 @@
       step(cucco, now); step(chaser, now);
       if (calm()) {
         // reduced motion: the two of them just stand together in the middle
-        const [, y] = path.pts[route ? 1 : 0], mid = route ? path.pts[1][0] + 40 * u : host.clientWidth / 2;
+        // (down on the route that's beside the path, the highest on screen point any run goes through, since the runs
+        // are shuffled and plenty of their points are off the edges)
+        const seen = route ? path.pts.filter(([x]) => x >= 0 && x <= host.clientWidth).sort((p, q) => p[1] - q[1])[0] : null;
+        const y = seen ? seen[1] : path.pts[0][1], mid = seen ? Math.min(seen[0] + 40 * u, host.clientWidth - 40 * u) : host.clientWidth / 2;
         place(chaser, mid - 25 * u, y, 1); place(cucco, mid + 20 * u, y, -1);
         return;
       }
@@ -983,9 +986,9 @@
       desk.style.setProperty("--bar", bar);
       document.getElementById("topbar").style.setProperty("--bar", bar);
       // the fence and path piece is 293 cells wide, centered but landing on a whole cell so it stays on the grid
-      // a phone only fits about a third of it, and the middle is just the sand path, so there it centres a bit left
-      // of that, on the sign, the end of the fence and the path
-      const mid = isMobile() ? 127 : 146.5;
+      // a phone only fits about a third of it, and dead centre is just the sand path, so there it centres a little left
+      // of the path, enough to bring the end of the fence and the sign in too
+      const mid = isMobile() ? 138 : 146.5;
       page.style.setProperty("--ex", Math.floor((page.clientWidth / 2 - mid * c) / c) * c + "px");
       // the hinge's MIC. slot lands on the middle cell
       page.style.setProperty("--hm", Math.floor(page.clientWidth / 2 / c) * c + "px");
