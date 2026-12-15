@@ -944,7 +944,20 @@
 
     // the route's pixels are the same size as the desktop art's, which is 1920x1080 with a 6px grid, drawn to cover
     const desk = document.getElementById("desktop");
+    // how far the route peeks up under the desktop: down to the bottom of the hinge's shadow and no further. the hinge
+    // and its shadow are 12 cells, less the bit of it that sits over the art's black edge. a cell's size depends on
+    // the desktop's height and the desktop's height on this, so it's settled in a couple of passes
+    const peek = () => {
+      if (isMobile()) return root.style.removeProperty("--peek");
+      for (let i = 0, was = -1; i < 4; i++) {
+        const k = Math.max(desk.clientWidth / 1920, desk.clientHeight / 1080), c = 6 * k;
+        const bar = Math.max(0, 31 * c / 6 - (1080 * k - desk.clientHeight) / 2), px = Math.max(0, Math.floor(12 * c - bar));
+        if (px === was) break;
+        root.style.setProperty("--peek", (was = px) + "px");
+      }
+    };
     const cell = () => {
+      peek();
       const c = 6 * Math.max(desk.clientWidth / 1920, desk.clientHeight / 1080);
       page.style.setProperty("--c", c + "px");
       // the nearest whole px, for sprites stepped through a sheet, where a fraction lets the next frame's edge show
