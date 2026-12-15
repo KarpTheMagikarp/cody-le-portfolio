@@ -597,7 +597,7 @@ body.below .app-window.open:not(.floating, #win-sent) { opacity: 0 !important; p
      screen, both set by script.js from how big the scene is drawn */
   --c: 4.8px; --bar: 0px; --hinge: calc(var(--c) * 10);
   position: relative; z-index: 2; overflow-x: clip; color: var(--ink); background-color: var(--page-bg);
-  padding: calc(var(--hinge) - var(--bar) + var(--c) * 61 + 64px) 24px calc(var(--c) * 70);
+  padding: calc(var(--hinge) - var(--bar) + var(--c) * 61 + 64px) 24px calc(var(--c) * 58);
 }
 #page > :not(.route, .route-grass, .page-nav, .ds-hinge) { position: relative; z-index: 1; }
 /* the desktop is the top screen and the route the bottom one, so a DS hinge splits them. it sits over the art's
@@ -608,7 +608,7 @@ body.below .app-window.open:not(.floating, #win-sent) { opacity: 0 !important; p
   background: url("assets/route/trees-day.png") 0 0 / calc(var(--c) * 32) 100% repeat-x; }
 /* the fence, sign and the path out sit centered at the bottom, --ex snapped to the grid by script.js, and the fence
    carries on to both edges from tiles that pick up exactly where the piece leaves off */
-.route-end { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--c) * 76);
+.route-end { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--c) * 64);
   background: url("assets/route/end-day.png") var(--ex) 0 / calc(var(--c) * 293) calc(var(--c) * 149) no-repeat; }
 .route-end::before, .route-end::after { content: ""; position: absolute; top: calc(var(--c) * 7); height: calc(var(--c) * 20); }
 .route-end::before { left: 0; width: var(--ex);
