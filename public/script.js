@@ -1,52 +1,91 @@
 (function () {
   const root = document.documentElement;
 
-  const storedTheme = localStorage.getItem("theme");
-  root.classList.toggle("dark", storedTheme !== "light");
+  // Safari with site data blocked throws on any localStorage touch, which used to take the whole script down with it
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch {} }
+  };
+  root.classList.toggle("dark", store.get("theme") !== "light");
+
+  // Save-Data or a 2g connection skips the extras nobody asked for yet (the hidden trailer player, the other scene's
+  // loop). only Chromium reports this, everywhere else it's just false
+  const net = navigator.connection;
+  const lean = !!(net && (net.saveData || /2g/.test(net.effectiveType)));
+
+  // the scroll version under the desktop is copies of the windows' content, so the windows stay the one place to edit.
+  // ids get a -p (and whatever points at them follows) so the copies never collide with the originals
+  document.querySelectorAll("#page [data-clone]").forEach((slot) => {
+    const from = document.querySelector(slot.dataset.clone);
+    if (!from) return slot.remove();
+    const copy = from.cloneNode(true);
+    const all = [copy, ...copy.querySelectorAll("*")];
+    const ids = new Set(all.filter((el) => el.id).map((el) => el.id));
+    const fix = (v) => v.split(" ").map((x) => (ids.has(x) ? x + "-p" : x)).join(" ");
+    all.forEach((el) => {
+      if (el.id) el.id += "-p";
+      ["for", "aria-controls", "aria-labelledby", "aria-describedby", "data-target"].forEach((a) => el.hasAttribute(a) && el.setAttribute(a, fix(el.getAttribute(a))));
+    });
+    // Contact is a section down here, so its buttons scroll to it instead of opening the window, and the demo opens
+    // right in the card instead of in one
+    copy.querySelectorAll('.launch[data-app="contact"]').forEach((b) => { b.classList.remove("launch"); b.dataset.scroll = "contact"; });
+    copy.querySelectorAll('.launch[data-app="armyofone"]').forEach((b) => { b.classList.remove("launch"); b.dataset.inlineDemo = ""; b.setAttribute("aria-expanded", "false"); });
+    slot.replaceWith(copy);
+  });
 
   const home        = document.getElementById("home");
   const launchers   = Array.from(document.querySelectorAll(".launch[data-app]"));
   const darkToggle  = document.getElementById("darkToggle");
   const soundToggle = document.getElementById("soundToggle");
-  const darkIcon    = document.getElementById("darkIcon");
-  const soundIcon   = document.getElementById("soundIcon");
   const successWin  = document.getElementById("win-sent");
 
-  const clickEl   = document.getElementById("sfxClick");
+  // the everyday click is a little set of cursor ticks from the same game menus, and each play picks one that isn't
+  // the one it just played, so clicking around never sounds like one clip on loop. opening and closing share the six
+  // menu sounds and step through them in the order they're listed in the html: the three that aren't piano, then the three
+  // piano notes as a little tune (A5, A#5, then down to A#4), so a run of opens and closes always gets round to it
+  const pools = {};
+  document.querySelectorAll("audio.sfx").forEach((el) => {
+    el.volume = 0.35;
+    (pools[el.dataset.pool] ??= { els: [], last: -1, tune: el.dataset.pool !== "tick" }).els.push(el);
+  });
   const darkOnEl  = document.getElementById("sfxDarkOn");
   const darkOffEl = document.getElementById("sfxDarkOff");
   const failEl    = document.getElementById("sfxFail");
 
-  let sfxOn = localStorage.getItem("sfx") === "on";
-  if (clickEl)   clickEl.volume   = 0.35;
+  let sfxOn = store.get("sfx") === "on";
   if (darkOnEl)  darkOnEl.volume  = 0.5;
   if (darkOffEl) darkOffEl.volume = 0.5;
   if (failEl)    failEl.volume    = 0.5;
 
   // <audio> lags a frame or two on rapid clicks, so decode everything into buffers on the first gesture
   let audioCtx = null;
-  const sfxBuffers = {};
+  const sfxBuffers = new Map();
 
   function initAudio() {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
   }
 
-  document.addEventListener("pointerdown", () => {
+  // sounds are off by default, so nothing downloads until someone turns them on
+  let sfxLoaded = false;
+  function loadSfx() {
+    if (sfxLoaded || !sfxOn) return;
+    sfxLoaded = true;
     initAudio();
-    [clickEl, darkOnEl, darkOffEl, failEl].forEach(async (el) => {
+    [...document.querySelectorAll("audio.sfx"), darkOnEl, darkOffEl, failEl].forEach(async (el) => {
       if (!el || !el.src) return;
       try {
         const data = await (await fetch(el.src)).arrayBuffer();
-        sfxBuffers[el.id] = await audioCtx.decodeAudioData(data);
+        sfxBuffers.set(el, await audioCtx.decodeAudioData(data));
       } catch {}
     });
-  }, { once: true, capture: true });
+  }
+  document.addEventListener("pointerdown", loadSfx, { once: true, capture: true });
 
   function playEl(el) {
     if (!el || !sfxOn) return;
     initAudio();
-    const buf = sfxBuffers[el.id];
+    const buf = sfxBuffers.get(el);
     if (!buf) { el.currentTime = 0; el.play().catch(() => {}); return; }
     const source = audioCtx.createBufferSource();
     const gain = audioCtx.createGain();
@@ -56,39 +95,67 @@
     source.start(0);
   }
 
+  function playPool(name) {
+    const p = pools[name];
+    if (!p) return;
+    let k;
+    if (p.tune) k = (p.last + 1) % p.els.length;
+    else {
+      k = Math.floor(Math.random() * p.els.length);
+      if (k === p.last && p.els.length > 1) k = (k + 1 + Math.floor(Math.random() * (p.els.length - 1))) % p.els.length;
+    }
+    p.last = k;
+    playEl(p.els[k]);
+  }
+
+  // the cries are mastered a lot hotter than the menu sounds, so they play quieter to sit just over them
+  const CRY = 0.18;
   const SFX = {
-    click() { playEl(clickEl); },
+    click() { playPool("tick"); },
+    open() { playPool("note"); },
+    close() { playPool("note"); },
     darkToggle(on) { playEl(on ? darkOnEl : darkOffEl); },
     fail() { playEl(failEl); }
   };
 
+  // the page nav carries copies of both toggles. they just press the real ones, and every visual update goes to both
+  const mirrors = (id) => [document.getElementById(id), ...document.querySelectorAll(`[data-mirror="${id}"]`)].filter(Boolean);
+  document.querySelectorAll("[data-mirror]").forEach((b) => b.addEventListener("click", () => document.getElementById(b.dataset.mirror)?.click()));
   function setDarkIconByTheme() {
     const isDark = root.classList.contains("dark");
-    if (darkIcon) darkIcon.src = isDark ? "assets/icons/moon.svg" : "assets/icons/sun.svg";
-    if (darkToggle) {
-      darkToggle.setAttribute("aria-pressed", String(isDark));
-      darkToggle.title = isDark ? "Switch to light mode" : "Switch to dark mode";
+    for (const b of mirrors("darkToggle")) {
+      b.querySelector("img").src = isDark ? "assets/icons/moon.svg" : "assets/icons/sun.svg";
+      b.setAttribute("aria-pressed", String(isDark));
+      b.title = isDark ? "Switch to light mode" : "Switch to dark mode";
     }
   }
   function setSoundToggleVisual() {
-    if (!soundToggle) return;
-    soundToggle.setAttribute("aria-pressed", String(sfxOn));
-    if (soundIcon) soundIcon.src = sfxOn ? "assets/icons/sound-on.svg" : "assets/icons/sound-off.svg";
-    soundToggle.title = sfxOn ? "UI sounds: on" : "UI sounds: off";
+    for (const b of mirrors("soundToggle")) {
+      b.setAttribute("aria-pressed", String(sfxOn));
+      b.querySelector("img").src = sfxOn ? "assets/icons/sound-on.svg" : "assets/icons/sound-off.svg";
+      b.title = sfxOn ? "UI sounds: on" : "UI sounds: off";
+    }
   }
   setDarkIconByTheme();
   setSoundToggleVisual();
 
   darkToggle?.addEventListener("click", () => {
     const nowDark = root.classList.toggle("dark");
-    localStorage.setItem("theme", nowDark ? "dark" : "light");
+    store.set("theme", nowDark ? "dark" : "light");
     setDarkIconByTheme();
+    // the scene being left holds until the new still can actually paint, a cold switch on slow wifi was seconds of black
+    const leaving = Object.values(videos).find((v) => v && v !== wantedVideo() && v.classList.contains("live"));
+    leaving?.classList.add("hold");
+    const still = new Image();
+    still.src = stillFor(nowDark);
+    still.decode().catch(() => {}).then(() => { leaving?.classList.remove("hold"); setTimeout(syncVideos, 450); });
     crossfadeVideos();
     SFX.darkToggle(nowDark);
   });
   soundToggle?.addEventListener("click", () => {
     sfxOn = !sfxOn;
-    localStorage.setItem("sfx", sfxOn ? "on" : "off");
+    loadSfx();
+    store.set("sfx", sfxOn ? "on" : "off");
     setSoundToggleVisual();
     if (sfxOn) SFX.click();
   });
@@ -98,10 +165,22 @@
   const tucked = new Set();
   const raisedAt = {};
   const winFor = (app) => document.getElementById("win-" + app);
+  // the page scrolls now, and innerWidth counts the scrollbar, which would let a window slide under it
+  const viewW = () => document.documentElement.clientWidth;
   const isMobile = () => window.matchMedia("(max-width: 768px)").matches;
   const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const front = () => stack[stack.length - 1];
   const isUpFront = (app) => app === front() && !tucked.has(app);
+
+  // keyboard vs pointer, so focus moving around only drags windows forward when it's someone tabbing, not a click
+  let usingKeys = false;
+  document.addEventListener("keydown", () => { usingKeys = true; }, { capture: true });
+  document.addEventListener("pointerdown", () => { usingKeys = false; }, { capture: true });
+
+  // where focus goes back to when a window closes
+  const openedFrom = {};
+  document.querySelectorAll(".window .content").forEach((c) => { c.tabIndex = -1; });
+  const focusWin = (app) => winFor(app)?.querySelector(".content")?.focus({ preventScroll: true });
 
   // timer instead of animationend: reduced motion skips the animation and animationend would never fire
   const wait = (ms) => new Promise((r) => setTimeout(r, calm() ? 0 : ms));
@@ -109,12 +188,33 @@
   document.addEventListener("pointerdown", (e) => {
     if (e.button !== 0) return;
     const btn = e.target.closest("button");
-    if (!btn || btn.id === "darkToggle") return;
-    if (btn.id === "soundToggle" && !sfxOn) return;
+    const id = btn?.dataset.mirror || btn?.id;
+    if (!btn || id === "darkToggle") return;
+    // a click that's going to be ignored (a pond or patch that's busy, the demo mid change) gets no sound either
+    if ("busy" in btn.dataset || ("inlineDemo" in btn.dataset && "morphing" in (btn.closest(".project--feature")?.dataset ?? {}))) return;
+    if (id === "soundToggle" && !sfxOn) return;
+    if (jumpsDown(btn)) return SFX.click();
     // the launcher for the window that's already up front gets the fail sound (or nothing, mid double click) instead
     if (btn.matches(".launch[data-app]") && isUpFront(btn.dataset.app)) return;
-    SFX.click();
+    // opening and closing a window get their own sounds, everything else is the soft tick
+    if (btn.matches(".launch[data-app]")) SFX.open();
+    else if (btn.matches(".app-window .close")) SFX.close();
+    // so do the things that unfold in place, the demo and View more, by which way they're going
+    else if (btn.matches("[data-inline-demo], .viewmore")) SFX[btn.getAttribute("aria-expanded") === "true" ? "close" : "open"]();
+    else SFX.click();
   }, { capture: true });
+
+  // window text is selectable, but a press anywhere else (the background, the top bar, a button) makes Chrome reach
+  // for the nearest text it can find, which is usually in some other window. so a mouse selection only starts from
+  // window text, and not from the second half of a double click on an icon, which lands on the window it just
+  // opened. keyboard selection (shift+arrows in the form) is left alone
+  let launchedAt = 0, pressedOn = null, presses = 0;
+  document.addEventListener("mousedown", (e) => { pressedOn = e.target; presses = e.detail; }, { capture: true });
+  document.addEventListener("keydown", () => { pressedOn = null; }, { capture: true });
+  document.addEventListener("selectstart", (e) => {
+    if (!(pressedOn instanceof Element) || pressedOn.closest("input, textarea")) return;
+    if (!pressedOn.closest(".window .content, #page") || pressedOn.closest("button, .link-tile") || (presses > 1 && performance.now() - launchedAt < 600)) e.preventDefault();
+  });
 
   function clamp(v, min, max) { return Math.min(Math.max(v, min), max); }
 
@@ -127,7 +227,7 @@
       minTop,
       maxTop: Math.max(minTop, window.innerHeight - win.offsetHeight - pad),
       minLeft: pad,
-      maxLeft: Math.max(pad, window.innerWidth - win.offsetWidth - pad)
+      maxLeft: Math.max(pad, viewW() - win.offsetWidth - pad)
     };
   }
 
@@ -139,7 +239,7 @@
     // never above the top bar, short screens would otherwise tuck the titlebar under it
     const minTop = document.getElementById("topbar").getBoundingClientRect().bottom + pad;
     win.style.top  = Math.max(minTop, Math.min(window.innerHeight - w.height - pad, h.bottom + pad)) + "px";
-    win.style.left = clamp(h.left + (h.width - w.width) / 2, pad, window.innerWidth - w.width - pad) + "px";
+    win.style.left = clamp(h.left + (h.width - w.width) / 2, pad, viewW() - w.width - pad) + "px";
   }
 
   function growFrom(win, x, y) {
@@ -161,6 +261,10 @@
       win.classList.toggle("tucked", tucked.has(app));
       win.classList.toggle("front", i === stack.length - 1 && !tucked.has(app));
     });
+    // the phone tabs only show which one's open by color, this says it out loud
+    launchers.forEach((b) => b.dataset.app === front() && !tucked.has(front()) ? b.setAttribute("aria-current", "true") : b.removeAttribute("aria-current"));
+    // a phone window covers the whole welcome screen, so tabbing shouldn't wander into the dock hiding under it
+    if (home) home.inert = isMobile() && stack.length > 0;
   }
 
   // new windows open down and right of whatever's in front, so every title bar behind stays visible to click
@@ -168,8 +272,14 @@
     const top = front() && !tucked.has(front()) ? winFor(front()) : null;
     if (!top) return placeBelowHome(win);
     const pad = 12, t = top.getBoundingClientRect(), r = win.getBoundingClientRect();
-    win.style.left = clamp(t.left + 28, pad, window.innerWidth - r.width - pad) + "px";
+    win.style.left = clamp(t.left + 28, pad, viewW() - r.width - pad) + "px";
     win.style.top  = clamp(t.top + 28, 80, window.innerHeight - r.height - pad) + "px";
+  }
+
+  function center(win) {
+    const r = win.getBoundingClientRect();
+    win.style.left = Math.max(12, (viewW() - r.width) / 2) + "px";
+    win.style.top  = Math.max(12, (window.innerHeight - r.height) / 2) + "px";
   }
 
   function raise(app) {
@@ -186,10 +296,17 @@
     tucked.delete(app);
   }
 
+  // closing a window shouldn't leave its trailer talking in the background. enablejsapi on every player is what
+  // lets this pause them, and it's a no-op for one that never started
+  function hush(win) {
+    win.querySelectorAll('iframe[src*="youtube"]').forEach((f) => f.contentWindow?.postMessage(JSON.stringify({ event: "command", func: "pauseVideo", args: [] }), "*"));
+  }
+
   function hideNow(app) {
     forget(app);
     const win = winFor(app);
-    win.classList.remove("open", "closing", "tucked", "front");
+    hush(win);
+    win.classList.remove("open", "closing", "tucked", "front", "floating");
     win.style.zIndex = "";
   }
 
@@ -200,21 +317,51 @@
     if (isMobile()) stack.slice().forEach(hideNow);
     win.classList.remove("closing", "shake");
     win.classList.add("open");
-    // a window you've dragged somewhere stays there, the rest cascade fresh each time
-    if (!win.dataset.dragged) cascade(win);
+    // a window you've dragged somewhere stays there, the rest cascade fresh each time. one opened from the page
+    // below floats in the middle of wherever you are instead
+    if (win.classList.contains("floating")) center(win);
+    else if (!win.dataset.dragged) cascade(win);
     stack.push(app);
     raise(app);
     growFrom(win, x, y);
+    hurry(app);
     if (app === "armyofone") bootDemo(win);
+    if (app === "projects") warmTrailers(windowTrailers());
   }
 
   // the demo is the real ArmyOfOne UI served off GitHub Pages, so it stays in sync with the repo.
   // iframe load fires once its art and fonts are in, which is when the loading screen can go
-  function bootDemo(win) {
-    const frame = win.querySelector("iframe");
+  // a demo warming up in the background stays inert: it grabs focus as it boots, and nobody's asked for it yet
+  function loadDemo(frame, holder) {
     if (frame.src) return;
-    frame.addEventListener("load", () => wait(250).then(() => win.classList.add("ready")), { once: true });
+    frame.inert = true;
+    frame.addEventListener("load", () => wait(250).then(() => holder.classList.add("ready")), { once: true });
     frame.src = frame.dataset.src;
+  }
+  // the demo focuses its first menu item as it boots, and Chrome lets it even while it's hidden and inert, which left
+  // the keyboard stuck inside an invisible frame. so focus that lands in a demo nobody has opened goes straight back
+  // to wherever it was
+  let lastFocus = null;
+  document.addEventListener("focusin", (e) => { if (!e.target.matches?.("iframe")) lastFocus = e.target; });
+  // clicking somewhere that can't take focus leaves it on the page itself, which is where it should come back to.
+  // checked a tick later, since focus that a demo snatched looks the same as that in the moment
+  document.addEventListener("focusout", () => setTimeout(() => { if (document.activeElement === document.body) lastFocus = null; }, 0));
+  const demoUp = (f) => f.closest(".demo-window")?.classList.contains("open") || !!f.closest(".demo-open");
+  window.addEventListener("blur", () => setTimeout(() => {
+    const f = document.activeElement;
+    if (!f?.matches("iframe") || !f.closest(".demo-frame") || demoUp(f)) return;
+    if (lastFocus?.isConnected && lastFocus !== document.body) lastFocus.focus({ preventScroll: true });
+    else f.blur();
+    window.focus();
+  }, 0));
+
+  // one demo at a time, so opening the window closes the page's (set up further down with the page)
+  let closeInlineDemo = null;
+  function bootDemo(win) {
+    closeInlineDemo?.();
+    const frame = win.querySelector("iframe");
+    loadDemo(frame, win);
+    frame.inert = false;
   }
 
   async function hideWindow(app) {
@@ -222,12 +369,21 @@
     if (!win || !stack.includes(app)) return;
     // out of the stack right away, so reopening it mid animation starts clean
     forget(app);
+    hush(win);
+    const hadFocus = win.contains(document.activeElement) || document.activeElement === document.body;
     win.classList.add("closing");
     await wait(200);
     if (stack.includes(app)) return;
-    win.classList.remove("open", "closing", "tucked", "front");
+    win.classList.remove("open", "closing", "tucked", "front", "floating");
     win.style.zIndex = "";
     restack();
+    // focus would otherwise fall to the top of the page. the next window up takes it, or whatever opened this one.
+    // after restack, since a phone's dock only stops being inert once the last window is gone
+    if (!hadFocus || (document.activeElement !== document.body && !win.contains(document.activeElement))) return;
+    const next = front() && !tucked.has(front()) ? winFor(front()).querySelector(".content") : null;
+    const from = openedFrom[app];
+    const back = from?.isConnected && from.offsetParent && !from.closest("[inert]") ? from : launchers.find((l) => l.dataset.app === app && l.offsetParent && !l.closest("[inert]"));
+    (next || back)?.focus({ preventScroll: true });
   }
 
   function tuckAll() {
@@ -236,9 +392,18 @@
     restack();
   }
 
-  function launch(app, x, y) {
-    if (!stack.includes(app)) return showWindow(app, x, y);
-    if (!isUpFront(app)) return raise(app);
+  function launch(app, x, y, viaKeys, fromPage) {
+    launchedAt = performance.now();
+    if (!isUpFront(app)) {
+      if (!stack.includes(app)) {
+        openedFrom[app] = document.activeElement;
+        winFor(app)?.classList.toggle("floating", !!fromPage);
+        showWindow(app, x, y);
+      } else raise(app);
+      return focusWin(app);
+    }
+    // from the keyboard it's someone looking for the window, not a misclick, so just put them in it
+    if (viaKeys) return focusWin(app);
     // second half of a double click lands on the window it just raised, that's not a mistake worth buzzing at
     if (performance.now() - raisedAt[app] < 500) return;
     const win = winFor(app);
@@ -248,7 +413,16 @@
     SFX.fail();
   }
 
-  launchers.forEach((btn) => btn.addEventListener("click", (e) => launch(btn.dataset.app, e.clientX, e.clientY)));
+  // on a computer the menu bar's buttons are the plain site nav: they take you down to that part of the page, and the
+  // desktop's icons are what open windows. phones have no page, so there they open windows like before
+  const SECTION = { about: "about", projects: "work", contact: "contact", links: "contact" };
+  const jumpsDown = (btn) => !!btn.closest("#topbar") && !isMobile() && !!document.getElementById("page")?.offsetHeight;
+  launchers.forEach((btn) => btn.addEventListener("click", (e) => {
+    if (jumpsDown(btn)) return document.querySelector(`.page-nav a[data-scroll="${SECTION[btn.dataset.app]}"]`)?.click();
+    // Enter and Space report a click at 0,0, so keyboard opens grow out of the button instead of the corner
+    const viaKeys = e.detail === 0, r = btn.getBoundingClientRect();
+    launch(btn.dataset.app, viaKeys ? r.left + r.width / 2 : e.clientX, viaKeys ? r.top + r.height / 2 : e.clientY, viaKeys, btn.closest("#page"));
+  }));
 
   document.querySelectorAll(".app-window .close").forEach((btn) => {
     btn.addEventListener("click", (e) => {
@@ -261,7 +435,7 @@
 
   // clicking a window raises it, anything that isn't a window, a launcher or a corner control sends them all under the dock
   document.addEventListener("pointerdown", (e) => {
-    if (!stack.length) return;
+    if (!stack.length || e.target.closest("#page")) return;
     const win = e.target.closest(".app-window");
     if (win && win !== successWin) return raise(win.dataset.app);
     if (e.target.closest(".launch, #darkToggle, #soundToggle, #buddy, .social-btn, #win-sent")) return;
@@ -299,6 +473,16 @@
     });
   });
 
+  // tabbing does what clicking does: into a window behind raises it, onto the welcome dock tucks them all under it.
+  // otherwise focus sits on buttons a window is covering and nobody can see where they are
+  document.addEventListener("focusin", (e) => {
+    if (!usingKeys || !(e.target instanceof Element)) return;
+    const win = e.target.closest(".app-window");
+    // stack check matters, raise() on something not in the stack would yank out the front window
+    if (win) return win !== successWin && stack.includes(win.dataset.app) && !isUpFront(win.dataset.app) ? raise(win.dataset.app) : undefined;
+    if (e.target.closest("#home")) tuckAll();
+  });
+
   function keepIn(win) {
     if (!win.classList.contains("open")) return;
     const r = win.getBoundingClientRect();
@@ -306,7 +490,10 @@
     win.style.left = clamp(r.left, minLeft, maxLeft) + "px";
     win.style.top  = clamp(r.top, minTop, maxTop) + "px";
   }
-  window.addEventListener("resize", () => document.querySelectorAll(".app-window.open").forEach(keepIn));
+  window.addEventListener("resize", () => {
+    document.querySelectorAll(".app-window.open").forEach(keepIn);
+    if (home) home.inert = isMobile() && stack.length > 0;
+  });
   // a window that grows where it stands (View more, the sent note) gets pushed back up off the bottom edge too
   const grown = new ResizeObserver((entries) => entries.forEach((e) => keepIn(e.target)));
   document.querySelectorAll(".app-window").forEach((win) => grown.observe(win));
@@ -314,57 +501,127 @@
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
     if (successWin?.classList.contains("open")) return closeSuccess();
-    if (front()) hideWindow(front());
+    // everything tucked under the dock means nothing's in front to close, and neither does a desktop window that's
+    // scrolled out of sight
+    if (!front() || tucked.has(front())) return;
+    if (document.body.classList.contains("below") && !winFor(front()).classList.contains("floating")) return;
+    hideWindow(front());
   });
 
   // mobile keyboards cover the lower half of the form otherwise
   document.addEventListener("focusin", (e) => {
     const el = e.target;
     if (!(el instanceof HTMLElement) || !el.matches("input, textarea, select")) return;
-    if (el.closest(".app-window .content")) {
-      setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" }), 100);
+    // only the window's own content box scrolls. scrollIntoView would scroll the page too, and enough of that slid
+    // the desktop out of view, which hides its windows, form and all
+    const box = el.closest(".app-window .content");
+    if (box) {
+      setTimeout(() => {
+        const r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+        box.scrollBy({ top: r.top + r.height / 2 - (b.top + b.height / 2), behavior: calm() ? "auto" : "smooth" });
+      }, 100);
     }
   });
 
-  document.addEventListener("click", (e) => {
+  // the extra write-up slides open and shut instead of popping, height and all, with the words easing in behind it
+  const folding = new WeakMap();
+  document.addEventListener("click", async (e) => {
     const btn = e.target.closest(".viewmore");
     if (!btn) return;
     const panel = document.getElementById(btn.dataset.target);
     if (!panel) return;
-    const isOpen = panel.hidden;
-    panel.hidden = !isOpen;
+    // a second click mid slide jumps the first one to its end, then goes the other way from there
+    folding.get(panel)?.finish();
+    // the button says which way it's going. the panel's hidden flag lags behind while it's sliding shut
+    const isOpen = btn.getAttribute("aria-expanded") !== "true";
     btn.setAttribute("aria-expanded", String(isOpen));
     btn.textContent = isOpen ? "View less" : "View more";
+    panel.hidden = false;
+    const h = panel.scrollHeight;
+    const ms = calm() ? 0 : Math.min(620, 260 + h * 0.4);
+    const frames = [{ height: "0px", opacity: 0 }, { height: h + "px", opacity: 1 }];
+    const slide = panel.animate(isOpen ? frames : frames.reverse(), { duration: ms, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)" });
+    panel.style.overflow = "hidden";
+    folding.set(panel, slide);
+    if (isOpen && !calm()) panel.firstElementChild?.animate([{ transform: "translateY(-10px)" }, { transform: "none" }], { duration: ms + 120, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)" });
+    await slide.finished.catch(() => {});
+    if (folding.get(panel) !== slide) return;
+    folding.delete(panel);
+    panel.style.overflow = "";
+    if (!isOpen) { panel.hidden = true; return; }
     // scrollIntoView also scrolls the overflow:hidden window itself, which shoved the titlebar out of view.
     // scrolling just the content box keeps the window where it is
-    if (!isOpen) return;
+    // on the page there's no box to scroll, the page itself just keeps going
     const box = panel.closest(".content");
+    if (!box) return;
     const below = panel.getBoundingClientRect().top - box.getBoundingClientRect().bottom + 80;
     if (below > 0) box.scrollBy({ top: below, behavior: calm() ? "auto" : "smooth" });
   });
 
-  const form = document.getElementById("contactForm");
-  const robotQ = document.getElementById("robotQ");
-  const robotRow = robotQ?.closest(".robot-check");
-  const ASK = "Hello are you a robot?";
-
+  // the contact form lives in its window and again in the page's Contact section, so all of this runs once per copy.
   // only a friendly speed bump, the real spam filtering is Formspree's plus the honeypot field
-  let robot = null;
-  function setRobot(answer) {
-    robot = answer;
-    robotRow?.querySelectorAll("[data-robot]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.robot === answer)));
-    if (robotQ) robotQ.textContent = { yes: "Ah dang it's a robot", no: "Send it on over!" }[answer] || ASK;
+  const ASK = "Hello are you a robot?";
+  const NAG = "Please tell me if you're a robot.";
+  let sentFrom = null;
+
+  function wireContact(form) {
+    const row = form.querySelector(".robot-check");
+    const q = row?.querySelector('[aria-live]');
+    const spoken = row?.querySelector('[role="status"]');
+    // the window shakes as a whole, phones and the page shake the question instead
+    const hit = () => nudge(isMobile() || form.closest("#page") ? row : form.closest(".app-window"));
+    let robot = null;
+
+    // cleared first so saying the same thing twice still gets read out the second time
+    function say(msg) {
+      if (!spoken) return;
+      spoken.textContent = "";
+      setTimeout(() => { spoken.textContent = msg; }, 50);
+    }
+    function setRobot(answer) {
+      robot = answer;
+      row?.querySelectorAll("[data-robot]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.robot === answer)));
+      if (q) q.textContent = { yes: "Ah dang it's a robot", no: "Send it on over!" }[answer] || ASK;
+    }
+    // "Yes I am" gets the same buzz as poking a window that's already up front, so it reads as the wrong answer
+    row?.querySelectorAll("[data-robot]").forEach((b) => b.addEventListener("click", () => {
+      setRobot(b.dataset.robot);
+      if (b.dataset.robot === "yes") hit();
+    }));
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const val = (name) => (form.elements[name]?.value || "").trim();
+      if (!val("name") || !val("email") || !val("subject") || !val("message")) { alert("Please fill out all fields."); return; }
+      if (robot !== "no") {
+        // the shake and buzz say nothing to a screen reader, so the reason gets spoken too, then focus lands on Nah
+        if (robot === "yes") say("Ah dang it's a robot. Pick Nah to send it.");
+        else if (q?.textContent === NAG) say(NAG);
+        else if (q) q.textContent = NAG;
+        row?.querySelector('[data-robot="no"]')?.focus({ preventScroll: true });
+        return hit();
+      }
+      // Formspree takes the form as-is and mails it to me, JSON accept header so it doesn't redirect the page
+      fetch(form.action, { method: "POST", headers: { "Accept": "application/json" }, body: new FormData(form) })
+        .then(async (r) => {
+          if (!r.ok) {
+            const err = await r.json().catch(() => ({}));
+            throw new Error(err.errors?.[0]?.message || "Failed to send");
+          }
+          sentFrom = form;
+          openSuccess();
+          form.reset();
+          setRobot(null);
+        })
+        .catch((err) => alert("Sorry, your message could not be sent right now.\n\n" + err.message));
+    });
   }
-  robotRow?.querySelectorAll("[data-robot]").forEach((b) => b.addEventListener("click", () => {
-    setRobot(b.dataset.robot);
-    // same buzz as poking a window that's already up front, so "Yes I am" reads as the wrong answer.
-    // phones pin their window's transform, so the question shakes there instead
-    if (b.dataset.robot === "yes") nudge(isMobile() ? robotRow : winFor("contact"));
-  }));
+  document.querySelectorAll("form[action*='formspree']").forEach(wireContact);
 
   // the shake plus a red flicker, a wrong answer is a hit
   function nudge(el) {
-    if (!el) return;
+    // mashing it shouldn't stack flashes faster than the one hit
+    if (!el || el.classList.contains("hurt")) return;
     el.classList.remove("shake", "hurt"); void el.offsetWidth; el.classList.add("shake", "hurt");
     wait(450).then(() => el.classList.remove("shake", "hurt"));
     SFX.fail();
@@ -378,40 +635,23 @@
     successWin.classList.add("open");
     const pad = 12;
     const r = successWin.getBoundingClientRect();
-    successWin.style.left = Math.max(pad, (window.innerWidth - r.width) / 2) + "px";
+    successWin.style.left = Math.max(pad, (viewW() - r.width) / 2) + "px";
     successWin.style.top  = Math.max(pad, (window.innerHeight - r.height) / 2) + "px";
+    successWin.querySelector(".close")?.focus({ preventScroll: true });
   }
   function closeSuccess() {
     successWin.classList.remove("open");
     successWin.style.display = "none";
+    sentFrom?.querySelector('[type="submit"]')?.focus({ preventScroll: true });
   }
-
-  form?.addEventListener("submit", (e) => {
-    e.preventDefault();
-    const val = (id) => (document.getElementById(id).value || "").trim();
-    if (!val("name") || !val("email") || !val("subject") || !val("message")) { alert("Please fill out all fields."); return; }
-    if (robot === null && robotQ) robotQ.textContent = "Please tell me if you're a robot.";
-    if (robot !== "no") return nudge(isMobile() ? robotRow : winFor("contact"));
-
-    // Formspree takes the form as-is and mails it to me, JSON accept header so it doesn't redirect the page
-    fetch(form.action, { method: "POST", headers: { "Accept": "application/json" }, body: new FormData(form) })
-      .then(async (r) => {
-        if (!r.ok) {
-          const err = await r.json().catch(() => ({}));
-          throw new Error(err.errors?.[0]?.message || "Failed to send");
-        }
-        openSuccess();
-        form.reset();
-        setRobot(null);
-      })
-      .catch((err) => alert("Sorry, your message could not be sent right now.\n\n" + err.message));
-  });
 
   // both videos run during the 0.4s crossfade so the switch stays seamless, then the hidden one parks.
   // it still buffers in the background once the visible one is ready, so the first switch isn't a cold start
   const videos = { day: document.getElementById("bgVideo-day"), night: document.getElementById("bgVideo-night") };
   let fadingOut = null;
   let fadeTimer = 0;
+
+  const stillFor = (dark) => `assets/background/${dark ? "night" : "day"}.webp`;
 
   function wantedVideo() {
     if (calm()) return null;
@@ -424,15 +664,17 @@
     v.load();
   }
 
+  // the desktop scrolled out of sight takes its loop with it, nobody needs it decoding under the page
+  let heroUp = true;
   function syncVideos() {
-    const want = wantedVideo();
+    const want = heroUp ? wantedVideo() : null;
     Object.values(videos).forEach((v) => {
       if (!v) return;
       if (v === want) {
         v.muted = true;
         warm(v);
         if (v.paused) v.play()?.catch(() => {});
-      } else if (v !== fadingOut && !v.paused) {
+      } else if (v !== fadingOut && !v.classList.contains("hold") && !v.paused) {
         v.pause();
       }
     });
@@ -451,44 +693,160 @@
     if (!v) return;
     // mobile Safari pauses muted background video on its own whim, so keep nudging the visible one back on
     ["pause", "stalled", "suspend", "emptied"].forEach((ev) => v.addEventListener(ev, () => setTimeout(syncVideos, 0)));
-    v.addEventListener("canplaythrough", () => {
-      if (v !== wantedVideo()) return;
-      Object.values(videos).forEach((o) => o && o !== v && warm(o));
+    // only shown once a real frame is on screen, so it fades in over the still instead of popping, and a loop that
+    // never arrives (or a phone in low power mode that won't autoplay) just leaves the still up.
+    // the timeout is there in case a browser skips frame callbacks for a see-through video
+    v.addEventListener("playing", () => {
+      if (v.classList.contains("live")) return;
+      const show = () => v.classList.add("live");
+      v.requestVideoFrameCallback?.(show);
+      setTimeout(show, 300);
+    });
+    // the other scene only comes down once this one's fully in, so it never eats the bandwidth the visible one plays from
+    v.addEventListener("progress", () => {
+      if (v !== wantedVideo() || lean || !v.duration || !v.buffered.length) return;
+      if (v.buffered.end(v.buffered.length - 1) >= v.duration - 0.5) warmOther();
     });
   });
+  const warmOther = () => Object.values(videos).forEach((o) => o && o !== wantedVideo() && warm(o));
+  // reaching for the toggle is a good sign they're about to want it
+  darkToggle?.addEventListener("pointerenter", () => lean || warmOther(), { once: true });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) syncVideos(); });
   ["pointerdown", "keydown", "touchstart"].forEach((ev) => window.addEventListener(ev, syncVideos, { once: true, passive: true }));
   setInterval(syncVideos, 5000);
   syncVideos();
 
-  // Link chasing the cucco across the Links window. Done here instead of a CSS tween so every step lands on a whole
-  // sprite pixel (2px at 2x), a tween slides through half pixels and the art shimmers
-  const chaseWin = winFor("links");
-  const chaseSpot = chaseWin?.querySelector(".links-chase");
-  const cucco = chaseWin?.querySelector(".runner.cucco");
-  const chaser = chaseWin?.querySelector(".runner.link");
-  if (chaseSpot && cucco && chaser) {
-    const SPEED = 220;   // px a second
-    const BEHIND = 104;  // how far back along the path Link runs
-    const LANE = 110;    // a lane fits Link and his net's low swing
-    const OFF = 70;      // far enough past an edge that Link's net is out of sight
+  // the trailer shows its thumbnail and a play button up front, while YouTube's player loads hidden behind it once
+  // the page is up. pressing play just reveals the player and tells it to start over postMessage, so the click is
+  // instant instead of waiting on a megabyte of YouTube. clicking before it's ready builds one that autoplays
+  function ytFrame(id, query) {
+    const frame = document.createElement("iframe");
+    frame.src = `https://www.youtube-nocookie.com/embed/${id}?${query}`;
+    frame.title = "ArmyOfOne demo video";
+    frame.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+    frame.referrerPolicy = "strict-origin-when-cross-origin";
+    return frame;
+  }
+  const trailers = [...document.querySelectorAll(".yt-lite")].map((btn) => ({ btn, frame: null, ready: false }));
+  const windowTrailers = () => trailers.filter((t) => t.btn.closest("#desktop"));
+  function warmTrailers(only = trailers) {
+    only.forEach((t) => {
+      if (t.frame) return;
+      t.frame = ytFrame(t.btn.dataset.video, "enablejsapi=1&playsinline=1");
+      t.frame.classList.add("yt-behind");
+      // invisible until play, so it stays out of the tab order and away from screen readers too
+      t.frame.inert = true;
+      t.frame.addEventListener("load", () => { t.ready = true; }, { once: true });
+      t.btn.before(t.frame);
+    });
+  }
+  trailers.forEach((t) => t.btn.addEventListener("click", () => {
+    if (!t.ready) {
+      t.frame?.remove();
+      const now = ytFrame(t.btn.dataset.video, "autoplay=1&playsinline=1&enablejsapi=1");
+      t.btn.replaceWith(now);
+      return now.focus();
+    }
+    t.frame.classList.remove("yt-behind");
+    t.frame.inert = false;
+    // the button's about to vanish, focus goes to the player so it doesn't drop to the top of the page
+    t.frame.focus();
+    t.btn.remove();
+    t.frame.contentWindow.postMessage(JSON.stringify({ event: "command", func: "playVideo", args: [] }), "*");
+  }));
+
+  // the windows' pictures (photos, stickers, the trailer and its player, the Buster clip, Link and the cucco) all come
+  // down quietly once the page is up, so opening a window shows everything at once, like it was always there.
+  // one window's worth at a time, likeliest first. all at once froze the background loop for a couple seconds
+  const sheets = ["assets/stickers/cucco.png", "assets/stickers/link-net.png"];
+  const got = (src) => new Promise((done) => Object.assign(new Image(), { onload: done, onerror: done, src }));
+  const eager = (sel) => Promise.all([...document.querySelectorAll(sel)].map((img) => {
+    if (img.loading === "lazy") img.loading = "eager";
+    if (img.complete) return null;
+    return new Promise((done) => ["load", "error"].forEach((ev) => img.addEventListener(ev, done, { once: true })));
+  }));
+  let fetching = false;
+  async function fetchTheRest() {
+    if (fetching) return;
+    fetching = true;
+    // Link and the cucco show up as soon as their own two sheets are in, the page's pair doesn't wait on the windows
+    const sheetsIn = Promise.all(sheets.map(got)).then(() => document.querySelectorAll(".chase-layer").forEach((l) => l.classList.add("ready")));
+    await Promise.all([eager("#win-about img, #win-links img"), sheetsIn, dressDemo()]);
+    await eager("#win-projects img, #win-contact img");
+    document.querySelectorAll("video.row-thumb").forEach((v) => { v.preload = "auto"; });
+    await got(stillFor(!root.classList.contains("dark")));
+    if (!lean) warmTrailers(windowTrailers());
+  }
+  // the demo's loading screen, both tiny. a hidden window never asks for its background or font on its own, so
+  // without this the disc drew in half at a time and the word sat invisible until they showed up
+  const dressDemo = () => Promise.all([got("assets/demo/disc.png"), document.fonts.load('20px "Saira AoO"').catch(() => {})]);
+
+  // a window someone's heading for jumps the line
+  function hurry(app) {
+    document.querySelectorAll(`#win-${app} img[loading="lazy"]`).forEach((img) => { img.fetchPriority = "high"; img.loading = "eager"; });
+  }
+  launchers.forEach((btn) => ["pointerenter", "focus", "touchstart"].forEach((ev) => btn.addEventListener(ev, () => hurry(btn.dataset.app), { once: true, passive: true })));
+  // the demo's a whole page off GitHub, so hovering its button gets it started early
+  const demoBtn = document.querySelector('#desktop .launch[data-app="armyofone"]');
+  ["pointerenter", "focus"].forEach((ev) => demoBtn?.addEventListener(ev, () => {
+    dressDemo();
+    if (!lean) loadDemo(winFor("armyofone").querySelector("iframe"), winFor("armyofone"));
+  }, { once: true }));
+
+  // kicks off once the visible loop has a few seconds banked so it never stutters, or after 5s no matter what.
+  // reduced motion has no loop, so that just waits on the page
+  const loop = wantedVideo();
+  const banked = () => loop.buffered.length && loop.buffered.end(loop.buffered.length - 1) - loop.currentTime >= 6;
+  if (!loop) {
+    if (document.readyState === "complete") fetchTheRest();
+    else window.addEventListener("load", fetchTheRest, { once: true });
+  } else {
+    loop.addEventListener("progress", () => banked() && fetchTheRest());
+    loop.addEventListener("error", fetchTheRest, true);
+    setTimeout(fetchTheRest, 5000);
+  }
+
+  // project thumbnails that are little videos only download and play while you can actually see them
+  const seen = new IntersectionObserver((entries) => entries.forEach(({ target, isIntersecting }) => {
+    if (isIntersecting && !calm()) target.play()?.catch(() => {});
+    else target.pause();
+  }));
+  document.querySelectorAll("video.row-thumb").forEach((v) => seen.observe(v));
+
+  // Link chasing the cucco across the Links window, and again along the bottom of the page. Done here instead of a
+  // CSS tween so every step lands on a whole sprite pixel (2px at 2x), a tween slides through half pixels and the
+  // art shimmers. host is whatever they run across, live says whether anyone can see it right now
+  // route() hands back a path of its own in place of the lanes, in the layer's px
+  function chase(host, live, route) {
+    const chaseSpot = host.querySelector(".links-chase");
+    const cucco = host.querySelector(".runner.cucco");
+    const chaser = host.querySelector(".runner.link");
+    if (!chaseSpot || !cucco || !chaser) return;
+    // everything's in sprite pixels and scaled by how big a sprite pixel is drawn: 2px in the window, a route cell on
+    // the page, where the pair run along the bottom of the route at the art's own size
+    let u = 2;
+    const SPEED = 110;  // sprite px a second
+    const BEHIND = 52;  // how far back along the path Link runs
+    const LANE = 55;    // a lane fits Link and his net's low swing
+    const OFF = 35;     // far enough past an edge that Link's net is out of sight
 
     // the path is a list of points the cucco's feet visit. one lane (desktop) runs off one side, then back from it
     // facing the other way, and the extra BEHIND past each edge means the two only ever pass each other out of sight.
     // more lanes (phones) zigzag down the empty space and wrap back to the top once they've run off the bottom one
     function pathFor(w, top, h) {
-      const lanes = Math.max(1, Math.floor(h / LANE));
+      const lanes = Math.max(1, Math.floor(h / (LANE * u)));
       // ground for each lane, high enough that the net's low swing still clears the window's bottom edge
-      const y = (i) => top + (i + 1) * (h / lanes) - 24;
+      const y = (i) => top + (i + 1) * (h / lanes) - 12 * u;
+      const off = OFF * u, behind = BEHIND * u;
       if (lanes === 1) {
-        const far = OFF + BEHIND;
+        const far = off + behind;
         return { loop: true, pts: [[-far, y(0)], [w + far, y(0)], [-far, y(0)]] };
       }
-      const pts = [[-OFF, y(0)]];
-      const edge = (i) => (i % 2 ? 24 : w - 24);
+      const pts = [[-off, y(0)]];
+      const edge = (i) => (i % 2 ? 12 * u : w - 12 * u);
       for (let i = 0; i < lanes; i++) {
         const last = i === lanes - 1;
-        pts.push([last ? (i % 2 ? -OFF - BEHIND : w + OFF + BEHIND) : edge(i), y(i)]);
+        pts.push([last ? (i % 2 ? -off - behind : w + off + behind) : edge(i), y(i)]);
         if (!last) pts.push([edge(i), y(i + 1)]);
       }
       return { loop: false, pts };
@@ -496,7 +854,8 @@
 
     function measure(path) {
       let total = 0;
-      path.lens = path.pts.slice(1).map((p, i) => { const l = Math.hypot(p[0] - path.pts[i][0], p[1] - path.pts[i][1]); total += l; return l; });
+      // a point flagged true is jumped to, taking no time, for getting back round to the start off screen
+      path.lens = path.pts.slice(1).map((p, i) => { const l = p[2] ? 0 : Math.hypot(p[0] - path.pts[i][0], p[1] - path.pts[i][1]); total += l; return l; });
       path.total = total;
       return path;
     }
@@ -514,17 +873,17 @@
       return [...path.pts[path.pts.length - 1], face];
     }
 
-    // [frames, ms a frame, px a frame at 2x]. Link's net swing is slowed from the source's 70ms
-    const SHEETS = new Map([[cucco, [13, 70, 32]], [chaser, [8, 110, 96]]]);
+    // [frames, ms a frame, sprite px a frame]. Link's net swing is slowed from the source's 70ms
+    const SHEETS = new Map([[cucco, [13, 70, 16]], [chaser, [8, 110, 48]]]);
     function step(el, now) {
       const [count, ms, w] = SHEETS.get(el);
       const i = calm() ? 0 : Math.floor(now / ms) % count;
-      if (el.dataset.f === String(i)) return;
-      el.dataset.f = i;
-      el.firstElementChild.style.backgroundPosition = `${-i * w}px 0`;
+      if (el.dataset.f === `${i}|${u}`) return;
+      el.dataset.f = `${i}|${u}`;
+      el.firstElementChild.style.backgroundPosition = `${-i * w * u}px 0`;
     }
 
-    const snap = (v) => Math.round(v / 2) * 2;
+    const snap = (v) => Math.round(v / u) * u;
     function place(el, x, y, face) {
       el.style.transform = `translate(${snap(x - el.offsetWidth / 2)}px, ${snap(y - el.offsetHeight)}px) scaleX(${face})`;
     }
@@ -532,23 +891,784 @@
     let path = null, key = "";
     function frame(now) {
       requestAnimationFrame(frame);
-      if (!chaseWin.classList.contains("open")) return;
-      const win = chaseWin.getBoundingClientRect(), spot = chaseSpot.getBoundingClientRect();
-      const top = spot.top - win.top - chaseWin.clientTop;
-      const shape = `${chaseWin.clientWidth}|${Math.round(top)}|${Math.round(spot.height)}`;
-      if (shape !== key) { key = shape; path = measure(pathFor(chaseWin.clientWidth, top, spot.height)); }
+      if (!live()) return;
+      const win = host.getBoundingClientRect(), spot = chaseSpot.getBoundingClientRect();
+      const top = spot.top - win.top - host.clientTop;
+      u = chaser.firstElementChild.offsetWidth / 48 || 2;
+      const shape = `${host.clientWidth}|${Math.round(top)}|${Math.round(spot.height)}|${u}`;
+      if (shape !== key) {
+        key = shape;
+        path = measure(route ? route(OFF * u, BEHIND * u, u) : pathFor(host.clientWidth, top, spot.height));
+      }
       step(cucco, now); step(chaser, now);
       if (calm()) {
         // reduced motion: the two of them just stand together in the middle
-        const [, y] = path.pts[0], mid = chaseWin.clientWidth / 2;
-        place(chaser, mid - 50, y, 1); place(cucco, mid + 40, y, -1);
+        const [, y] = path.pts[route ? 1 : 0], mid = route ? path.pts[1][0] + 40 * u : host.clientWidth / 2;
+        place(chaser, mid - 25 * u, y, 1); place(cucco, mid + 20 * u, y, -1);
         return;
       }
-      const d = (now / 1000) * SPEED;
+      const d = (now / 1000) * SPEED * u;
       place(cucco, ...at(path, d));
-      place(chaser, ...at(path, d - BEHIND));
+      place(chaser, ...at(path, d - BEHIND * u));
     }
     requestAnimationFrame(frame);
+  }
+
+  const linksWin = winFor("links");
+  if (linksWin) chase(linksWin, () => linksWin.classList.contains("open"));
+
+
+  // the page under the desktop: the scroll hint, titles typing in, everything else rising in as it's reached
+  const page = document.getElementById("page");
+  const seeWork = document.getElementById("seeWork");
+  if (page) {
+    const glide = () => (calm() ? "auto" : "smooth");
+    document.addEventListener("click", (e) => {
+      const go = e.target.closest("[data-scroll], #seeWork, .to-desktop, .to-top");
+      if (!go) return;
+      e.preventDefault();
+      const to = go === seeWork ? document.getElementById("work") : go.dataset.scroll && document.getElementById(go.dataset.scroll);
+      // measured from layout rather than scrollIntoView, since a section that hasn't risen in yet is still drawn 24px
+      // low and that would throw the landing off
+      to?.classList.add("seen");
+      let y = 0;
+      for (let el = to; el; el = el.offsetParent) y += el.offsetTop;
+      if (to) y -= parseFloat(getComputedStyle(to).scrollMarginTop) || 0;
+      window.scrollTo({ top: Math.max(0, y), behavior: glide() });
+      // focus goes where you went, so it isn't left sitting on a link in the nav or the footer
+      // (back up top that's the start of the page, so the next Tab is the menu bar's first item)
+      const land = to || document.body;
+      if (!land.hasAttribute("tabindex")) land.tabIndex = -1;
+      land.focus({ preventScroll: true });
+    });
+
+    // the route's pixels are the same size as the desktop art's, which is 1920x1080 with a 6px grid, drawn to cover
+    const desk = document.getElementById("desktop");
+    // how far the route peeks up under the desktop: half the hinge, 5 of its 10 cells, less whatever of it already
+    // sits over the art's black edge. a cell's size depends on the desktop's height and the desktop's height on this,
+    // so it's settled in a couple of passes
+    const peek = () => {
+      if (isMobile()) return root.style.removeProperty("--peek");
+      for (let i = 0, was = -1; i < 4; i++) {
+        const k = Math.max(desk.clientWidth / 1920, desk.clientHeight / 1080), c = 6 * k;
+        const bar = Math.max(0, 31 * c / 6 - (1080 * k - desk.clientHeight) / 2), px = Math.max(0, Math.floor(5 * c - bar));
+        if (px === was) break;
+        root.style.setProperty("--peek", (was = px) + "px");
+      }
+    };
+    const cell = () => {
+      peek();
+      const c = 6 * Math.max(desk.clientWidth / 1920, desk.clientHeight / 1080);
+      page.style.setProperty("--c", c + "px");
+      // the nearest whole px, for sprites stepped through a sheet, where a fraction lets the next frame's edge show
+      page.style.setProperty("--cu", Math.round(c) + "px");
+      // the art is drawn to cover, so its black bottom edge is partly or wholly cropped off depending on the screen's shape
+      const overflow = (1080 * Math.max(desk.clientWidth / 1920, desk.clientHeight / 1080) - desk.clientHeight) / 2;
+      const bar = Math.max(0, 31 * c / 6 - overflow) + "px";
+      page.style.setProperty("--bar", bar);
+      // and the desktop gets it too, so "see my work" can sit clear of that edge
+      desk.style.setProperty("--bar", bar);
+      // the fence and path piece is 293 cells wide, centered but landing on a whole cell so it stays on the grid
+      page.style.setProperty("--ex", Math.floor((page.clientWidth - 293 * c) / 2 / c) * c + "px");
+      // the hinge's MIC. slot lands on the middle cell
+      page.style.setProperty("--hm", Math.floor(page.clientWidth / 2 / c) * c + "px");
+    };
+    window.addEventListener("resize", cell);
+    cell();
+
+    // every so often the power light gives a little flicker, a couple of quick dips and back, like a DS's does
+    const led = page.querySelector(".ds-hinge .led");
+    (function flicker() {
+      setTimeout(() => {
+        if (led && !calm() && !document.hidden) {
+          const dips = Math.random() < 0.5 ? [0, 0.55, 0, 0.35, 0] : [0, 0.45, 0.1, 0.6, 0, 0.25, 0];
+          led.animate(dips.map((o) => ({ opacity: o })), { duration: dips.length * 45, easing: `steps(${dips.length - 1})` });
+        }
+        flicker();
+      }, 5000 + Math.random() * 9000);
+    })();
+
+    // gone by the time you've scrolled a little, it's done its job
+    const fadeHint = () => {
+      const k = Math.max(0, 1 - window.scrollY / 160);
+      seeWork.style.opacity = k;
+      seeWork.style.pointerEvents = k < 0.2 ? "none" : "";
+    };
+    window.addEventListener("scroll", fadeHint, { passive: true });
+    fadeHint();
+
+    // windows from the desktop stay up there, so once it's mostly scrolled off they step aside for the page.
+    // ones opened from the page (the demo) float with you
+    // a jump down and straight back (focus landing in the page for a moment) can arrive as two entries in one call,
+    // and the last one is where things actually are
+    new IntersectionObserver((list) => {
+      const e = list[list.length - 1];
+      const below = e.intersectionRatio < 0.35;
+      document.body.classList.toggle("below", below);
+      // the section bar waits until the desktop's nearly gone, so it never sits on the welcome window
+      document.body.classList.toggle("nav-on", e.intersectionRatio < 0.1);
+      // scrolling down past the desktop closes its windows instead of just hiding them, so nothing in them (the demo,
+      // a trailer) keeps running out of sight. ones opened from the page float along with you and stay
+      if (below) {
+        const left = stack.filter((app) => !winFor(app).matches(".floating, #win-sent"));
+        if (left.length) { left.forEach(hideNow); restack(); }
+      }
+      const up = e.isIntersecting;
+      if (up !== heroUp) { heroUp = up; syncVideos(); }
+    }, { threshold: [0, 0.1, 0.35] }).observe(document.getElementById("desktop"));
+
+    // the page's featured card splits into the trailer and story on one side and the pitch on the other, so the two
+    // columns run on their own instead of one waiting on the other's height
+    const feat = page.querySelector(".project--feature");
+    if (feat) {
+      const main = Object.assign(document.createElement("div"), { className: "feature-main" });
+      const side = Object.assign(document.createElement("div"), { className: "feature-side" });
+      const pick = (sel) => feat.querySelector(":scope > " + sel);
+      main.append(...[pick(".project-video"), pick(".project-blurb")].filter(Boolean));
+      side.append(...[pick(".project-title"), pick("p:not([class])"), pick(".tags"), pick(".project-actions"), pick(".project-sub"), pick(".project-points")].filter(Boolean));
+      feat.append(main, side);
+    }
+    // the role reads as two lines in the narrow photo column, not one that strands its dot
+    page.querySelectorAll(".profile-role").forEach((r) => { r.innerHTML = r.innerHTML.replace(" · ", "<br>"); });
+
+    // into the cards, so a project comes in a line at a time instead of as one block
+    page.querySelectorAll(".sect-body, .page-foot").forEach((body) => {
+      [...body.children]
+        .flatMap((el) => (el.matches(".pixel-card, .project--feature, .about-card") ? [...el.children] : [el]))
+        .flatMap((el) => (el.matches(".feature-main, .feature-side") ? [...el.children] : [el]))
+        // and the lists line by line, so the about card and a project's bullet points fill in as you read down them
+        .flatMap((el) => (el.matches(".profile, .skills, .interests, .project-points") ? [...el.children] : [el]))
+        .filter((el) => !el.matches(".chase-layer, .links-chase, .sr-only"))
+        .forEach((el) => { el.classList.add("reveal"); });
+    });
+    // each line rises when it's actually on screen. whatever shows up in the same moment (a jump, a fast scroll) goes
+    // top to bottom in a short stagger instead of all at once
+    const rise = new IntersectionObserver((entries) => {
+      entries.filter((e) => e.isIntersecting)
+        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top || a.boundingClientRect.left - b.boundingClientRect.left)
+        .forEach((e, k) => {
+          e.target.style.setProperty("--i", Math.min(k, 8));
+          e.target.classList.add("in");
+          rise.unobserve(e.target);
+        });
+    }, { rootMargin: "0px 0px -8% 0px" });
+    page.querySelectorAll(".reveal").forEach((el) => rise.observe(el));
+    const seen = new IntersectionObserver((entries) => entries.forEach((e) => {
+      if (!e.isIntersecting) return;
+      e.target.classList.add("seen");
+      seen.unobserve(e.target);
+    }), { threshold: 0.12 });
+    page.querySelectorAll(".sect, .page-foot").forEach((el) => seen.observe(el));
+
+    // the page's copy of the trailer warms up once Work is close, not with the window's
+    new IntersectionObserver((list, obs) => {
+      if (!list.some((e) => e.isIntersecting)) return;
+      obs.disconnect();
+      if (!lean) warmTrailers(trailers.filter((t) => t.btn.closest("#page")));
+    }, { rootMargin: "600px 0px" }).observe(document.getElementById("work"));
+
+    // the section you're in lights up in the bar: the last one whose top has passed 40% down the screen, the last
+    // one outright at the very bottom, and none while you're still up above Work
+    const navLinks = [...page.querySelectorAll(".page-nav [data-scroll]")];
+    const sects = [...page.querySelectorAll(".sect")];
+    let spyQueued = false;
+    const spy = () => {
+      spyQueued = false;
+      const atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+      // phones hide the page, and hidden sections all measure as sitting at the top
+      const here = !page.offsetHeight ? null : atEnd ? sects[sects.length - 1] : sects.filter((s) => s.getBoundingClientRect().top <= window.innerHeight * 0.4).pop();
+      navLinks.forEach((a) => (here && a.dataset.scroll === here.id ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")));
+    };
+    window.addEventListener("scroll", () => { if (!spyQueued) { spyQueued = true; requestAnimationFrame(spy); } }, { passive: true });
+    spy();
+
+    // the page's own demo. a copy of the window's frame, since moving an iframe reloads it anyway, and it only loads
+    // once someone heads for the button
+    const inlineBtn = page.querySelector("[data-inline-demo]");
+    const card = inlineBtn?.closest(".project--feature");
+    let inline = null;
+    const buildInline = () => {
+      if (inline || !card) return;
+      inline = winFor("armyofone").querySelector(".demo-frame").cloneNode(true);
+      inline.classList.add("demo-inline");
+      const frame = inline.querySelector("iframe");
+      loadDemo(frame, inline);
+      card.querySelector(".feature-main").append(inline);
+    };
+    ["pointerenter", "focus"].forEach((ev) => inlineBtn?.addEventListener(ev, () => lean || buildInline(), { once: true }));
+    const setInline = (open) => {
+      buildInline();
+      if (open && stack.includes("armyofone")) hideWindow("armyofone");
+      inline.querySelector("iframe").inert = !open;
+      const swap = () => {
+        card.classList.toggle("demo-open", open);
+        document.getElementById("work").classList.toggle("demo-wide", open);
+      };
+      // the card rearranges a lot (columns swap, the video goes, the section widens), so its lines duck out, the
+      // layout changes while nothing's showing, and they rise back in where they now belong, same as scrolling in
+      if (calm()) swap();
+      else {
+        const lines = () => [...card.querySelectorAll(":scope > .feature-side > *, :scope > .feature-main > *")].filter((el) => el.offsetParent);
+        card.dataset.morphing = "";
+        Promise.all(lines().map((el, k) => el.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-10px)" }],
+          { duration: 180, delay: k * 20, easing: "ease-in", fill: "forwards" }).finished)).then(() => {
+          card.getAnimations({ subtree: true }).forEach((a) => a instanceof CSSAnimation || a.cancel());
+          swap();
+          lines().forEach((el, k) => el.animate([{ opacity: 0, transform: "translateY(18px)" }, { opacity: 1, transform: "none" }],
+            { duration: 600, delay: 120 + k * 60, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)", fill: "backwards" }));
+          delete card.dataset.morphing;
+        });
+      }
+      inlineBtn.textContent = open ? "Close the demo" : "Try the live demo";
+      inlineBtn.setAttribute("aria-expanded", String(open));
+      // once the card's done widening, bring the whole thing into view
+      // centred if it fits, otherwise its top just under the section bar, so the demo never starts behind it
+      if (open) wait(640).then(() => {
+        const r = card.getBoundingClientRect(), room = innerHeight - 80;
+        const top = r.height <= room ? r.top + r.height / 2 - innerHeight / 2 : r.top - 72;
+        window.scrollBy({ top, behavior: calm() ? "auto" : "smooth" });
+      });
+    };
+    inlineBtn?.addEventListener("click", () => "morphing" in card.dataset || setInline(!card.classList.contains("demo-open")));
+    closeInlineDemo = () => card?.classList.contains("demo-open") && setInline(false);
+
+    // a scroll over a demo belongs to the demo. the demo itself stops it falling through to the page too, this just
+    // doesn't wait on that: the page holds still while the pointer's over one and lets go when it leaves
+    // pointerover anywhere else lets go too, in case the pointer left the browser from over a demo and pointerout
+    // never came
+    document.addEventListener("pointerover", (e) => root.classList.toggle("hold-scroll", !!e.target.closest?.(".demo-frame")));
+    document.addEventListener("pointerout", (e) => {
+      if (e.target.closest?.(".demo-frame") && !e.relatedTarget?.closest?.(".demo-frame")) root.classList.remove("hold-scroll");
+    });
+
+    const foot = page.querySelector(".page-foot");
+
+    // tall grass in the empty space either side of the cards. planted from a fixed seed so it's the same layout every
+    // visit, on the route's own grid, and only where there's room beside the column
+    const route = page.querySelector(".route");
+    const grassLayer = page.querySelector(".route-grass");
+    const MONS = ["charmander", "squirtle", "chikorita", "cyndaquil", "totodile", "treecko", "torchic", "turtwig", "chimchar",
+      "snivy", "tepig", "chespin", "froakie", "rowlet", "litten", "popplio", "vaporeon", "jolteon", "flareon", "espeon",
+      "umbreon", "leafeon", "glaceon", "sylveon"];
+    // how long each sparkle frame holds, in 60ths of a second, straight off the capture
+    const SPARKLE = [2, 1, 1, 1, 2, 1, 1, 1, 1, 2, 1, 1, 1, 1, 2, 1, 1, 1, 1, 2, 1, 1, 1, 1, 2, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1];
+    const cellPx = () => parseFloat(page.style.getPropertyValue("--c")) || 4.8;
+    // whether a sprite w cells wide fits standing in tuft t (8 or 24, the tuft's middle) without going under a card or
+    // off the screen
+    const fits = (patch, t, w) => {
+      const x = patch.offsetLeft + (t - Math.floor(w / 2)) * cellPx();
+      return x >= +patch.dataset.lo && x + w * cellPx() <= +patch.dataset.hi;
+    };
+    // every patch has one of its four tufts with something in it, in a column even the widest sprite (37 cells) fits.
+    // that's the one that rustles while you look and the one it comes out of
+    const hide = (patch) => {
+      let t = Math.random() < 0.5 ? 8 : 24;
+      if (!fits(patch, t, 37) && fits(patch, 32 - t, 37)) t = 32 - t;
+      patch.dataset.tuft = t;
+      patch.dataset.row = Math.random() < 0.5 ? "back" : "front";
+    };
+    const tuftOf = (patch) => patch.querySelectorAll(`.row.${patch.dataset.row}.${+patch.dataset.tuft === 8 ? "l" : "r"}`);
+    // whole cells, two either way, so it reads as something thrashing about in there and not a twitch
+    const SHAKE = [0, 2, -2, 2, -2, 1, -1, 1, 0];
+    const rustle = (rows, c, ms) => {
+      const frames = SHAKE.map((k) => ({ transform: `translateX(${k * c}px)` }));
+      return Promise.all([...rows].map((r) => r.animate(frames, { duration: ms, easing: `steps(${SHAKE.length - 1})` }).finished));
+    };
+    const onScreen = new Set();
+    const inView = new IntersectionObserver((list) => list.forEach((e) => onScreen[e.isIntersecting ? "add" : "delete"](e.target)));
+    // every few seconds one patch on screen gives a little rustle so it's obvious something's in there. one at a time
+    // and not on a timer you can feel, so it reads as the grass being alive rather than a notification
+    (function idle() {
+      setTimeout(() => {
+        const ready = [...onScreen].filter((p) => !p.dataset.busy);
+        if (!calm() && !document.hidden && ready.length) {
+          const patch = ready[Math.floor(Math.random() * ready.length)];
+          if (patch.matches(".pond")) ripple(patch, cellPx(), 1100);
+          else rustle(tuftOf(patch), cellPx(), 720);
+        }
+        idle();
+      }, 3000 + Math.random() * 3000);
+    })();
+    function plant() {
+      // replanting throws the old buttons away, so hand focus to the same patch in the new set
+      const had = [...grassLayer.children].indexOf(document.activeElement);
+      inView.disconnect();
+      onScreen.clear();
+      grassLayer.textContent = "";
+      const c = cellPx(), W = page.clientWidth, off = route.offsetTop;
+      const pw = 32 * c, ph = 30 * c, pad = 2 * c, edge = (W - Math.min(1060, W - 48)) / 2;
+      // go by where the sections really are, since the work one gets a lot wider while the demo's open
+      const blocks = [...page.querySelectorAll(".sect")].map((s) => ({ t: s.offsetTop - off, b: s.offsetTop - off + s.offsetHeight, l: s.offsetLeft, r: s.offsetLeft + s.offsetWidth }));
+      let seed = 1301;
+      const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      const snap = (v) => Math.round(v / c) * c;
+      const top = 61 * c + 8 * c, bottom = foot.offsetTop - off - ph - 6 * c;
+      for (let y = top, left = true, slot = 0; y < bottom; y += 460 + rand() * 300, left = !left, slot++) {
+        const across = rand(), py = snap(y + rand() * 120), size = rand();
+        // every third spot is a pond, if one fits there and before the footer. it's 24 cells of edge plus 16 cell
+        // stretches of water, so the border art repeats whole
+        if (slot % 3 === 1) {
+          const pondH = (size < 0.7 ? 40 : 56) * c;
+          let lo = edge, hi = W - edge;
+          // a Magikarp can jump about 50 cells up from the top of the water
+          for (const k of blocks) if (k.t < py + pondH && k.b > py - 50 * c) { lo = Math.min(lo, k.l); hi = Math.max(hi, k.r); }
+          const [from, to] = left ? [0, lo] : [hi, W];
+          const pondW = [56, 40].map((w) => w * c).find((w) => to - from - w - 2 * pad >= 0);
+          if (pondW && py + pondH < bottom + ph) {
+            dig(pondW, pondH, snap(from + pad + across * (to - from - pondW - 2 * pad)), py, left, from, to);
+            continue;
+          }
+        }
+        // whatever comes up out of it stands about 12 cells over the patch, so that needs to be clear too
+        let lo = edge, hi = W - edge;
+        for (const k of blocks) if (k.t < py + ph && k.b > py - 12 * c) { lo = Math.min(lo, k.l); hi = Math.max(hi, k.r); }
+        const [from, to] = left ? [0, lo] : [hi, W];
+        const room = to - from - pw - 2 * pad;
+        if (room < 0 || py > bottom) continue;
+        const patch = document.createElement("button");
+        patch.type = "button";
+        patch.className = "tallgrass";
+        patch.setAttribute("aria-label", "Tall grass");
+        // the sprites face left, so the ones on the left side turn round to face the page
+        if (left) patch.dataset.flip = "";
+        Object.assign(patch.dataset, { lo: from, hi: to });
+        patch.style.left = snap(from + pad + across * room) + "px";
+        patch.style.top = py + "px";
+        patch.innerHTML = '<span class="row back l"></span><span class="row back r"></span><span class="mon-clip"><img class="mon" alt=""></span>' +
+          '<span class="row front l"></span><span class="row front r"></span><span class="sparkle"></span>';
+        grassLayer.append(patch);
+        hide(patch);
+        inView.observe(patch);
+      }
+      if (had >= 0) grassLayer.children[Math.min(had, grassLayer.children.length - 1)]?.focus({ preventScroll: true });
+      // the Pokémon out walking go wherever the grass isn't, so they move whenever it does
+      page.dispatchEvent(new Event("planted"));
+    }
+    function dig(w, h, x, y, left, lo, hi) {
+      const pond = document.createElement("button");
+      pond.type = "button";
+      pond.className = "pond";
+      pond.setAttribute("aria-label", "Pond");
+      if (left) pond.dataset.flip = "";
+      Object.assign(pond.dataset, { lo, hi, w: Math.round(w / cellPx()), h: Math.round(h / cellPx()) });
+      Object.assign(pond.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
+      pond.innerHTML = '<span class="pond-art"></span><span class="ripple"></span><span class="karp-clip"><span class="karp"></span><img class="swim" alt=""></span><span class="sparkle"></span>';
+      grassLayer.append(pond);
+      cast(pond);
+      inView.observe(pond);
+    }
+    // where in the water the Magikarp is, in cells: across the middle somewhere it fits, and in the lower half so it
+    // has room to jump. the ripples while you watch come from there too
+    const cast = (pond) => {
+      const w = +pond.dataset.w, h = +pond.dataset.h;
+      const sx = 20 + Math.floor(Math.random() * (w - 39)), sy = Math.round(h * 0.55 + Math.random() * (h * 0.45 - 12));
+      Object.assign(pond.dataset, { sx, sy });
+      pond.style.setProperty("--sx", sx);
+      pond.style.setProperty("--sy", sy);
+    };
+    // the ripple's ten frames, played off its strip
+    const ripple = (pond, c, ms) => pond.querySelector(".ripple").animate(
+      [{ backgroundPositionX: "0px", visibility: "visible" }, { backgroundPositionX: -330 * c + "px", visibility: "visible" }],
+      { duration: ms, easing: "steps(10)" }).finished;
+    let replant = 0;
+    const replantSoon = () => { clearTimeout(replant); replant = setTimeout(plant, 200); };
+    window.addEventListener("resize", replantSoon);
+    // the sections changing size (the demo opening, mostly) moves the gaps, and this waits out the widen animation
+    const sizes = new ResizeObserver(replantSoon);
+    page.querySelectorAll(".sect").forEach((s) => sizes.observe(s));
+    window.addEventListener("load", plant, { once: true });
+    plant();
+
+    const said = page.querySelector("#encounter");
+    // something always comes out, but only two at a time, so mashing every patch at once just rustles the rest
+    let out = 0, last = "";
+    const title = (n) => n[0].toUpperCase() + n.slice(1);
+    // the same burst, centred on a spot given in cells from the element's top left
+    function sparkleAt(host, cx, cy, c, fast) {
+      const el = host.querySelector(".sparkle"), fw = 35.5 * c;
+      el.style.left = cx * c - fw / 2 + "px";
+      el.style.top = cy * c - 34.5 * c / 2 + "px";
+      burst(el, fw, fast);
+    }
+    function sparkle(patch, tuft, w, h, c, fast) {
+      const el = patch.querySelector(".sparkle"), fw = 35.5 * c, feet = patch.dataset.row === "back" ? 5 : 19;
+      // centred on the sprite, which stands with its feet 5 cells into its tuft
+      el.style.left = (tuft - Math.floor(w / 2) + w / 2) * c - fw / 2 + "px";
+      el.style.top = (feet - h / 2) * c - 34.5 * c / 2 + "px";
+      burst(el, fw, fast);
+    }
+    function burst(el, fw, fast) {
+      if (sfxOn) Object.assign(new Audio("assets/audio/shiny.mp3"), { volume: 0.35 }).play().catch(() => {});
+      // reduced motion gets one still frame from the middle of the burst for as long as the sprite's up
+      if (fast) { el.style.backgroundPosition = -17 * fw + "px 0"; el.style.visibility = "visible"; return; }
+      const total = SPARKLE.reduce((a, b) => a + b);
+      let at = 0;
+      const frames = SPARKLE.map((d, k) => {
+        const f = { backgroundPosition: -k * fw + "px 0", visibility: "visible", offset: at / total, easing: "step-end" };
+        at += d;
+        return f;
+      });
+      frames.push({ ...frames.at(-1), offset: 1 });
+      el.animate(frames, { duration: total * 1000 / 60 });
+    }
+
+    grassLayer.addEventListener("click", async (e) => {
+      const patch = e.target.closest(".tallgrass, .pond");
+      if (!patch || patch.dataset.busy) return;
+      patch.dataset.busy = "1";
+      const room = out < 2;
+      if (room) out++;
+      try { await (patch.matches(".pond") ? fish(patch, room, e) : encounter(patch, room, e)); } finally { if (room) out--; delete patch.dataset.busy; }
+    });
+
+    // mostly it's a Magikarp, which flops up out of the water twice, Splash and all, and drops back in. the rest of
+    // the time it's one of a few other water types that just surfaces, bobs and ducks back under
+    const KARP = 19;
+    // with a fractional cell size the clip's edge lands between pixels, so "just under it" can still leave the top
+    // row of the sprite peeking out as a thin dark line. two more pixels down, and hidden outright while it's resting
+    const GONE = "calc(100% + 2px)";
+    const SWIMMERS = ["psyduck", "poliwag", "horsea", "goldeen", "staryu", "marill", "wooper"];
+    let lastSwimmer = "";
+    async function fish(pond, room, e) {
+      const c = cellPx(), fast = calm();
+      // he comes up where you clicked, kept inside the water with room for his width. from the keyboard it's the spot
+      // the last ripple came from
+      if (e.detail) {
+        const r = pond.getBoundingClientRect(), w = +pond.dataset.w, h = +pond.dataset.h;
+        const clamp = (v, a, b) => Math.min(b, Math.max(a, Math.round(v)));
+        const sx = clamp((e.clientX - r.left) / c, 20, w - 20), sy = clamp((e.clientY - r.top) / c, 14, h - 12);
+        Object.assign(pond.dataset, { sx, sy });
+        pond.style.setProperty("--sx", sx);
+        pond.style.setProperty("--sy", sy);
+      }
+      if (!room) return ripple(pond, c, fast ? 0 : 600);
+      const shiny = Math.random() < 1 / 12;
+      if (Math.random() >= 0.55) {
+        let name;
+        do name = SWIMMERS[Math.floor(Math.random() * SWIMMERS.length)]; while (name === lastSwimmer);
+        lastSwimmer = name;
+        await surface(pond, name, shiny, c, fast);
+        pond.querySelector(".sparkle").style.visibility = "";
+        return cast(pond);
+      }
+      const karp = pond.querySelector(".karp");
+      karp.classList.toggle("shiny", shiny);
+      const sprite = new Image();
+      sprite.src = `assets/mons/magikarp${shiny ? "-shiny" : ""}.png`;
+      await Promise.all([ripple(pond, c, fast ? 0 : 600), sprite.decode().catch(() => {})]);
+      if (!pond.isConnected) return;
+      said.textContent = `A wild ${shiny ? "shiny " : ""}Magikarp appeared! It used Splash!`;
+      if (sfxOn) Object.assign(new Audio("assets/cries/magikarp.mp3"), { volume: CRY }).play().catch(() => {});
+      const flip = "flip" in pond.dataset ? -1 : 1;
+      const at = (y) => ({ transform: `translateY(${y}) scaleX(${flip})` });
+      // it flops the whole time it's out, the sheet's idle loop at about the game's speed
+      karp.style.visibility = "visible";
+      const flop = fast ? null : karp.animate([{ backgroundPositionX: "0px" }, { backgroundPositionX: -KARP * 23.5 * c + "px" }], { duration: KARP * 55, easing: `steps(${KARP})`, iterations: Infinity });
+      if (fast) {
+        karp.style.transform = at("0px").transform;
+        if (shiny) sparkleAt(pond, +pond.dataset.sx, +pond.dataset.sy - 16, c, true);
+        await new Promise((r) => setTimeout(r, 1800));
+        karp.style.transform = "";
+      } else {
+        // slow enough to actually see who it is: a rise, a moment of hang time at the top, then the drop
+        for (const [up, ms] of [[22, 1500], [12, 1100]]) {
+          const top = at(-up * c + "px");
+          const hop = karp.animate([
+            { ...at(GONE), easing: "cubic-bezier(0.2, 0.7, 0.4, 1)" },
+            { ...top, offset: 0.42, easing: "linear" },
+            { ...top, offset: 0.56, easing: "cubic-bezier(0.55, 0, 0.8, 0.4)" },
+            at(GONE)], { duration: ms });
+          if (shiny && up === 22) wait(ms * 0.4).then(() => sparkleAt(pond, +pond.dataset.sx, +pond.dataset.sy - 16 - up, c, false));
+          await hop.finished;
+          await ripple(pond, c, 700);
+        }
+      }
+      flop?.cancel();
+      karp.style.visibility = "";
+      pond.querySelector(".sparkle").style.visibility = "";
+      cast(pond);
+    }
+
+    async function surface(pond, name, shiny, c, fast) {
+      const swim = pond.querySelector(".swim");
+      swim.src = `assets/mons/${name}${shiny ? "-shiny" : ""}.png`;
+      await Promise.all([ripple(pond, c, fast ? 0 : 600), swim.decode().catch(() => {})]);
+      if (!pond.isConnected) return;
+      const w = swim.naturalWidth, h = swim.naturalHeight;
+      // the clip starts 30 cells left of the spot, and whole cells keep it on the grid
+      Object.assign(swim.style, { width: w * c + "px", height: h * c + "px", left: (30 - Math.floor(w / 2)) * c + "px" });
+      said.textContent = `A wild ${shiny ? "shiny " : ""}${title(name)} appeared!`;
+      if (sfxOn) Object.assign(new Audio(`assets/cries/${name}.mp3`), { volume: CRY }).play().catch(() => {});
+      const flip = "flip" in pond.dataset ? -1 : 1;
+      // it sits with its bottom three cells under the water, like it's swimming there
+      const at = (y) => ({ transform: `translateY(${y}) scaleX(${flip})` });
+      const low = 3 * c + "px", high = c + "px";
+      swim.style.visibility = "visible";
+      await swim.animate([at(GONE), at(low)], { duration: fast ? 0 : 420, easing: "steps(6)", fill: "forwards" }).finished;
+      if (shiny) sparkleAt(pond, +pond.dataset.sx, +pond.dataset.sy + 3 - h / 2, c, fast);
+      if (!fast) await swim.animate([at(low), at(high), at(low), at(high), at(low)], { duration: 1000, easing: "steps(8)" }).finished;
+      await new Promise((r) => setTimeout(r, 1400));
+      ripple(pond, c, fast ? 0 : 700);
+      await swim.animate([at(low), at(GONE)], { duration: fast ? 0 : 380, easing: "steps(6)", fill: "forwards" }).finished;
+      swim.style.visibility = "";
+    }
+
+    async function encounter(patch, room, e) {
+      const c = cellPx(), fast = calm();
+      // a click picks its own tuft: the rustling one gives up what was hiding there, any other one turns up something
+      // new right where you clicked. from the keyboard it's the rustling one
+      if (e?.detail && room) {
+        const r = patch.getBoundingClientRect();
+        patch.dataset.tuft = (e.clientX - r.left) / c < 16 ? 8 : 24;
+        patch.dataset.row = (e.clientY - r.top) / c < 15 ? "back" : "front";
+      }
+      const rows = room ? tuftOf(patch) : patch.querySelectorAll(".row"), mon = patch.querySelector(".mon");
+      // never the same one twice running, and one in twelve is shiny
+      let name = null;
+      if (room) {
+        do name = MONS[Math.floor(Math.random() * MONS.length)]; while (name === last);
+        last = name;
+      }
+      const shiny = !!name && Math.random() < 1 / 12;
+      let ready = null;
+      if (name) { mon.src = `assets/mons/${name}${shiny ? "-shiny" : ""}.png`; ready = mon.decode().catch(() => {}); }
+      // the rustle moves in whole cells, like the game's
+      await rustle(rows, c, fast ? 0 : 480);
+      if (!name) return;
+      await ready;
+      // a resize can replant mid rustle, and then this patch is gone
+      if (!patch.isConnected) return;
+      const w = mon.naturalWidth;
+      mon.style.width = w * c + "px";
+      mon.style.height = mon.naturalHeight * c + "px";
+      // it comes out of that tuft, unless it can't fit there and the one beside it can
+      let tuft = +patch.dataset.tuft;
+      if (!fits(patch, tuft, w) && fits(patch, 32 - tuft, w)) tuft = 32 - tuft;
+      patch.style.setProperty("--tuft", tuft);
+      // whole cells from the clip's edge (it starts 20 cells out), so odd widths stay on the grid instead of centring on half a cell
+      mon.style.left = (20 + tuft - Math.floor(w / 2)) * c + "px";
+      said.textContent = `A wild ${shiny ? "shiny " : ""}${title(name)} appeared!`;
+      if (sfxOn) Object.assign(new Audio(`assets/cries/${name}.mp3`), { volume: CRY }).play().catch(() => {});
+      const flip = "flip" in patch.dataset ? -1 : 1;
+      const at = (y) => ({ transform: `translateY(${y}) scaleX(${flip})` });
+      const hop = -2 * c + "px";
+      mon.style.visibility = "visible";
+      await mon.animate([at(GONE), at("0px")], { duration: fast ? 0 : 360, easing: "steps(6)", fill: "forwards" }).finished;
+      if (!fast) await mon.animate([at("0px"), at(hop), at("0px"), at(hop), at("0px")], { duration: 520, easing: "steps(8)" }).finished;
+      if (shiny) sparkle(patch, tuft, w, mon.naturalHeight, c, fast);
+      // not wait(): with reduced motion it still pops up, it just doesn't move, so it has to stay up long enough to see
+      await new Promise((r) => setTimeout(r, 1500));
+      patch.querySelector(".sparkle").style.visibility = "";
+      await mon.animate([at("0px"), at(GONE)], { duration: fast ? 0 : 320, easing: "steps(6)", fill: "forwards" }).finished;
+      mon.style.visibility = "";
+      // and the next one hides somewhere new
+      hide(patch);
+    }
+
+    // a few Pokémon wander the open ground between and beside the cards, each on a path of its own so they never walk
+    // into each other or the grass. click one and it stops, turns to you, does the happy face from HGSS and cries, then
+    // carries on. the sheets are HGSS overworlds: 32 cell frames, feet on row 28, and this is how tall each one stands
+    // in cells, so a narrow gap only gets something short enough to fit
+    const walkLayer = page.querySelector(".route-walk"), emoteLayer = page.querySelector(".route-emote");
+    const HEIGHT = { magikarp: 21, pikachu: 18, eevee: 16, psyduck: 18, chikorita: 18, cyndaquil: 19, totodile: 17,
+      togepi: 16, marill: 14, wooper: 14, mudkip: 16, piplup: 16 };
+    const LEGENDS = { mew: 26, celebi: 19, jirachi: 19, suicune: 28 };
+    Object.assign(HEIGHT, LEGENDS);
+    // the lineup they get handed paths in, set once a visit so a resize doesn't swap everyone out. Magikarp's always
+    // first, and about one visit in six a legendary's wandering about too
+    const lineup = ["magikarp", ...Object.keys(HEIGHT).filter((n) => n !== "magikarp" && !(n in LEGENDS)).sort(() => Math.random() - 0.5)];
+    if (Math.random() < 1 / 6) {
+      const names = Object.keys(LEGENDS);
+      lineup.splice(1 + Math.floor(Math.random() * 3), 0, names[Math.floor(Math.random() * names.length)]);
+    }
+    // where each view's frames start on the sheet, column and row
+    const FACE = { up: [0, 0], down: [0, 2], left: [1, 0], right: [1, 2] };
+    const STROLL = 14;
+    const crowd = new WeakMap(), awake = new Set();
+
+    // what's left of lo..hi once each span in cuts is taken out of it
+    const free = (lo, hi, cuts) => cuts.reduce((runs, [a, b]) => runs.flatMap(([x, y]) =>
+      b <= x || a >= y ? [[x, y]] : [[x, Math.min(y, a)], [Math.max(x, b), y]].filter(([p, q]) => q > p)), [[lo, hi]]);
+
+    // a path is a straight run its feet stay on: across a gap between two cards, or up and down the empty side of one.
+    // every spot of it has to keep the whole frame clear of the cards, the grass (and the room over it something pops
+    // up into) and the ponds (and the Magikarp's jump). then the longest ones that don't cross win, five at most
+    function paths() {
+      const c = cellPx(), W = page.clientWidth, off = route.offsetTop;
+      const box = (el, top, up, pad) => ({ l: el.offsetLeft - pad, r: el.offsetLeft + el.offsetWidth + pad, t: top - up, b: top + el.offsetHeight + pad });
+      const cards = [...page.querySelectorAll(".sect")].map((s) => box(s, s.offsetTop - off, 2 * c, 2 * c)).sort((a, b) => a.t - b.t);
+      if (!cards.length) return [];
+      const spots = [...grassLayer.children].map((p) => box(p, p.offsetTop, (p.matches(".pond") ? 52 : 14) * c, 2 * c));
+      const floor = foot.offsetTop - off - 4 * c, half = 16 * c, found = [];
+      [...cards, { t: floor }].forEach((next, i, all) => {
+        if (!i) return;
+        const ceil = all[i - 1].b, feet = next.t - c, room = Math.floor((feet - ceil) / c);
+        if (room < 14) return;
+        const cuts = spots.filter((s) => s.t < feet && s.b > ceil).map((s) => [s.l - half, s.r + half]);
+        for (const [a, b] of free(half, W - half, cuts)) found.push({ across: true, at: feet, a, b, room, t: ceil, bt: feet, l: a - half, r: b + half });
+      });
+      for (const s of cards) for (const [gl, gr] of [[0, s.l], [s.r, W]]) {
+        if (gr - gl < 36 * c) continue;
+        const x = Math.round((gl + gr) / 2 / c) * c;
+        const cuts = [...cards, ...spots].filter((o) => o.l < x + half && o.r > x - half).map((o) => [o.t, o.b + 29 * c]);
+        const run = free(cards[0].t + 29 * c, floor, cuts).filter(([a, b]) => b - a >= 40 * c && a < s.b && b > s.t)
+          .sort(([a, b], [p, q]) => q - p - (b - a))[0];
+        if (run) found.push({ across: false, at: x, a: run[0], b: run[1], room: 99, t: run[0] - 29 * c, bt: run[1], l: x - half, r: x + half });
+      }
+      const kept = [];
+      for (const p of found.sort((p, q) => q.b - q.a - (p.b - p.a))) {
+        if (kept.length < 5 && !kept.some((k) => p.l < k.r && p.r > k.l && p.t < k.bt && p.bt > k.t)) kept.push(p);
+      }
+      return kept;
+    }
+
+    function stand(w) {
+      const c = cellPx(), p = Math.round(w.pos / c) * c;
+      const [x, y] = w.path.across ? [p, w.path.at] : [w.path.at, p];
+      const [col, row] = FACE[w.dir], drawn = `${x} ${y} ${col} ${row + w.step}`;
+      // it only moves in whole cells, so most frames there's nothing to change
+      if (drawn === w.drawn) return;
+      w.drawn = drawn;
+      w.x = x - 16 * c; w.y = y - 29 * c;
+      w.el.style.transform = `translate(${w.x}px, ${w.y}px)`;
+      w.body.style.backgroundPosition = `${col * 100}% ${(row + w.step) / 3 * 100}%`;
+    }
+    // just over its head, a cell to the right of centre like the game's
+    const bubbleOver = (w) => {
+      const c = cellPx();
+      w.bubble.style.transform = `translate(${w.x + 9 * c}px, ${w.y + (29 - HEIGHT[w.name] - 17) * c}px)`;
+    };
+
+    function wander(w) {
+      // somewhere at least 20 cells off, picked out of what's left either side of it so it's one roll, no retrying
+      const { a, b } = w.path, gap = 20 * cellPx();
+      const left = Math.max(0, w.pos - gap - a), right = Math.max(0, b - w.pos - gap), roll = Math.random() * (left + right);
+      const to = left + right ? (roll < left ? a + roll : w.pos + gap + roll - left) : a + Math.random() * (b - a);
+      Object.assign(w, { to, mode: "walk", walked: 0, dir: w.path.across ? (to > w.pos ? "right" : "left") : (to > w.pos ? "down" : "up") });
+    }
+    // a stop is a second or a few, and a lot of the time it turns to face you
+    function rest(w, now, ms = 1200 + Math.random() * 3000) {
+      Object.assign(w, { mode: "rest", step: 0, until: now + ms });
+      if (Math.random() < 0.4) w.dir = "down";
+    }
+
+    let ticking = false, then = 0;
+    function wake() {
+      if (ticking || !awake.size || calm() || document.hidden) return;
+      ticking = true;
+      then = performance.now();
+      requestAnimationFrame(tick);
+    }
+    function tick(now) {
+      if (!awake.size || calm() || document.hidden) return void (ticking = false);
+      const c = cellPx(), dt = Math.min(0.1, (now - then) / 1000);
+      then = now;
+      for (const w of awake) {
+        if (w.mode === "rest" && now >= w.until) wander(w);
+        if (w.mode !== "walk") continue;
+        const move = Math.min(STROLL * c * dt, Math.abs(w.to - w.pos));
+        w.pos += Math.sign(w.to - w.pos) * move;
+        // a step every 6 cells, so its feet keep up with how far it's going
+        if ((w.walked += move) >= 6 * c) { w.walked -= 6 * c; w.step ^= 1; }
+        if (w.pos === w.to) rest(w, now);
+        stand(w);
+      }
+      requestAnimationFrame(tick);
+    }
+    const watching = new IntersectionObserver((list) => {
+      list.forEach((e) => awake[e.isIntersecting ? "add" : "delete"](crowd.get(e.target)));
+      wake();
+    }, { rootMargin: "200px 0px" });
+    document.addEventListener("visibilitychange", wake);
+
+    function spread() {
+      const had = [...walkLayer.children].indexOf(document.activeElement);
+      watching.disconnect();
+      awake.clear();
+      walkLayer.textContent = emoteLayer.textContent = "";
+      const used = new Set(), now = performance.now();
+      for (const path of paths()) {
+        const name = lineup.find((n) => !used.has(n) && HEIGHT[n] <= path.room);
+        if (!name) continue;
+        used.add(name);
+        const el = document.createElement("button");
+        el.type = "button";
+        el.className = "walker";
+        el.setAttribute("aria-label", title(name));
+        el.innerHTML = '<span class="body"></span>';
+        const body = el.firstChild, bubble = document.createElement("span");
+        body.style.backgroundImage = `url("assets/walkers/${name}.png")`;
+        bubble.className = "emote";
+        const w = { el, body, bubble, path, name, pos: path.a + Math.random() * (path.b - path.a), dir: path.across ? "right" : "down", step: 0 };
+        rest(w, now, Math.random() * 3000);
+        crowd.set(el, w);
+        walkLayer.append(el);
+        emoteLayer.append(bubble);
+        stand(w);
+        watching.observe(el);
+      }
+      if (had >= 0) walkLayer.children[Math.min(had, walkLayer.children.length - 1)]?.focus({ preventScroll: true });
+    }
+    page.addEventListener("planted", spread);
+    spread();
+
+    walkLayer.addEventListener("click", (e) => {
+      const w = crowd.get(e.target.closest(".walker"));
+      if (!w || w.mode === "happy") return;
+      Object.assign(w, { mode: "happy", dir: "down", step: 0 });
+      stand(w);
+      w.bubble.classList.add("on");
+      bubbleOver(w);
+      said.textContent = `${title(w.name)} looks happy to see you!`;
+      if (sfxOn) Object.assign(new Audio(`assets/cries/${w.name}.mp3`), { volume: CRY }).play().catch(() => {});
+      setTimeout(() => {
+        w.bubble.classList.remove("on");
+        if (w.mode === "happy") rest(w, performance.now(), 600);
+      }, 1700);
+    });
+
+    let footUp = false;
+    // scrolling down here before the background loading's got to Link and the cucco fetches their sheets right away
+    new IntersectionObserver((list) => {
+      footUp = list[list.length - 1].isIntersecting;
+      if (footUp) Promise.all(sheets.map(got)).then(() => foot.querySelector(".chase-layer")?.classList.add("ready"));
+    }, { rootMargin: "400px 0px" }).observe(foot);
+    // down here they've got the bottom of the route to themselves, kept clear of the fence and the sign. each run is
+    // one of a handful of routes: in along the grass above the fence and down through the gap where the dirt path
+    // runs, straight across above the fence either way, up the path and off along the top, or in under the fence on
+    // the right and up through the gap. a run starts and ends off screen, and the next one is jumped to from there,
+    // so they never turn round on each other in sight. all in cells of the end piece (the path and the fence gap are
+    // its columns 132 to 158, the fence is rows 7 to 28, the sign's off to the left under it)
+    const end = page.querySelector(".route-end");
+    const order = [];
+    chase(foot, () => footUp, (off, behind, u) => {
+      const lay = foot.querySelector(".chase-layer").getBoundingClientRect(), art = end.getBoundingClientRect();
+      const c = cellPx(), ex = parseFloat(page.style.getPropertyValue("--ex")) || 0;
+      const x = (cell) => art.left - lay.left + ex + cell * c, y = (row) => art.top - lay.top + row * c;
+      const top = y(3), lane = y(58), track = x(145);
+      // past the bottom far enough that Link's head is gone too, and past the edges far enough that he is
+      // (they come in from just past an edge, and leave by Link's own length further out)
+      const under = art.bottom - lay.top + 34 * u, left = -off - behind, right = lay.width + off + behind;
+      const fromLeft = -off, fromRight = lay.width + off;
+      const runs = [
+        [[fromLeft, top], [track, top], [track, lane], [right, lane], [track, lane], [track, under]],
+        [[fromLeft, top], [right, top]],
+        [[fromRight, top], [left, top]],
+        [[track, under], [track, top], [left, top]],
+        [[fromRight, lane], [track, lane], [track, top], [right, top]],
+      ];
+      // a shuffled order for the visit, kept across resizes, never the same route twice running
+      if (!order.length) {
+        for (let k = 0; k < 12; k++) {
+          let r;
+          do r = Math.floor(Math.random() * runs.length); while (r === order[k - 1]);
+          order.push(r);
+        }
+      }
+      const pts = order.flatMap((r) => runs[r].map((p, i) => (i ? p : [...p, true])));
+      return { loop: true, pts };
+    });
+
   }
 
   const buddy = document.getElementById("buddy");
@@ -561,13 +1681,15 @@
     // he holds still until the music's on, then bops. swapping src restarts the gif from its first frame,
     // which is the same pose as the still, so there's no jump either way
     const groove = (on) => { buddyImg.src = on && !calm() ? dance : still; };
-    window.addEventListener("load", () => { new Image().src = dance; }, { once: true });
+    // the dancing gif is 340KB, so it's only fetched once someone heads for him
+    const warmDance = () => { new Image().src = dance; };
+    ["pointerenter", "focus", "touchstart"].forEach((ev) => buddy.addEventListener(ev, warmDance, { once: true, passive: true }));
 
     buddy.addEventListener("click", () => {
-      const isPlaying = buddy.getAttribute("aria-pressed") === "true";
-      buddy.setAttribute("aria-pressed", String(!isPlaying));
-      if (isPlaying) { buddyAudio.pause(); buddyAudio.currentTime = 0; groove(false); }
-      else buddyAudio.play().then(() => groove(true)).catch(() => {});
+      const isPlaying = !buddyAudio.paused;
+      // only claims to be playing once it actually is, a blocked play() leaves it saying off
+      if (isPlaying) { buddyAudio.pause(); buddyAudio.currentTime = 0; groove(false); buddy.setAttribute("aria-pressed", "false"); }
+      else buddyAudio.play().then(() => { groove(true); buddy.setAttribute("aria-pressed", "true"); }).catch(() => {});
     });
   }
 })();
