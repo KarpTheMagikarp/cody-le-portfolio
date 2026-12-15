@@ -944,14 +944,14 @@
 
     // the route's pixels are the same size as the desktop art's, which is 1920x1080 with a 6px grid, drawn to cover
     const desk = document.getElementById("desktop");
-    // how far the route peeks up under the desktop: down to the bottom of the hinge's shadow and no further. the hinge
-    // and its shadow are 12 cells, less the bit of it that sits over the art's black edge. a cell's size depends on
-    // the desktop's height and the desktop's height on this, so it's settled in a couple of passes
+    // how far the route peeks up under the desktop: half the hinge, 5 of its 10 cells, less whatever of it already
+    // sits over the art's black edge. a cell's size depends on the desktop's height and the desktop's height on this,
+    // so it's settled in a couple of passes
     const peek = () => {
       if (isMobile()) return root.style.removeProperty("--peek");
       for (let i = 0, was = -1; i < 4; i++) {
         const k = Math.max(desk.clientWidth / 1920, desk.clientHeight / 1080), c = 6 * k;
-        const bar = Math.max(0, 31 * c / 6 - (1080 * k - desk.clientHeight) / 2), px = Math.max(0, Math.floor(12 * c - bar));
+        const bar = Math.max(0, 31 * c / 6 - (1080 * k - desk.clientHeight) / 2), px = Math.max(0, Math.floor(5 * c - bar));
         if (px === was) break;
         root.style.setProperty("--peek", (was = px) + "px");
       }
@@ -975,6 +975,18 @@
     };
     window.addEventListener("resize", cell);
     cell();
+
+    // every so often the power light gives a little flicker, a couple of quick dips and back, like a DS's does
+    const led = page.querySelector(".ds-hinge .led");
+    (function flicker() {
+      setTimeout(() => {
+        if (led && !calm() && !document.hidden) {
+          const dips = Math.random() < 0.5 ? [0, 0.55, 0, 0.35, 0] : [0, 0.45, 0.1, 0.6, 0, 0.25, 0];
+          led.animate(dips.map((o) => ({ opacity: o })), { duration: dips.length * 45, easing: `steps(${dips.length - 1})` });
+        }
+        flicker();
+      }, 5000 + Math.random() * 9000);
+    })();
 
     // gone by the time you've scrolled a little, it's done its job
     const fadeHint = () => {

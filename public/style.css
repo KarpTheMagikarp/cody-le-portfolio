@@ -69,8 +69,8 @@ body {
    it, the way a DS always shows you there's a second screen. phones don't have the route, so they get the lot */
 :root { --peek: 0px; --desk: calc(100vh - var(--peek)); }
 @supports (height: 100dvh) { :root { --desk: calc(100dvh - var(--peek)); } }
-/* a first guess, about the hinge's height. script.js trims it to end right at the bottom of the hinge's shadow */
-@media (min-width: 769px) { :root { --peek: clamp(48px, 4.0625vw, 9vh); } }
+/* a first guess, about half the hinge. script.js works out the exact line from the cell size */
+@media (min-width: 769px) { :root { --peek: clamp(20px, 1.5625vw, 5vh); } }
 
 #desktop {
   position: relative;
@@ -643,6 +643,9 @@ body.below .app-window.open:not(.floating, #win-sent) { opacity: 0 !important; p
 :root.dark .ds-hinge .knuckle { background-color: #000; }
 .ds-hinge .knuckle.l { left: 0; background-image: url("assets/ds/hinge-l-day.png"); }
 .ds-hinge .knuckle.r { right: 0; background-image: url("assets/ds/hinge-r-day.png"); }
+/* the power light is one cell wide and four tall, 12 cells into the right knuckle. this sits over it and dims it now
+   and then, the way a DS's light flickers */
+.ds-hinge .led { right: calc(var(--c) * 11); top: calc(var(--c) * 3); width: var(--c); height: calc(var(--c) * 4); background: #000; opacity: 0; }
 .ds-hinge .mid { left: calc(var(--c) * 24); right: calc(var(--c) * 24); background: url("assets/ds/hinge-mid-day.png") 0 0 / var(--c) 100% repeat-x; }
 /* the MIC. lettering is printed on the real thing, so it's smooth type over the pixel plastic rather than pixels */
 .ds-hinge .mic {
