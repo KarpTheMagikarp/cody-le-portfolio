@@ -811,7 +811,8 @@
   // Link chasing the cucco across the Links window, and again along the bottom of the page. Done here instead of a
   // CSS tween so every step lands on a whole sprite pixel (2px at 2x), a tween slides through half pixels and the
   // art shimmers. host is whatever they run across, live says whether anyone can see it right now
-  function chase(host, live) {
+  // route() hands back a path of its own in place of the lanes, in the layer's px
+  function chase(host, live, route) {
     const chaseSpot = host.querySelector(".links-chase");
     const cucco = host.querySelector(".runner.cucco");
     const chaser = host.querySelector(".runner.link");
@@ -889,11 +890,14 @@
       const top = spot.top - win.top - host.clientTop;
       u = chaser.firstElementChild.offsetWidth / 48 || 2;
       const shape = `${host.clientWidth}|${Math.round(top)}|${Math.round(spot.height)}|${u}`;
-      if (shape !== key) { key = shape; path = measure(pathFor(host.clientWidth, top, spot.height)); }
+      if (shape !== key) {
+        key = shape;
+        path = measure(route ? route(OFF * u, BEHIND * u) : pathFor(host.clientWidth, top, spot.height));
+      }
       step(cucco, now); step(chaser, now);
       if (calm()) {
         // reduced motion: the two of them just stand together in the middle
-        const [, y] = path.pts[0], mid = host.clientWidth / 2;
+        const [, y] = path.pts[route ? 1 : 0], mid = route ? path.pts[1][0] + 40 * u : host.clientWidth / 2;
         place(chaser, mid - 25 * u, y, 1); place(cucco, mid + 20 * u, y, -1);
         return;
       }
@@ -937,6 +941,8 @@
     const cell = () => {
       const c = 6 * Math.max(desk.clientWidth / 1920, desk.clientHeight / 1080);
       page.style.setProperty("--c", c + "px");
+      // the nearest whole px, for sprites stepped through a sheet, where a fraction lets the next frame's edge show
+      page.style.setProperty("--cu", Math.round(c) + "px");
       // the art is drawn to cover, so its black bottom edge is partly or wholly cropped off depending on the screen's shape
       const overflow = (1080 * Math.max(desk.clientWidth / 1920, desk.clientHeight / 1080) - desk.clientHeight) / 2;
       const bar = Math.max(0, 31 * c / 6 - overflow) + "px";
@@ -1423,7 +1429,18 @@
       footUp = list[list.length - 1].isIntersecting;
       if (footUp) Promise.all(sheets.map(got)).then(() => foot.querySelector(".chase-layer")?.classList.add("ready"));
     }, { rootMargin: "400px 0px" }).observe(foot);
-    chase(foot, () => footUp);
+    // down here they've got the bottom of the route to themselves, kept clear of the fence and the sign: up the dirt path
+    // from off the bottom of the page, right along the grass under the fence and off the edge, back in from that edge,
+    // and down the path out of sight again. every turn they could meet head on happens off screen. all in cells of the
+    // end piece (the path runs down its columns 132 to 158, the fence ends at row 28, the sign's off to the left)
+    const end = page.querySelector(".route-end");
+    chase(foot, () => footUp, (off, behind) => {
+      const lay = foot.querySelector(".chase-layer").getBoundingClientRect(), art = end.getBoundingClientRect();
+      const c = cellPx(), ex = parseFloat(page.style.getPropertyValue("--ex")) || 0;
+      const x = (cell) => art.left - lay.left + ex + cell * c, y = (row) => art.top - lay.top + row * c;
+      const lane = y(58), track = x(145), under = art.bottom - lay.top + off + behind, out = lay.width + off + behind;
+      return { loop: true, pts: [[track, under], [track, lane], [out, lane], [track, lane], [track, under]] };
+    });
 
   }
 

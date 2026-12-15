@@ -854,15 +854,17 @@ html.hold-scroll { overflow: hidden; }
 .page-foot:not(.seen) { opacity: 0; }
 .page-foot .links-grid { gap: 18px 40px; }
 .page-foot .link-tile { color: var(--ink); }
-/* down here Link and the cucco are part of the route: drawn a cell a pixel like the rest of the art, and running
-   along the grass in front of the fence at the very bottom (31 cells into the end piece) instead of on a strip of
-   their own. the lane's bottom margin pulls the footer's end back up by 37 cells, so it reaches into the end piece */
+/* down here Link and the cucco are part of the route: drawn at the route's own pixel size (rounded to whole px, see
+   --cu in script.js) and running around the bottom of it instead of on a strip of their own. the lane's bottom margin
+   pulls the footer's end back up so the layer reaches into the end piece, and the layer runs to the page's edges and
+   bottom so they can come and go off them */
 .page-foot { padding-bottom: 0; }
 .page-foot .links-chase { height: calc(var(--c) * 48); margin: 24px 0 calc(var(--c) * -37); }
-.page-foot .runner.cucco i { width: calc(var(--c) * 16); height: calc(var(--c) * 19); background-size: calc(var(--c) * 208) 100%; }
-.page-foot .runner.link i { width: calc(var(--c) * 48); height: calc(var(--c) * 44); background-size: calc(var(--c) * 384) 100%; margin-bottom: calc(var(--c) * -13); }
-.page-foot .runner::after { bottom: calc(var(--c) * -1.5); width: calc(var(--c) * 13); height: calc(var(--c) * 3); margin-left: calc(var(--c) * -6.5); }
-.page-foot .runner.link::after { width: calc(var(--c) * 15); margin-left: calc(var(--c) * -7.5); }
+.page-foot .chase-layer { left: -24px; right: -24px; bottom: calc(var(--c) * -21); }
+.page-foot .runner.cucco i { width: calc(var(--cu) * 16); height: calc(var(--cu) * 19); background-size: calc(var(--cu) * 208) 100%; }
+.page-foot .runner.link i { width: calc(var(--cu) * 48); height: calc(var(--cu) * 44); background-size: calc(var(--cu) * 384) 100%; margin-bottom: calc(var(--cu) * -13); }
+.page-foot .runner::after { bottom: calc(var(--cu) * -1.5); width: calc(var(--cu) * 13); height: calc(var(--cu) * 3); margin-left: calc(var(--cu) * -6.5); }
+.page-foot .runner.link::after { width: calc(var(--cu) * 15); margin-left: calc(var(--cu) * -7.5); }
 .to-desktop { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; color: var(--ink); font-family: 'DotGothic16', sans-serif; font-size: 15px; text-decoration: none; cursor: var(--glove); }
 .to-desktop .arrow { display: inline-block; animation: hop 1s linear infinite reverse; }
 
