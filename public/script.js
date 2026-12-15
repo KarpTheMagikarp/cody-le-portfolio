@@ -39,8 +39,9 @@
   const soundToggle = document.getElementById("soundToggle");
   const successWin  = document.getElementById("win-sent");
 
-  // the everyday sounds come in little sets of takes from the same game menus, and each play picks one that isn't
-  // the one it just played, so clicking around never sounds like one clip on loop
+  // the everyday click is a little set of cursor ticks from the same game menus, and each play picks one that isn't
+  // the one it just played, so clicking around never sounds like one clip on loop. opening and closing are one
+  // sound each, since those are the ones you'd notice changing
   const pools = {};
   document.querySelectorAll("audio.sfx").forEach((el) => {
     el.volume = 0.35;

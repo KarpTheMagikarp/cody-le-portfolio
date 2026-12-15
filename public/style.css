@@ -628,7 +628,8 @@ body.below .app-window.open:not(.floating, #win-sent) { opacity: 0 !important; p
 .ds-hinge {
   position: absolute; left: 0; right: 0; top: calc(0px - var(--bar)); height: var(--hinge); z-index: 3; pointer-events: none;
   image-rendering: pixelated;
-  box-shadow: 0 calc(var(--c) * -1) 0 rgba(0,0,0,0.2), 0 calc(var(--c) * 2) 0 rgba(0,0,0,0.28);
+  /* the hard shadow only falls down onto the route. one going up drew a dark line along the bottom of the desktop */
+  box-shadow: 0 calc(var(--c) * 2) 0 rgba(0,0,0,0.28);
 }
 .ds-hinge > i { position: absolute; top: 0; height: 100%; background-repeat: no-repeat; background-size: 100% 100%; }
 /* the corners the rounded ends leave behind are filled with the outline, so the ends read as round on a solid hinge
@@ -759,6 +760,8 @@ body.below .app-window.open:not(.floating, #win-sent) { opacity: 0 !important; p
 #work { margin-left: calc(var(--room) - var(--lean)); margin-right: auto; }
 #about { margin-right: calc(var(--room) - var(--lean)); margin-left: auto; }
 #contact { margin-right: calc(var(--room) - var(--lean) * 0.5); margin-left: auto; }
+/* a bit more air before Contact, it's the last stop */
+#about { margin-bottom: 190px; }
 #work.demo-wide { margin-left: auto; }
 .sect:not(.seen) { opacity: 0; transform: translateY(24px); }
 .sect-body { position: relative; }
