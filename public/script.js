@@ -864,6 +864,11 @@
       for (let el = to; el; el = el.offsetParent) y += el.offsetTop;
       if (to) y -= parseFloat(getComputedStyle(to).scrollMarginTop) || 0;
       window.scrollTo({ top: Math.max(0, y), behavior: glide() });
+      // focus goes where you went, so it isn't left sitting on a link in the nav or the footer
+      // (back up top that's the start of the page, so the next Tab is the menu bar's first item)
+      const land = to || document.body;
+      if (!land.hasAttribute("tabindex")) land.tabIndex = -1;
+      land.focus({ preventScroll: true });
     });
 
     // the route's pixels are the same size as the desktop art's, which is 1920x1080 with a 6px grid, drawn to cover

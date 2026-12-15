@@ -805,8 +805,12 @@ html.hold-scroll { overflow: hidden; }
   backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
   transform: translate(-50%, -140%); opacity: 0; transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.25s ease;
 }
-body.nav-on .page-nav, .page-nav:focus-within { transform: translate(-50%, 0); opacity: 1; }
-body:not(.nav-on) .page-nav:not(:focus-within) { pointer-events: none; }
+/* tabbing into it brings it out even up on the desktop. that's :focus-visible and not :focus-within, which a mouse
+   click also sets, and then it hung around on the desktop after you'd clicked your way back up */
+body.nav-on .page-nav, .page-nav:has(:focus-visible) { transform: translate(-50%, 0); opacity: 1; }
+body:not(.nav-on) .page-nav:not(:has(:focus-visible)) { pointer-events: none; }
+/* where a jump lands takes focus so the next Tab carries on from there, without a ring round the whole section */
+body:focus, #page .sect:focus { outline: none; }
 .page-nav a { padding: 7px 16px; border-radius: 999px; color: var(--ink); text-decoration: none; font: 700 14px 'Space Mono', monospace; cursor: var(--glove); }
 .page-nav a:hover { background: rgba(127, 127, 127, 0.15); }
 .page-nav a[aria-current="true"] { background: var(--accent); color: #fff; }
