@@ -194,6 +194,7 @@
     // a click that's going to be ignored (a pond or patch that's busy, the demo mid change) gets no sound either
     if ("busy" in btn.dataset || ("inlineDemo" in btn.dataset && "morphing" in (btn.closest(".project--feature")?.dataset ?? {}))) return;
     if (id === "soundToggle" && !sfxOn) return;
+    if (jumpsDown(btn)) return SFX.click();
     // the launcher for the window that's already up front gets the fail sound (or nothing, mid double click) instead
     if (btn.matches(".launch[data-app]") && isUpFront(btn.dataset.app)) return;
     // opening and closing a window get their own sounds, everything else is the soft tick
@@ -413,7 +414,12 @@
     SFX.fail();
   }
 
+  // on a computer the menu bar's buttons are the plain site nav: they take you down to that part of the page, and the
+  // desktop's icons are what open windows. phones have no page, so there they open windows like before
+  const SECTION = { about: "about", projects: "work", contact: "contact", links: "contact" };
+  const jumpsDown = (btn) => !!btn.closest("#topbar") && !isMobile() && !!document.getElementById("page")?.offsetHeight;
   launchers.forEach((btn) => btn.addEventListener("click", (e) => {
+    if (jumpsDown(btn)) return document.querySelector(`.page-nav a[data-scroll="${SECTION[btn.dataset.app]}"]`)?.click();
     // Enter and Space report a click at 0,0, so keyboard opens grow out of the button instead of the corner
     const viaKeys = e.detail === 0, r = btn.getBoundingClientRect();
     launch(btn.dataset.app, viaKeys ? r.left + r.width / 2 : e.clientX, viaKeys ? r.top + r.height / 2 : e.clientY, viaKeys, btn.closest("#page"));
@@ -1430,21 +1436,40 @@
       footUp = list[list.length - 1].isIntersecting;
       if (footUp) Promise.all(sheets.map(got)).then(() => foot.querySelector(".chase-layer")?.classList.add("ready"));
     }, { rootMargin: "400px 0px" }).observe(foot);
-    // down here they've got the bottom of the route to themselves, kept clear of the fence and the sign: along the grass
-    // above the fence, down through the gap where the dirt path runs, right along the grass under the fence and off
-    // the edge, back in, and down the path off the bottom of the page. every turn where they'd meet head on happens off
-    // screen. all in cells of the end piece (the path and the fence gap are its columns 132 to 158, the fence is rows
-    // 7 to 28, the sign's off to the left)
+    // down here they've got the bottom of the route to themselves, kept clear of the fence and the sign. each run is
+    // one of a handful of routes: in along the grass above the fence and down through the gap where the dirt path
+    // runs, straight across above the fence either way, up the path and off along the top, or in under the fence on
+    // the right and up through the gap. a run starts and ends off screen, and the next one is jumped to from there,
+    // so they never turn round on each other in sight. all in cells of the end piece (the path and the fence gap are
+    // its columns 132 to 158, the fence is rows 7 to 28, the sign's off to the left under it)
     const end = page.querySelector(".route-end");
+    const order = [];
     chase(foot, () => footUp, (off, behind, u) => {
       const lay = foot.querySelector(".chase-layer").getBoundingClientRect(), art = end.getBoundingClientRect();
       const c = cellPx(), ex = parseFloat(page.style.getPropertyValue("--ex")) || 0;
       const x = (cell) => art.left - lay.left + ex + cell * c, y = (row) => art.top - lay.top + row * c;
       const top = y(3), lane = y(58), track = x(145);
-      // far enough below the page that Link's head is gone too, and far enough past the right edge that the turn
-      // there, the one place they run back at each other, is out of sight
-      const under = art.bottom - lay.top + 34 * u, out = lay.width + off + behind, back = -off;
-      return { loop: true, pts: [[back, top], [track, top], [track, lane], [out, lane], [track, lane], [track, under], [back, top, true]] };
+      // past the bottom far enough that Link's head is gone too, and past the edges far enough that he is
+      // (they come in from just past an edge, and leave by Link's own length further out)
+      const under = art.bottom - lay.top + 34 * u, left = -off - behind, right = lay.width + off + behind;
+      const fromLeft = -off, fromRight = lay.width + off;
+      const runs = [
+        [[fromLeft, top], [track, top], [track, lane], [right, lane], [track, lane], [track, under]],
+        [[fromLeft, top], [right, top]],
+        [[fromRight, top], [left, top]],
+        [[track, under], [track, top], [left, top]],
+        [[fromRight, lane], [track, lane], [track, top], [right, top]],
+      ];
+      // a shuffled order for the visit, kept across resizes, never the same route twice running
+      if (!order.length) {
+        for (let k = 0; k < 12; k++) {
+          let r;
+          do r = Math.floor(Math.random() * runs.length); while (r === order[k - 1]);
+          order.push(r);
+        }
+      }
+      const pts = order.flatMap((r) => runs[r].map((p, i) => (i ? p : [...p, true])));
+      return { loop: true, pts };
     });
 
   }
