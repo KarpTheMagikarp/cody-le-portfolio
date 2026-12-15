@@ -552,9 +552,14 @@ body {
   .bgvideo, #bg { transform: scale(1.08) !important; }
   /* an upright phone only fits a slice of the scene, and the middle one is mostly sky. this one has Dawn and her bike
      in it, coming up under the Welcome card, which sits up top to make room */
+  .bgvideo { object-position: 90% center; }
+  #bg { background-position: 90% center; }
+  #home { top: max(38%, 222px); }
+}
+/* the taller the phone, the bigger the scene is drawn and the more she drifts to the middle, so tall ones pan back a bit */
+@media (max-width: 768px) and (max-aspect-ratio: 10/19) {
   .bgvideo { object-position: 84% center; }
   #bg { background-position: 84% center; }
-  #home { top: max(38%, 222px); }
 }
 
 :root:not(.dark) #bgVideo-day.live { opacity: 1; }
