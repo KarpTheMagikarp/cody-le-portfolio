@@ -39,24 +39,25 @@
   const soundToggle = document.getElementById("soundToggle");
   const successWin  = document.getElementById("win-sent");
 
-  const clickEl   = document.getElementById("sfxClick");
-  const openEl    = document.getElementById("sfxOpen");
-  const closeEl   = document.getElementById("sfxClose");
+  // the everyday sounds come in little sets of takes from the same game menus, and each play picks one that isn't
+  // the one it just played, so clicking around never sounds like one clip on loop
+  const pools = {};
+  document.querySelectorAll("audio.sfx").forEach((el) => {
+    el.volume = 0.35;
+    (pools[el.dataset.pool] ??= { els: [], last: -1 }).els.push(el);
+  });
   const darkOnEl  = document.getElementById("sfxDarkOn");
   const darkOffEl = document.getElementById("sfxDarkOff");
   const failEl    = document.getElementById("sfxFail");
 
   let sfxOn = store.get("sfx") === "on";
-  if (clickEl)   clickEl.volume   = 0.35;
-  if (openEl)    openEl.volume    = 0.35;
-  if (closeEl)   closeEl.volume   = 0.35;
   if (darkOnEl)  darkOnEl.volume  = 0.5;
   if (darkOffEl) darkOffEl.volume = 0.5;
   if (failEl)    failEl.volume    = 0.5;
 
   // <audio> lags a frame or two on rapid clicks, so decode everything into buffers on the first gesture
   let audioCtx = null;
-  const sfxBuffers = {};
+  const sfxBuffers = new Map();
 
   function initAudio() {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -69,36 +70,42 @@
     if (sfxLoaded || !sfxOn) return;
     sfxLoaded = true;
     initAudio();
-    [clickEl, openEl, closeEl, darkOnEl, darkOffEl, failEl].forEach(async (el) => {
+    [...document.querySelectorAll("audio.sfx"), darkOnEl, darkOffEl, failEl].forEach(async (el) => {
       if (!el || !el.src) return;
       try {
         const data = await (await fetch(el.src)).arrayBuffer();
-        sfxBuffers[el.id] = await audioCtx.decodeAudioData(data);
+        sfxBuffers.set(el, await audioCtx.decodeAudioData(data));
       } catch {}
     });
   }
   document.addEventListener("pointerdown", loadSfx, { once: true, capture: true });
 
-  // vary is how far the pitch can wander either way. the everyday sounds get a little each time so twenty clicks in
-  // a row don't sound like one recording on repeat, the way games do it
-  function playEl(el, vary = 0) {
+  function playEl(el) {
     if (!el || !sfxOn) return;
     initAudio();
-    const buf = sfxBuffers[el.id];
+    const buf = sfxBuffers.get(el);
     if (!buf) { el.currentTime = 0; el.play().catch(() => {}); return; }
     const source = audioCtx.createBufferSource();
     const gain = audioCtx.createGain();
     source.buffer = buf;
-    source.playbackRate.value = 1 + (Math.random() * 2 - 1) * vary;
     gain.gain.value = el.volume || 1;
     source.connect(gain).connect(audioCtx.destination);
     source.start(0);
   }
 
+  function playPool(name) {
+    const p = pools[name];
+    if (!p) return;
+    let k = Math.floor(Math.random() * p.els.length);
+    if (k === p.last && p.els.length > 1) k = (k + 1 + Math.floor(Math.random() * (p.els.length - 1))) % p.els.length;
+    p.last = k;
+    playEl(p.els[k]);
+  }
+
   const SFX = {
-    click() { playEl(clickEl, 0.06); },
-    open() { playEl(openEl, 0.03); },
-    close() { playEl(closeEl, 0.03); },
+    click() { playPool("tick"); },
+    open() { playPool("open"); },
+    close() { playPool("close"); },
     darkToggle(on) { playEl(on ? darkOnEl : darkOffEl); },
     fail() { playEl(failEl); }
   };
@@ -489,8 +496,14 @@
   document.addEventListener("focusin", (e) => {
     const el = e.target;
     if (!(el instanceof HTMLElement) || !el.matches("input, textarea, select")) return;
-    if (el.closest(".app-window .content")) {
-      setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" }), 100);
+    // only the window's own content box scrolls. scrollIntoView would scroll the page too, and enough of that slid
+    // the desktop out of view, which hides its windows, form and all
+    const box = el.closest(".app-window .content");
+    if (box) {
+      setTimeout(() => {
+        const r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+        box.scrollBy({ top: r.top + r.height / 2 - (b.top + b.height / 2), behavior: calm() ? "auto" : "smooth" });
+      }, 100);
     }
   });
 
@@ -931,7 +944,10 @@
 
     // windows from the desktop stay up there, so once it's mostly scrolled off they step aside for the page.
     // ones opened from the page (the demo) float with you
-    new IntersectionObserver(([e]) => {
+    // a jump down and straight back (focus landing in the page for a moment) can arrive as two entries in one call,
+    // and the last one is where things actually are
+    new IntersectionObserver((list) => {
+      const e = list[list.length - 1];
       const below = e.intersectionRatio < 0.35;
       document.body.classList.toggle("below", below);
       // the section bar waits until the desktop's nearly gone, so it never sits on the welcome window
@@ -985,8 +1001,8 @@
     page.querySelectorAll(".sect, .page-foot").forEach((el) => seen.observe(el));
 
     // the page's copy of the trailer warms up once Work is close, not with the window's
-    new IntersectionObserver(([e], obs) => {
-      if (!e.isIntersecting) return;
+    new IntersectionObserver((list, obs) => {
+      if (!list.some((e) => e.isIntersecting)) return;
       obs.disconnect();
       if (!lean) warmTrailers(trailers.filter((t) => t.btn.closest("#page")));
     }, { rootMargin: "600px 0px" }).observe(document.getElementById("work"));
@@ -1102,7 +1118,7 @@
         const ready = [...onScreen].filter((p) => !p.dataset.busy);
         if (!calm() && !document.hidden && ready.length) {
           const patch = ready[Math.floor(Math.random() * ready.length)];
-          if (patch.matches(".pond")) ripple(patch, cellPx(), 900);
+          if (patch.matches(".pond")) ripple(patch, cellPx(), 1100);
           else rustle(tuftOf(patch), cellPx(), 720);
         }
         idle();
@@ -1129,8 +1145,8 @@
         if (slot % 3 === 1) {
           const pondH = (size < 0.7 ? 40 : 56) * c;
           let lo = edge, hi = W - edge;
-          // a Magikarp jumps about 40 cells up out of it
-          for (const k of blocks) if (k.t < py + pondH && k.b > py - 40 * c) { lo = Math.min(lo, k.l); hi = Math.max(hi, k.r); }
+          // a Magikarp can jump about 50 cells up from the top of the water
+          for (const k of blocks) if (k.t < py + pondH && k.b > py - 50 * c) { lo = Math.min(lo, k.l); hi = Math.max(hi, k.r); }
           const [from, to] = left ? [0, lo] : [hi, W];
           const pondW = [56, 40].map((w) => w * c).find((w) => to - from - w - 2 * pad >= 0);
           if (pondW && py + pondH < bottom + ph) {
@@ -1183,10 +1199,10 @@
       pond.style.setProperty("--sx", sx);
       pond.style.setProperty("--sy", sy);
     };
-    // a ring spreading out over the water, a cell thick and in steps like everything else
+    // the ripple's ten frames, played off its strip
     const ripple = (pond, c, ms) => pond.querySelector(".ripple").animate(
-      [{ width: 6 * c + "px", height: 2 * c + "px", opacity: 1 }, { width: 30 * c + "px", height: 10 * c + "px", opacity: 0 }],
-      { duration: ms, easing: "steps(6)" }).finished;
+      [{ backgroundPositionX: "0px", visibility: "visible" }, { backgroundPositionX: -330 * c + "px", visibility: "visible" }],
+      { duration: ms, easing: "steps(10)" }).finished;
     let replant = 0;
     const replantSoon = () => { clearTimeout(replant); replant = setTimeout(plant, 200); };
     window.addEventListener("resize", replantSoon);
@@ -1235,20 +1251,30 @@
       patch.dataset.busy = "1";
       const room = out < 2;
       if (room) out++;
-      try { await (patch.matches(".pond") ? fish(patch, room) : encounter(patch, room)); } finally { if (room) out--; delete patch.dataset.busy; }
+      try { await (patch.matches(".pond") ? fish(patch, room, e) : encounter(patch, room)); } finally { if (room) out--; delete patch.dataset.busy; }
     });
 
     // the pond only ever has a Magikarp in it. it flops up out of the water twice, Splash and all, and drops back in
     const KARP = 19;
-    async function fish(pond, room) {
+    async function fish(pond, room, e) {
       const c = cellPx(), fast = calm();
+      // he comes up where you clicked, kept inside the water with room for his width. from the keyboard it's the spot
+      // the last ripple came from
+      if (e.detail) {
+        const r = pond.getBoundingClientRect(), w = +pond.dataset.w, h = +pond.dataset.h;
+        const clamp = (v, a, b) => Math.min(b, Math.max(a, Math.round(v)));
+        const sx = clamp((e.clientX - r.left) / c, 20, w - 20), sy = clamp((e.clientY - r.top) / c, 14, h - 10);
+        Object.assign(pond.dataset, { sx, sy });
+        pond.style.setProperty("--sx", sx);
+        pond.style.setProperty("--sy", sy);
+      }
       if (!room) return ripple(pond, c, fast ? 0 : 600);
       const shiny = Math.random() < 1 / 12;
       const karp = pond.querySelector(".karp");
       karp.classList.toggle("shiny", shiny);
       const sprite = new Image();
       sprite.src = `assets/mons/magikarp${shiny ? "-shiny" : ""}.png`;
-      await Promise.all([ripple(pond, c, fast ? 0 : 500), sprite.decode().catch(() => {})]);
+      await Promise.all([ripple(pond, c, fast ? 0 : 600), sprite.decode().catch(() => {})]);
       if (!pond.isConnected) return;
       said.textContent = `A wild ${shiny ? "shiny " : ""}Magikarp appeared! It used Splash!`;
       if (sfxOn) Object.assign(new Audio("assets/cries/magikarp.mp3"), { volume: 0.35 }).play().catch(() => {});
@@ -1262,12 +1288,17 @@
         await new Promise((r) => setTimeout(r, 1800));
         karp.style.transform = "";
       } else {
-        for (const [up, ms] of [[22, 900], [12, 700]]) {
-          const hop = karp.animate([at("100%"), { ...at(-up * c + "px"), easing: "cubic-bezier(0.35, 0, 0.6, 1)" }, at("100%")],
-            { duration: ms, easing: "cubic-bezier(0.2, 0.6, 0.4, 1)" });
+        // slow enough to actually see who it is: a rise, a moment of hang time at the top, then the drop
+        for (const [up, ms] of [[22, 1500], [12, 1100]]) {
+          const top = at(-up * c + "px");
+          const hop = karp.animate([
+            { ...at("100%"), easing: "cubic-bezier(0.2, 0.7, 0.4, 1)" },
+            { ...top, offset: 0.42, easing: "linear" },
+            { ...top, offset: 0.56, easing: "cubic-bezier(0.55, 0, 0.8, 0.4)" },
+            at("100%")], { duration: ms });
           if (shiny && up === 22) wait(ms * 0.4).then(() => sparkleAt(pond, +pond.dataset.sx, +pond.dataset.sy - 16 - up, c, false));
           await hop.finished;
-          await ripple(pond, c, 450);
+          await ripple(pond, c, 700);
         }
       }
       flop?.cancel();
@@ -1319,7 +1350,7 @@
     }
 
     let footUp = false;
-    new IntersectionObserver(([e]) => { footUp = e.isIntersecting; }).observe(foot);
+    new IntersectionObserver((list) => { footUp = list[list.length - 1].isIntersecting; }).observe(foot);
     chase(foot, () => footUp);
 
   }

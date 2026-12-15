@@ -688,11 +688,13 @@ body.below .app-window.open:not(.floating, #win-sent) { opacity: 0 !important; p
 }
 :root.dark .pond .pond-art { border-image-source: url("assets/route/pond-night.png"); }
 .pond:focus-visible { outline: 3px solid #0d1424; outline-offset: 5px; box-shadow: 0 0 0 3px #fff; border-radius: 4px; }
+/* two pixel rings spreading out and breaking up, ten frames on a strip, centred on its spot (cell 16,7 of the frame) */
 .pond .ripple {
-  position: absolute; left: calc(var(--c) * var(--sx)); top: calc(var(--c) * var(--sy)); width: 0; height: 0; opacity: 0;
-  transform: translate(-50%, -50%); border: var(--c) solid rgba(225, 243, 255, 0.85); border-radius: 50%; pointer-events: none;
+  position: absolute; left: calc(var(--c) * (var(--sx) - 16)); top: calc(var(--c) * (var(--sy) - 7));
+  width: calc(var(--c) * 33); height: calc(var(--c) * 15); visibility: hidden; pointer-events: none;
+  background: url("assets/route/ripple-day.png") 0 0 / calc(var(--c) * 330) 100% no-repeat;
 }
-:root.dark .pond .ripple { border-color: rgba(170, 195, 230, 0.6); }
+:root.dark .pond .ripple { background-image: url("assets/route/ripple-night.png"); }
 /* it comes up out of the water at its spot, so it's clipped there and has 48 cells of air above */
 .pond .karp-clip {
   position: absolute; z-index: 2; left: calc(var(--c) * (var(--sx) - 30)); width: calc(var(--c) * 60);
