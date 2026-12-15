@@ -1045,6 +1045,8 @@
     plant();
 
     const said = page.querySelector("#encounter");
+    // something always comes out, but only two at a time, so mashing every patch at once just rustles the rest
+    let out = 0, last = "";
     const title = (n) => n[0].toUpperCase() + n.slice(1);
     function sparkle(patch, tuft, w, h, c, fast) {
       const el = patch.querySelector(".sparkle"), fw = 35.5 * c;
@@ -1069,17 +1071,27 @@
       const patch = e.target.closest(".tallgrass");
       if (!patch || patch.dataset.busy) return;
       patch.dataset.busy = "1";
+      const room = out < 2;
+      if (room) out++;
+      try { await encounter(patch, room); } finally { if (room) out--; delete patch.dataset.busy; }
+    });
+
+    async function encounter(patch, room) {
       const c = cellPx(), fast = calm();
       const rows = patch.querySelectorAll(".row"), mon = patch.querySelector(".mon");
-      // about a coin flip whether anything's in there, and one in twelve of those is shiny
-      const name = Math.random() < 0.5 ? MONS[Math.floor(Math.random() * MONS.length)] : null;
+      // never the same one twice running, and one in twelve is shiny
+      let name = null;
+      if (room) {
+        do name = MONS[Math.floor(Math.random() * MONS.length)]; while (name === last);
+        last = name;
+      }
       const shiny = !!name && Math.random() < 1 / 12;
       let ready = null;
       if (name) { mon.src = `assets/mons/${name}${shiny ? "-shiny" : ""}.png`; ready = mon.decode().catch(() => {}); }
       // the rustle moves in whole cells, like the game's
       const shake = [0, 1, -1, 1, 0].map((k) => ({ transform: `translateX(${k * c}px)` }));
       await Promise.all([...rows].map((r, k) => r.animate(k ? shake.slice().reverse() : shake, { duration: fast ? 0 : 320, easing: "steps(4)" }).finished));
-      if (!name) { said.textContent = "Nothing in the grass."; delete patch.dataset.busy; return; }
+      if (!name) return;
       await ready;
       // a resize can replant mid rustle, and then this patch is gone
       if (!patch.isConnected) return;
@@ -1109,8 +1121,7 @@
       await new Promise((r) => setTimeout(r, 1500));
       patch.querySelector(".sparkle").style.visibility = "";
       await mon.animate([at("0px"), at("100%")], { duration: fast ? 0 : 320, easing: "steps(6)", fill: "forwards" }).finished;
-      delete patch.dataset.busy;
-    });
+    }
 
     let footUp = false;
     new IntersectionObserver(([e]) => { footUp = e.isIntersecting; }).observe(foot);
