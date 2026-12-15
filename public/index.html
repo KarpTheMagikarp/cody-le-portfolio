@@ -305,12 +305,18 @@
 
   <!-- the scroll version. each [data-clone] is swapped for a copy of that bit of a window by script.js, so the windows
        stay the one place the content lives and anything added to them shows up down here too -->
-  <div id="page" data-look="textbox">
+  <div id="page">
     <!-- the route you walk down into from the desktop: grass the whole way, trees along the top, a fence and the path
          out at the bottom. drawn in cells the same size as the desktop's, so the pixels line up with its screen grid -->
     <div class="route" aria-hidden="true"><div class="route-trees"></div><div class="route-end"></div></div>
+    <nav class="page-nav" aria-label="Sections">
+      <a href="#work" data-scroll="work">Work</a>
+      <a href="#about" data-scroll="about">About</a>
+      <a href="#contact" data-scroll="contact">Contact</a>
+      <a href="#top" class="to-top">Desktop ↑</a>
+    </nav>
     <section id="work" class="sect" aria-labelledby="workTitle">
-      <div class="sect-bar"><h2 id="workTitle" class="type">Work</h2></div>
+      <div class="sect-bar"><span class="sect-num" aria-hidden="true">01</span><h2 id="workTitle" class="type">Work</h2></div>
       <div class="sect-body">
         <h3 class="list-head list-head--first">Featured</h3>
         <div data-clone="#win-projects .project--feature"></div>
@@ -321,32 +327,28 @@
     </section>
 
     <section id="about" class="sect" aria-labelledby="aboutPageTitle">
-      <div class="sect-bar"><h2 id="aboutPageTitle" class="type">About</h2></div>
+      <div class="sect-bar"><span class="sect-num" aria-hidden="true">02</span><h2 id="aboutPageTitle" class="type">About</h2></div>
       <div class="sect-body">
         <div data-clone="#win-about .about-card"></div>
       </div>
     </section>
 
     <section id="contact" class="sect" aria-labelledby="contactPageTitle">
-      <div class="sect-bar"><h2 id="contactPageTitle" class="type">Contact</h2></div>
+      <div class="sect-bar"><span class="sect-num" aria-hidden="true">03</span><h2 id="contactPageTitle" class="type">Contact</h2></div>
       <div class="sect-body">
-        <div data-clone="#win-contact .pixel-card"></div>
+        <div class="contact-grid">
+          <div data-clone="#win-contact .pixel-card"></div>
+          <div class="contact-links"><div data-clone="#win-links .links-grid"></div></div>
+        </div>
       </div>
     </section>
 
     <footer class="page-foot">
-      <div data-clone="#win-links .links-grid"></div>
       <div class="links-chase" aria-hidden="true"></div>
       <div data-clone="#win-links .chase-layer"></div>
       <a class="to-desktop" href="#top">back to the desktop<span class="arrow" aria-hidden="true">↑</span></a>
     </footer>
 
-    <!-- preview only, so both looks can be clicked between. comes out before this merges -->
-    <div class="look-pick" role="group" aria-label="Page look">
-      <button type="button" data-look="textbox" aria-pressed="true">Textbox</button>
-      <button type="button" data-look="homepage" aria-pressed="false">Homepage</button>
-      <button type="button" data-look="windows" aria-pressed="false">Windows</button>
-    </div>
   </div>
   </main>
 </body>

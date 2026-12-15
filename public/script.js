@@ -817,7 +817,7 @@
   if (page) {
     const glide = () => (calm() ? "auto" : "smooth");
     document.addEventListener("click", (e) => {
-      const go = e.target.closest("[data-scroll], #seeWork, .to-desktop");
+      const go = e.target.closest("[data-scroll], #seeWork, .to-desktop, .to-top");
       if (!go) return;
       e.preventDefault();
       const to = go === seeWork ? document.getElementById("work") : go.dataset.scroll && document.getElementById(go.dataset.scroll);
@@ -830,6 +830,9 @@
     const cell = () => {
       const c = 6 * Math.max(desk.clientWidth / 1920, desk.clientHeight / 1080);
       page.style.setProperty("--c", c + "px");
+      // the art is drawn to cover, so its black bottom edge is partly or wholly cropped off depending on the screen's shape
+      const overflow = (1080 * Math.max(desk.clientWidth / 1920, desk.clientHeight / 1080) - desk.clientHeight) / 2;
+      page.style.setProperty("--bar", Math.max(0, 31 * c / 6 - overflow) + "px");
       // the fence and path piece is 293 cells wide, centered but landing on a whole cell so it stays on the grid
       page.style.setProperty("--ex", Math.floor((page.clientWidth - 293 * c) / 2 / c) * c + "px");
     };
@@ -863,7 +866,7 @@
       [...text].forEach((c, i) => {
         const ch = document.createElement("span");
         ch.className = "ch"; ch.textContent = c; ch.setAttribute("aria-hidden", "true");
-        ch.style.setProperty("--c", i);
+        ch.style.setProperty("--k", i);
         h.append(ch);
       });
     });
@@ -889,16 +892,19 @@
       if (!lean) warmTrailers(trailers.filter((t) => t.btn.closest("#page")));
     }, { rootMargin: "600px 0px" }).observe(document.getElementById("work"));
 
+    // the section you're in lights up in the bar
+    const navLinks = [...page.querySelectorAll(".page-nav [data-scroll]")];
+    const spy = new IntersectionObserver((entries) => entries.forEach((e) => {
+      if (!e.isIntersecting) return;
+      navLinks.forEach((a) => (a.dataset.scroll === e.target.id ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")));
+    }), { rootMargin: "-45% 0px -50% 0px" });
+    page.querySelectorAll(".sect").forEach((sec) => spy.observe(sec));
+
     const foot = page.querySelector(".page-foot");
     let footUp = false;
     new IntersectionObserver(([e]) => { footUp = e.isIntersecting; }).observe(foot);
     chase(foot, () => footUp);
 
-    // preview only: flips between the two looks
-    page.querySelectorAll(".look-pick [data-look]").forEach((b) => b.addEventListener("click", () => {
-      page.dataset.look = b.dataset.look;
-      page.querySelectorAll(".look-pick [data-look]").forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
-    }));
   }
 
   const buddy = document.getElementById("buddy");
