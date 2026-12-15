@@ -595,16 +595,14 @@ body.below .app-window.open:not(.floating) { opacity: 0 !important; pointer-even
 #page {
   /* --c is one cell of the desktop's screen grid and --bar is however much of the art's black bottom edge is on
      screen, both set by script.js from how big the scene is drawn */
-  --c: 4.8px; --bar: 0px; --fade: calc(var(--c) * 16);
+  --c: 4.8px; --bar: 0px; --hinge: clamp(46px, 4.2vw, 74px);
   position: relative; z-index: 2; overflow-x: clip; color: var(--ink); background-color: var(--page-bg);
-  padding: calc(var(--c) * 61 - var(--fade) - var(--bar) + 64px) 24px calc(var(--c) * 112);
+  padding: calc(var(--hinge) - var(--bar) + var(--c) * 61 + 64px) 24px calc(var(--c) * 112);
 }
-#page > :not(.route, .page-nav) { position: relative; z-index: 1; }
-/* the route starts up under the bottom of the desktop and fades in over it, so the two blend instead of meeting
-   on a seam, and covers the art's black edge on screens that show it */
-.route { position: absolute; inset: calc(0px - var(--fade) - var(--bar)) 0 0 0; z-index: 0; pointer-events: none; image-rendering: pixelated;
-  --ease: linear-gradient(to bottom, transparent, rgba(0,0,0,0.1) calc(var(--fade) * 0.3), rgba(0,0,0,0.45) calc(var(--fade) * 0.6), rgba(0,0,0,0.85) calc(var(--fade) * 0.85), #000 var(--fade));
-  -webkit-mask-image: var(--ease); mask-image: var(--ease);
+#page > :not(.route, .page-nav, .ds-hinge) { position: relative; z-index: 1; }
+/* the desktop is the top screen and the route the bottom one, so a DS hinge splits them. it sits over the art's
+   black bottom edge wherever the screen shows it, and the route starts right under it */
+.route { position: absolute; inset: calc(var(--hinge) - var(--bar)) 0 0 0; z-index: 0; pointer-events: none; image-rendering: pixelated;
   background: url("assets/route/grass-day.png") 0 0 / calc(var(--c) * 90) calc(var(--c) * 80) repeat; }
 .route-trees { position: absolute; left: 0; right: 0; top: 0; height: calc(var(--c) * 61);
   background: url("assets/route/trees-day.png") 0 0 / calc(var(--c) * 32) 100% repeat-x; }
@@ -622,6 +620,39 @@ body.below .app-window.open:not(.floating) { opacity: 0 !important; pointer-even
 :root.dark .route-end { background-image: url("assets/route/end-night.png"); }
 :root.dark .route-end::before { background-image: url("assets/route/fence-l-night.png"); }
 :root.dark .route-end::after { background-image: url("assets/route/fence-r-night.png"); }
+/* the hinge: a silver DS Lite by day, with its MIC. slot and lights, and a black DSi by night with the camera in
+   the middle. it's raised, so it throws a little shadow onto both screens */
+.ds-hinge {
+  position: absolute; left: 0; right: 0; top: calc(0px - var(--bar)); height: var(--hinge); z-index: 3; pointer-events: none;
+  background: linear-gradient(180deg, #7d8189 0%, #dfe2e6 12%, #ffffff 24%, #e3e5e9 42%, #c3c6cc 64%, #9da1a8 84%, #6d7178 100%);
+  box-shadow: 0 -6px 14px rgba(0,0,0,0.28), 0 8px 16px rgba(0,0,0,0.38);
+}
+.ds-hinge .knuckle { position: absolute; top: 0; bottom: 0; width: 9%; background: inherit; filter: brightness(0.97); }
+.ds-hinge .knuckle.l { left: 0; border-right: 2px solid rgba(0,0,0,0.22); box-shadow: 1px 0 0 rgba(255,255,255,0.55); }
+.ds-hinge .knuckle.r { right: 0; border-left: 2px solid rgba(0,0,0,0.22); box-shadow: -1px 0 0 rgba(255,255,255,0.55); }
+.ds-hinge .mic {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 8px;
+  font: 700 11px 'Space Mono', monospace; letter-spacing: 0.08em; color: #55585e;
+}
+.ds-hinge .mic b { width: 4px; height: 15px; border-radius: 2px; background: #1b1c1f; box-shadow: inset 0 1px 1px rgba(255,255,255,0.15); }
+.ds-hinge .leds { position: absolute; right: calc(9% + 16px); top: 50%; transform: translateY(-50%); display: flex; gap: 5px; }
+.ds-hinge .leds i { width: 4px; height: 16px; border-radius: 2px; background: #9aa0a8; box-shadow: inset 0 1px 1px rgba(0,0,0,0.3); }
+.ds-hinge .leds i:first-child { background: #8cff6e; box-shadow: 0 0 6px 1px rgba(120,255,90,0.7); }
+.ds-hinge .cam { display: none; }
+:root.dark .ds-hinge {
+  background: linear-gradient(180deg, #030304 0%, #2e3034 13%, #4a4d52 24%, #26282b 46%, #16171a 70%, #0a0a0b 100%);
+  box-shadow: 0 -6px 14px rgba(0,0,0,0.45), 0 8px 18px rgba(0,0,0,0.6);
+}
+:root.dark .ds-hinge .knuckle.l, :root.dark .ds-hinge .knuckle.r { border-color: rgba(0,0,0,0.6); box-shadow: none; filter: brightness(1.1); }
+:root.dark .ds-hinge .mic { display: none; }
+:root.dark .ds-hinge .cam {
+  display: block; position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; transform: translate(-50%, -50%); border-radius: 50%;
+  background: radial-gradient(circle at 38% 36%, #6f8fb3 0 10%, #142235 22% 50%, #2d3035 54% 68%, #0b0b0c 72%);
+  box-shadow: 0 0 0 1px rgba(255,255,255,0.08);
+}
+:root.dark .ds-hinge .leds i { background: #2a2c30; box-shadow: inset 0 1px 1px rgba(0,0,0,0.6); }
+:root.dark .ds-hinge .leds i:first-child { background: #7dd8ff; box-shadow: 0 0 6px 1px rgba(110,200,255,0.7); }
+
 /* the same DS style screen grid that's baked into the desktop art: soft dark columns, fainter rows, one cell a pixel */
 .route::after { content: ""; position: absolute; inset: 0;
   background-image: linear-gradient(90deg, rgba(0,0,0,var(--gx)), transparent 40%, transparent 60%, rgba(0,0,0,var(--gx))),
