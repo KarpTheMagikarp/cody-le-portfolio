@@ -69,9 +69,9 @@ body {
    it, the way a DS always shows you there's a second screen. phones don't have the route, so they get the lot */
 :root { --peek: 0px; --desk: calc(100vh - var(--peek)); }
 @supports (height: 100dvh) { :root { --desk: calc(100dvh - var(--peek)); } }
-/* about 18 of the route's cells, enough for the hinge and a line of grass, which go by the screen's width on anything wider than 16:9, and never so much it
-   squeezes the desktop on a short screen */
-@media (min-width: 769px) { :root { --peek: clamp(56px, 5.625vw, 12vh); } }
+/* about 13 of the route's cells (they go by the screen's width on anything wider than 16:9): the hinge and a sliver
+   of grass under it, enough to say there's more down there without eating into the desktop */
+@media (min-width: 769px) { :root { --peek: clamp(48px, 4.0625vw, 9vh); } }
 
 #desktop {
   position: relative;
