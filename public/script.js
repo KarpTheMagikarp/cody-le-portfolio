@@ -40,11 +40,10 @@
   const successWin  = document.getElementById("win-sent");
 
   // the everyday click is a little set of cursor ticks from the same game menus, and each play picks one that isn't
-  // the one it just played, so clicking around never sounds like one clip on loop. opening and closing share one
-  // three note jingle (A, E, D) that goes in order, so open, close, open plays the whole thing instead of two tunes
-  // cutting each other off. the ticks in between keep it going, and it only starts over after a pause
+  // the one it just played, so clicking around never sounds like one clip on loop. opening and closing share the six
+  // menu sounds and step through them in the order they're listed in the html: the three that aren't piano, then the three
+  // piano notes climbing (A#4, A5, A#5), so a run of opens and closes always gets round to the little piano bit
   const pools = {};
-  let lastSound = 0;
   document.querySelectorAll("audio.sfx").forEach((el) => {
     el.volume = 0.35;
     (pools[el.dataset.pool] ??= { els: [], last: -1, tune: el.dataset.pool !== "tick" }).els.push(el);
@@ -99,10 +98,8 @@
   function playPool(name) {
     const p = pools[name];
     if (!p) return;
-    const now = performance.now(), idle = now - lastSound > 3000;
-    lastSound = now;
     let k;
-    if (p.tune) k = idle ? 0 : (p.last + 1) % p.els.length;
+    if (p.tune) k = (p.last + 1) % p.els.length;
     else {
       k = Math.floor(Math.random() * p.els.length);
       if (k === p.last && p.els.length > 1) k = (k + 1 + Math.floor(Math.random() * (p.els.length - 1))) % p.els.length;
