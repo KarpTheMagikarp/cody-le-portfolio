@@ -13,6 +13,9 @@
   const net = navigator.connection;
   const lean = !!(net && (net.saveData || /2g/.test(net.effectiveType)));
 
+  // player commands go to this origin only, so if a frame ever ends up somewhere else it just doesn't hear them
+  const YT = "https://www.youtube-nocookie.com";
+
   // the scroll version under the desktop is copies of the windows' content, so the windows stay the one place to edit.
   // ids get a -p (and whatever points at them follows) so the copies never collide with the originals
   document.querySelectorAll("#page [data-clone]").forEach((slot) => {
@@ -299,7 +302,7 @@
   // closing a window shouldn't leave its trailer talking in the background. enablejsapi on every player is what
   // lets this pause them, and it's a no-op for one that never started
   function hush(win) {
-    win.querySelectorAll('iframe[src*="youtube"]').forEach((f) => f.contentWindow?.postMessage(JSON.stringify({ event: "command", func: "pauseVideo", args: [] }), "*"));
+    win.querySelectorAll('iframe[src*="youtube"]').forEach((f) => f.contentWindow?.postMessage(JSON.stringify({ event: "command", func: "pauseVideo", args: [] }), YT));
   }
 
   function hideNow(app) {
@@ -721,7 +724,7 @@
   // instant instead of waiting on a megabyte of YouTube. clicking before it's ready builds one that autoplays
   function ytFrame(id, query) {
     const frame = document.createElement("iframe");
-    frame.src = `https://www.youtube-nocookie.com/embed/${id}?${query}`;
+    frame.src = `${YT}/embed/${id}?${query}`;
     frame.title = "ArmyOfOne demo video";
     frame.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
     frame.referrerPolicy = "strict-origin-when-cross-origin";
@@ -752,7 +755,7 @@
     // the button's about to vanish, focus goes to the player so it doesn't drop to the top of the page
     t.frame.focus();
     t.btn.remove();
-    t.frame.contentWindow.postMessage(JSON.stringify({ event: "command", func: "playVideo", args: [] }), "*");
+    t.frame.contentWindow.postMessage(JSON.stringify({ event: "command", func: "playVideo", args: [] }), YT);
   }));
 
   // the windows' pictures (photos, stickers, the trailer and its player, the Buster clip, Link and the cucco) all come
