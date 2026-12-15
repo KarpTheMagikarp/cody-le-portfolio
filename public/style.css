@@ -859,7 +859,7 @@ html.hold-scroll { overflow: hidden; }
    pulls the footer's end back up so the layer reaches into the end piece, and the layer runs to the page's edges and
    bottom so they can come and go off them */
 .page-foot { padding-bottom: 0; }
-.page-foot .links-chase { height: calc(var(--c) * 48); margin: 24px 0 calc(var(--c) * -37); }
+.page-foot .links-chase { height: calc(var(--c) * 80); margin: 24px 0 calc(var(--c) * -37); }
 .page-foot .chase-layer { left: -24px; right: -24px; bottom: calc(var(--c) * -21); }
 .page-foot .runner.cucco i { width: calc(var(--cu) * 16); height: calc(var(--cu) * 19); background-size: calc(var(--cu) * 208) 100%; }
 .page-foot .runner.link i { width: calc(var(--cu) * 48); height: calc(var(--cu) * 44); background-size: calc(var(--cu) * 384) 100%; margin-bottom: calc(var(--cu) * -13); }

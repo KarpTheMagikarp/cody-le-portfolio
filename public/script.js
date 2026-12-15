@@ -849,7 +849,8 @@
 
     function measure(path) {
       let total = 0;
-      path.lens = path.pts.slice(1).map((p, i) => { const l = Math.hypot(p[0] - path.pts[i][0], p[1] - path.pts[i][1]); total += l; return l; });
+      // a point flagged true is jumped to, taking no time, for getting back round to the start off screen
+      path.lens = path.pts.slice(1).map((p, i) => { const l = p[2] ? 0 : Math.hypot(p[0] - path.pts[i][0], p[1] - path.pts[i][1]); total += l; return l; });
       path.total = total;
       return path;
     }
@@ -892,7 +893,7 @@
       const shape = `${host.clientWidth}|${Math.round(top)}|${Math.round(spot.height)}|${u}`;
       if (shape !== key) {
         key = shape;
-        path = measure(route ? route(OFF * u, BEHIND * u) : pathFor(host.clientWidth, top, spot.height));
+        path = measure(route ? route(OFF * u, BEHIND * u, u) : pathFor(host.clientWidth, top, spot.height));
       }
       step(cucco, now); step(chaser, now);
       if (calm()) {
@@ -1429,17 +1430,21 @@
       footUp = list[list.length - 1].isIntersecting;
       if (footUp) Promise.all(sheets.map(got)).then(() => foot.querySelector(".chase-layer")?.classList.add("ready"));
     }, { rootMargin: "400px 0px" }).observe(foot);
-    // down here they've got the bottom of the route to themselves, kept clear of the fence and the sign: up the dirt path
-    // from off the bottom of the page, right along the grass under the fence and off the edge, back in from that edge,
-    // and down the path out of sight again. every turn they could meet head on happens off screen. all in cells of the
-    // end piece (the path runs down its columns 132 to 158, the fence ends at row 28, the sign's off to the left)
+    // down here they've got the bottom of the route to themselves, kept clear of the fence and the sign: along the grass
+    // above the fence, down through the gap where the dirt path runs, right along the grass under the fence and off
+    // the edge, back in, and down the path off the bottom of the page. every turn where they'd meet head on happens off
+    // screen. all in cells of the end piece (the path and the fence gap are its columns 132 to 158, the fence is rows
+    // 7 to 28, the sign's off to the left)
     const end = page.querySelector(".route-end");
-    chase(foot, () => footUp, (off, behind) => {
+    chase(foot, () => footUp, (off, behind, u) => {
       const lay = foot.querySelector(".chase-layer").getBoundingClientRect(), art = end.getBoundingClientRect();
       const c = cellPx(), ex = parseFloat(page.style.getPropertyValue("--ex")) || 0;
       const x = (cell) => art.left - lay.left + ex + cell * c, y = (row) => art.top - lay.top + row * c;
-      const lane = y(58), track = x(145), under = art.bottom - lay.top + off + behind, out = lay.width + off + behind;
-      return { loop: true, pts: [[track, under], [track, lane], [out, lane], [track, lane], [track, under]] };
+      const top = y(3), lane = y(58), track = x(145);
+      // far enough below the page that Link's head is gone too, and far enough past the right edge that the turn
+      // there, the one place they run back at each other, is out of sight
+      const under = art.bottom - lay.top + 34 * u, out = lay.width + off + behind, back = -off;
+      return { loop: true, pts: [[back, top], [track, top], [track, lane], [out, lane], [track, lane], [track, under], [back, top, true]] };
     });
 
   }
