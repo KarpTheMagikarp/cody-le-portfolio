@@ -42,11 +42,13 @@
   // the everyday click is a little set of cursor ticks from the same game menus, and each play picks one that isn't
   // the one it just played, so clicking around never sounds like one clip on loop. opening and closing are three
   // notes each that go in order instead (open climbs A, E, D, close comes back down), so a few in a row play like a
-  // little jingle, and after a pause it starts over from the first note
+  // little jingle, and after a pause it starts over from the first note. the ticks in between count as keeping it going,
+  // so open, click around a bit, open again still lands on the next note instead of starting over
   const pools = {};
+  let lastSound = 0;
   document.querySelectorAll("audio.sfx").forEach((el) => {
     el.volume = 0.35;
-    (pools[el.dataset.pool] ??= { els: [], last: -1, at: 0, tune: el.dataset.pool !== "tick" }).els.push(el);
+    (pools[el.dataset.pool] ??= { els: [], last: -1, tune: el.dataset.pool !== "tick" }).els.push(el);
   });
   const darkOnEl  = document.getElementById("sfxDarkOn");
   const darkOffEl = document.getElementById("sfxDarkOff");
@@ -98,12 +100,11 @@
   function playPool(name) {
     const p = pools[name];
     if (!p) return;
+    const now = performance.now(), idle = now - lastSound > 3000;
+    lastSound = now;
     let k;
-    if (p.tune) {
-      const now = performance.now();
-      k = now - p.at > 2500 ? 0 : (p.last + 1) % p.els.length;
-      p.at = now;
-    } else {
+    if (p.tune) k = idle ? 0 : (p.last + 1) % p.els.length;
+    else {
       k = Math.floor(Math.random() * p.els.length);
       if (k === p.last && p.els.length > 1) k = (k + 1 + Math.floor(Math.random() * (p.els.length - 1))) % p.els.length;
     }
