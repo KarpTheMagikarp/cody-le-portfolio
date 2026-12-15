@@ -309,7 +309,8 @@
     <!-- the route you walk down into from the desktop: grass the whole way, trees along the top, a fence and the path
          out at the bottom. drawn in cells the same size as the desktop's, so the pixels line up with its screen grid -->
     <div class="ds-hinge" aria-hidden="true"><i class="knuckle l"></i><i class="mid"></i><i class="mic">MIC.</i><i class="knuckle r"></i></div>
-    <div class="route" aria-hidden="true"><div class="route-trees"></div><div class="route-end"></div></div>
+    <div class="route"><div class="route-trees" aria-hidden="true"></div><div class="route-end" aria-hidden="true"></div><div class="route-grass"></div></div>
+    <p id="encounter" class="sr-only" role="status"></p>
     <nav class="page-nav" aria-label="Sections">
       <a href="#work" data-scroll="work">Work</a>
       <a href="#about" data-scroll="about">About</a>
@@ -317,7 +318,7 @@
       <a href="#top" class="to-top">Desktop <span aria-hidden="true">↑</span></a>
     </nav>
     <section id="work" class="sect" aria-labelledby="workTitle">
-      <div class="sect-bar"><span class="sect-num" aria-hidden="true">01</span><h2 id="workTitle" class="type">Work</h2></div>
+      <div class="sect-bar"><h2 id="workTitle">Work</h2></div>
       <div class="sect-body">
         <h3 class="list-head list-head--first">Featured</h3>
         <div data-clone="#win-projects .project--feature"></div>
@@ -328,14 +329,14 @@
     </section>
 
     <section id="about" class="sect" aria-labelledby="aboutPageTitle">
-      <div class="sect-bar"><span class="sect-num" aria-hidden="true">02</span><h2 id="aboutPageTitle" class="type">About</h2></div>
+      <div class="sect-bar"><h2 id="aboutPageTitle">About</h2></div>
       <div class="sect-body">
         <div data-clone="#win-about .about-card"></div>
       </div>
     </section>
 
     <section id="contact" class="sect" aria-labelledby="contactPageTitle">
-      <div class="sect-bar"><span class="sect-num" aria-hidden="true">03</span><h2 id="contactPageTitle" class="type">Contact</h2></div>
+      <div class="sect-bar"><h2 id="contactPageTitle">Contact</h2></div>
       <div class="sect-body">
         <div class="contact-grid">
           <div data-clone="#win-contact .pixel-card"></div>

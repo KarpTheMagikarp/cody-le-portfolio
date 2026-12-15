@@ -914,18 +914,6 @@
     // the role reads as two lines in the narrow photo column, not one that strands its dot
     page.querySelectorAll(".profile-role").forEach((r) => { r.innerHTML = r.innerHTML.replace(" · ", "<br>"); });
 
-    // each title types in a letter at a time. the letters are hidden from screen readers and the label reads whole
-    page.querySelectorAll(".type").forEach((h) => {
-      const text = h.textContent;
-      h.setAttribute("aria-label", text);
-      h.textContent = "";
-      [...text].forEach((c, i) => {
-        const ch = document.createElement("span");
-        ch.className = "ch"; ch.textContent = c; ch.setAttribute("aria-hidden", "true");
-        ch.style.setProperty("--k", i);
-        h.append(ch);
-      });
-    });
     // one level into the cards, so a project comes in a line at a time instead of as one block
     page.querySelectorAll(".sect-body, .page-foot").forEach((body) => {
       let i = 0;
@@ -1002,6 +990,79 @@
     });
 
     const foot = page.querySelector(".page-foot");
+
+    // tall grass in the empty space either side of the cards. planted from a fixed seed so it's the same layout every
+    // visit, on the route's own grid, and only where there's room beside the column
+    const route = page.querySelector(".route");
+    const grassLayer = page.querySelector(".route-grass");
+    const MONS = ["charmander", "squirtle", "chikorita", "cyndaquil", "totodile", "treecko", "torchic", "turtwig", "chimchar",
+      "snivy", "tepig", "chespin", "froakie", "rowlet", "litten", "popplio", "vaporeon", "jolteon", "flareon", "espeon",
+      "umbreon", "leafeon", "glaceon", "sylveon"];
+    const cellPx = () => parseFloat(page.style.getPropertyValue("--c")) || 4.8;
+    function plant() {
+      grassLayer.textContent = "";
+      const c = cellPx(), W = page.clientWidth;
+      const col = Math.min(1060, W - 48), gutter = (W - col) / 2;
+      const pw = 32 * c, ph = 30 * c, pad = 2 * c;
+      if (gutter < pw + 2 * pad) return;
+      let seed = 1301;
+      const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      const snap = (v) => Math.round(v / c) * c;
+      const top = 61 * c + 8 * c, bottom = foot.offsetTop - route.offsetTop - ph - 6 * c;
+      for (let y = top, left = true; y < bottom; y += 460 + rand() * 300, left = !left) {
+        const room = gutter - pw - 2 * pad;
+        const x = left ? pad + rand() * room : W - gutter + pad + rand() * room;
+        const patch = document.createElement("button");
+        patch.type = "button";
+        patch.className = "tallgrass";
+        patch.setAttribute("aria-label", "Tall grass");
+        // the sprites face left, so the ones on the left side turn round to face the page
+        if (left) patch.dataset.flip = "";
+        patch.style.left = snap(x) + "px";
+        patch.style.top = snap(y + rand() * 120) + "px";
+        patch.innerHTML = '<span class="row back"></span><span class="mon-clip"><img class="mon" alt=""></span><span class="row front"></span>';
+        grassLayer.append(patch);
+      }
+    }
+    let replant = 0;
+    window.addEventListener("resize", () => { clearTimeout(replant); replant = setTimeout(plant, 200); });
+    window.addEventListener("load", plant, { once: true });
+    plant();
+
+    const said = page.querySelector("#encounter");
+    const title = (n) => n[0].toUpperCase() + n.slice(1);
+    grassLayer.addEventListener("click", async (e) => {
+      const patch = e.target.closest(".tallgrass");
+      if (!patch || patch.dataset.busy) return;
+      patch.dataset.busy = "1";
+      const c = cellPx(), fast = calm();
+      const rows = patch.querySelectorAll(".row"), mon = patch.querySelector(".mon");
+      // about a coin flip whether anything's in there, and one in twelve of those is shiny
+      const name = Math.random() < 0.5 ? MONS[Math.floor(Math.random() * MONS.length)] : null;
+      const shiny = !!name && Math.random() < 1 / 12;
+      let ready = null;
+      if (name) { mon.src = `assets/mons/${name}${shiny ? "-shiny" : ""}.png`; ready = mon.decode().catch(() => {}); }
+      // the rustle moves in whole cells, like the game's
+      const shake = [0, 1, -1, 1, 0].map((k) => ({ transform: `translateX(${k * c}px)` }));
+      await Promise.all([...rows].map((r, k) => r.animate(k ? shake.slice().reverse() : shake, { duration: fast ? 0 : 320, easing: "steps(4)" }).finished));
+      if (!name) { delete patch.dataset.busy; return; }
+      await ready;
+      mon.style.width = mon.naturalWidth * c + "px";
+      mon.style.height = mon.naturalHeight * c + "px";
+      patch.classList.toggle("shiny", shiny);
+      said.textContent = `A wild ${shiny ? "shiny " : ""}${title(name)} appeared!`;
+      if (sfxOn) Object.assign(new Audio(`assets/cries/${name}.mp3`), { volume: 0.35 }).play().catch(() => {});
+      const flip = "flip" in patch.dataset ? -1 : 1;
+      const at = (y) => ({ transform: `translate(-50%, ${y}) scaleX(${flip})` });
+      const hop = -2 * c + "px";
+      await mon.animate([at("100%"), at("0px")], { duration: fast ? 0 : 360, easing: "steps(6)", fill: "forwards" }).finished;
+      if (!fast) await mon.animate([at("0px"), at(hop), at("0px"), at(hop), at("0px")], { duration: 520, easing: "steps(8)" }).finished;
+      await wait(1500);
+      await mon.animate([at("0px"), at("100%")], { duration: fast ? 0 : 320, easing: "steps(6)", fill: "forwards" }).finished;
+      patch.classList.remove("shiny");
+      delete patch.dataset.busy;
+    });
+
     let footUp = false;
     new IntersectionObserver(([e]) => { footUp = e.isIntersecting; }).observe(foot);
     chase(foot, () => footUp);
