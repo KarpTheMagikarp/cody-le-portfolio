@@ -147,11 +147,16 @@
     SFX.click();
   }, { capture: true });
 
-  // window text is selectable now, so a desktop style double click on a dock icon would land its second press on the
-  // window it just opened and highlight a word. that press, or any repeat press on a button, doesn't start a selection
-  let launchedAt = 0;
-  document.addEventListener("mousedown", (e) => {
-    if (e.detail > 1 && (e.target.closest("button, .link-tile") || performance.now() - launchedAt < 600)) e.preventDefault();
+  // window text is selectable, but a press anywhere else (the background, the top bar, a button) makes Chrome reach
+  // for the nearest text it can find, which is usually in some other window. so a mouse selection only starts from
+  // window text, and not from the second half of a double click on an icon, which lands on the window it just
+  // opened. keyboard selection (shift+arrows in the form) is left alone
+  let launchedAt = 0, pressedOn = null, presses = 0;
+  document.addEventListener("mousedown", (e) => { pressedOn = e.target; presses = e.detail; }, { capture: true });
+  document.addEventListener("keydown", () => { pressedOn = null; }, { capture: true });
+  document.addEventListener("selectstart", (e) => {
+    if (!(pressedOn instanceof Element) || pressedOn.closest("input, textarea")) return;
+    if (!pressedOn.closest(".window .content") || pressedOn.closest("button, .link-tile") || (presses > 1 && performance.now() - launchedAt < 600)) e.preventDefault();
   });
 
   function clamp(v, min, max) { return Math.min(Math.max(v, min), max); }
