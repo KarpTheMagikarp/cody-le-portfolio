@@ -40,12 +40,13 @@
   const successWin  = document.getElementById("win-sent");
 
   // the everyday click is a little set of cursor ticks from the same game menus, and each play picks one that isn't
-  // the one it just played, so clicking around never sounds like one clip on loop. opening and closing are one
-  // sound each, since those are the ones you'd notice changing
+  // the one it just played, so clicking around never sounds like one clip on loop. opening and closing are three
+  // notes each that go in order instead (open climbs A, E, D, close comes back down), so a few in a row play like a
+  // little jingle, and after a pause it starts over from the first note
   const pools = {};
   document.querySelectorAll("audio.sfx").forEach((el) => {
     el.volume = 0.35;
-    (pools[el.dataset.pool] ??= { els: [], last: -1 }).els.push(el);
+    (pools[el.dataset.pool] ??= { els: [], last: -1, at: 0, tune: el.dataset.pool !== "tick" }).els.push(el);
   });
   const darkOnEl  = document.getElementById("sfxDarkOn");
   const darkOffEl = document.getElementById("sfxDarkOff");
@@ -97,8 +98,15 @@
   function playPool(name) {
     const p = pools[name];
     if (!p) return;
-    let k = Math.floor(Math.random() * p.els.length);
-    if (k === p.last && p.els.length > 1) k = (k + 1 + Math.floor(Math.random() * (p.els.length - 1))) % p.els.length;
+    let k;
+    if (p.tune) {
+      const now = performance.now();
+      k = now - p.at > 2500 ? 0 : (p.last + 1) % p.els.length;
+      p.at = now;
+    } else {
+      k = Math.floor(Math.random() * p.els.length);
+      if (k === p.last && p.els.length > 1) k = (k + 1 + Math.floor(Math.random() * (p.els.length - 1))) % p.els.length;
+    }
     p.last = k;
     playEl(p.els[k]);
   }
