@@ -621,7 +621,7 @@ body.below .app-window.open:not(.floating) { opacity: 0 !important; pointer-even
 :root.dark .route-end::before { background-image: url("assets/route/fence-l-night.png"); }
 :root.dark .route-end::after { background-image: url("assets/route/fence-r-night.png"); }
 /* the hinge: a DS Lite, silver by day and black by night, drawn as pixel art at the scene's own cell size with the
-   same screen grid over it. end pieces with the light on the right one, the long middle, the MIC. slot centered,
+   same screen grid over it. end pieces with the light on the right one, the long middle with the MIC. slot centered,
    and a hard pixel shadow onto each screen since it sits raised */
 .ds-hinge {
   position: absolute; left: 0; right: 0; top: calc(0px - var(--bar)); height: var(--hinge); z-index: 3; pointer-events: none;
@@ -633,11 +633,20 @@ body.below .app-window.open:not(.floating) { opacity: 0 !important; pointer-even
 .ds-hinge .knuckle.l { left: 0; background-image: url("assets/ds/hinge-l-day.png"); }
 .ds-hinge .knuckle.r { right: 0; background-image: url("assets/ds/hinge-r-day.png"); }
 .ds-hinge .mid { left: calc(var(--c) * 24); right: calc(var(--c) * 24); background: url("assets/ds/hinge-mid-day.png") 0 0 / var(--c) 100% repeat-x; }
-.ds-hinge .mic { left: var(--hm, 50%); width: calc(var(--c) * 18); background-image: url("assets/ds/hinge-mic-day.png"); }
+/* the MIC. lettering is printed on the real thing, so it's smooth type over the pixel plastic rather than pixels */
+.ds-hinge .mic {
+  left: var(--hm, 50%); z-index: 1; display: flex; align-items: center; gap: calc(var(--c) * 1.4);
+  font: 700 calc(var(--c) * 2.6) 'Space Mono', monospace; letter-spacing: 0.06em; font-style: normal; color: #7a7f88;
+}
+.ds-hinge .mic::before {
+  content: ""; width: calc(var(--c) * 0.8); height: calc(var(--c) * 3.6); border-radius: 999px; background: #202328;
+  box-shadow: inset 0 1px 1px rgba(0,0,0,0.6), 0 1px 0 rgba(255,255,255,0.5);
+}
 :root.dark .ds-hinge .knuckle.l { background-image: url("assets/ds/hinge-l-night.png"); }
 :root.dark .ds-hinge .knuckle.r { background-image: url("assets/ds/hinge-r-night.png"); }
 :root.dark .ds-hinge .mid { background-image: url("assets/ds/hinge-mid-night.png"); }
-:root.dark .ds-hinge .mic { background-image: url("assets/ds/hinge-mic-night.png"); }
+:root.dark .ds-hinge .mic { color: #6e727a; }
+:root.dark .ds-hinge .mic::before { background: #000; box-shadow: inset 0 1px 1px rgba(0,0,0,0.8), 0 1px 0 rgba(255,255,255,0.08); }
 .ds-hinge::after { content: ""; position: absolute; inset: 0;
   background-image: linear-gradient(90deg, rgba(0,0,0,var(--gx)), transparent 40%, transparent 60%, rgba(0,0,0,var(--gx))),
                     linear-gradient(180deg, transparent 66%, rgba(0,0,0,var(--gy)) 66%);
@@ -727,6 +736,9 @@ body.below .app-window.open:not(.floating) { opacity: 0 !important; pointer-even
 #page .project--feature.demo-open > .demo-inline { display: block; animation: demo-in 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 @keyframes demo-in { from { opacity: 0; transform: translateX(28px); } }
 .demo-inline.ready .demo-loading { opacity: 0; pointer-events: none; }
+/* the scrollbar keeps its space while the page holds still over a demo, so nothing shifts sideways */
+html { scrollbar-gutter: stable; }
+html.hold-scroll { overflow: hidden; }
 .demo-inline.ready .demo-disc { animation: none; }
 #page .project-row .row-thumb { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 12px; }
 

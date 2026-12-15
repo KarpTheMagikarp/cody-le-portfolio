@@ -297,6 +297,8 @@
   // the demo is the real ArmyOfOne UI served off GitHub Pages, so it stays in sync with the repo.
   // iframe load fires once its art and fonts are in, which is when the loading screen can go
   function bootDemo(win) {
+    // one demo at a time: opening the window closes the one in the page
+    if (document.querySelector(".project--feature.demo-open")) document.querySelector("[data-inline-demo]")?.click();
     const frame = win.querySelector("iframe");
     if (frame.src) return;
     frame.addEventListener("load", () => wait(250).then(() => win.classList.add("ready")), { once: true });
@@ -922,12 +924,22 @@
     inlineBtn?.addEventListener("click", () => {
       buildInline();
       const open = !card.classList.contains("demo-open");
+      if (open && stack.includes("armyofone")) hideWindow("armyofone");
       card.classList.toggle("demo-open", open);
       document.getElementById("work").classList.toggle("demo-wide", open);
       inlineBtn.textContent = open ? "Close the demo" : "Try the live demo";
       inlineBtn.setAttribute("aria-expanded", String(open));
       // once the card's done widening, bring the whole thing into view
       if (open) wait(520).then(() => card.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "center" }));
+    });
+
+    // a scroll over a demo belongs to the demo. the demo itself stops it falling through to the page too, this just
+    // doesn't wait on that: the page holds still while the pointer's over one and lets go when it leaves
+    // pointerover anywhere else lets go too, in case the pointer left the browser from over a demo and pointerout
+    // never came
+    document.addEventListener("pointerover", (e) => root.classList.toggle("hold-scroll", !!e.target.closest?.(".demo-frame")));
+    document.addEventListener("pointerout", (e) => {
+      if (e.target.closest?.(".demo-frame") && !e.relatedTarget?.closest?.(".demo-frame")) root.classList.remove("hold-scroll");
     });
 
     const foot = page.querySelector(".page-foot");
