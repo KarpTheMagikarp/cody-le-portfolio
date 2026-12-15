@@ -756,8 +756,9 @@
   async function fetchTheRest() {
     if (fetching) return;
     fetching = true;
-    await Promise.all([eager("#win-about img, #win-links img"), ...sheets.map(got), dressDemo()]);
-    document.querySelectorAll(".chase-layer").forEach((l) => l.classList.add("ready"));
+    // Link and the cucco show up as soon as their own two sheets are in, the page's pair doesn't wait on the windows
+    const sheetsIn = Promise.all(sheets.map(got)).then(() => document.querySelectorAll(".chase-layer").forEach((l) => l.classList.add("ready")));
+    await Promise.all([eager("#win-about img, #win-links img"), sheetsIn, dressDemo()]);
     await eager("#win-projects img, #win-contact img");
     document.querySelectorAll("video.row-thumb").forEach((v) => { v.preload = "auto"; });
     await got(stillFor(!root.classList.contains("dark")));
@@ -807,27 +808,31 @@
     const cucco = host.querySelector(".runner.cucco");
     const chaser = host.querySelector(".runner.link");
     if (!chaseSpot || !cucco || !chaser) return;
-    const SPEED = 220;   // px a second
-    const BEHIND = 104;  // how far back along the path Link runs
-    const LANE = 110;    // a lane fits Link and his net's low swing
-    const OFF = 70;      // far enough past an edge that Link's net is out of sight
+    // everything's in sprite pixels and scaled by how big a sprite pixel is drawn: 2px in the window, a route cell on
+    // the page, where the pair run along the bottom of the route at the art's own size
+    let u = 2;
+    const SPEED = 110;  // sprite px a second
+    const BEHIND = 52;  // how far back along the path Link runs
+    const LANE = 55;    // a lane fits Link and his net's low swing
+    const OFF = 35;     // far enough past an edge that Link's net is out of sight
 
     // the path is a list of points the cucco's feet visit. one lane (desktop) runs off one side, then back from it
     // facing the other way, and the extra BEHIND past each edge means the two only ever pass each other out of sight.
     // more lanes (phones) zigzag down the empty space and wrap back to the top once they've run off the bottom one
     function pathFor(w, top, h) {
-      const lanes = Math.max(1, Math.floor(h / LANE));
+      const lanes = Math.max(1, Math.floor(h / (LANE * u)));
       // ground for each lane, high enough that the net's low swing still clears the window's bottom edge
-      const y = (i) => top + (i + 1) * (h / lanes) - 24;
+      const y = (i) => top + (i + 1) * (h / lanes) - 12 * u;
+      const off = OFF * u, behind = BEHIND * u;
       if (lanes === 1) {
-        const far = OFF + BEHIND;
+        const far = off + behind;
         return { loop: true, pts: [[-far, y(0)], [w + far, y(0)], [-far, y(0)]] };
       }
-      const pts = [[-OFF, y(0)]];
-      const edge = (i) => (i % 2 ? 24 : w - 24);
+      const pts = [[-off, y(0)]];
+      const edge = (i) => (i % 2 ? 12 * u : w - 12 * u);
       for (let i = 0; i < lanes; i++) {
         const last = i === lanes - 1;
-        pts.push([last ? (i % 2 ? -OFF - BEHIND : w + OFF + BEHIND) : edge(i), y(i)]);
+        pts.push([last ? (i % 2 ? -off - behind : w + off + behind) : edge(i), y(i)]);
         if (!last) pts.push([edge(i), y(i + 1)]);
       }
       return { loop: false, pts };
@@ -853,17 +858,17 @@
       return [...path.pts[path.pts.length - 1], face];
     }
 
-    // [frames, ms a frame, px a frame at 2x]. Link's net swing is slowed from the source's 70ms
-    const SHEETS = new Map([[cucco, [13, 70, 32]], [chaser, [8, 110, 96]]]);
+    // [frames, ms a frame, sprite px a frame]. Link's net swing is slowed from the source's 70ms
+    const SHEETS = new Map([[cucco, [13, 70, 16]], [chaser, [8, 110, 48]]]);
     function step(el, now) {
       const [count, ms, w] = SHEETS.get(el);
       const i = calm() ? 0 : Math.floor(now / ms) % count;
-      if (el.dataset.f === String(i)) return;
-      el.dataset.f = i;
-      el.firstElementChild.style.backgroundPosition = `${-i * w}px 0`;
+      if (el.dataset.f === `${i}|${u}`) return;
+      el.dataset.f = `${i}|${u}`;
+      el.firstElementChild.style.backgroundPosition = `${-i * w * u}px 0`;
     }
 
-    const snap = (v) => Math.round(v / 2) * 2;
+    const snap = (v) => Math.round(v / u) * u;
     function place(el, x, y, face) {
       el.style.transform = `translate(${snap(x - el.offsetWidth / 2)}px, ${snap(y - el.offsetHeight)}px) scaleX(${face})`;
     }
@@ -874,18 +879,19 @@
       if (!live()) return;
       const win = host.getBoundingClientRect(), spot = chaseSpot.getBoundingClientRect();
       const top = spot.top - win.top - host.clientTop;
-      const shape = `${host.clientWidth}|${Math.round(top)}|${Math.round(spot.height)}`;
+      u = chaser.firstElementChild.offsetWidth / 48 || 2;
+      const shape = `${host.clientWidth}|${Math.round(top)}|${Math.round(spot.height)}|${u}`;
       if (shape !== key) { key = shape; path = measure(pathFor(host.clientWidth, top, spot.height)); }
       step(cucco, now); step(chaser, now);
       if (calm()) {
         // reduced motion: the two of them just stand together in the middle
         const [, y] = path.pts[0], mid = host.clientWidth / 2;
-        place(chaser, mid - 50, y, 1); place(cucco, mid + 40, y, -1);
+        place(chaser, mid - 25 * u, y, 1); place(cucco, mid + 20 * u, y, -1);
         return;
       }
-      const d = (now / 1000) * SPEED;
+      const d = (now / 1000) * SPEED * u;
       place(cucco, ...at(path, d));
-      place(chaser, ...at(path, d - BEHIND));
+      place(chaser, ...at(path, d - BEHIND * u));
     }
     requestAnimationFrame(frame);
   }
@@ -1265,7 +1271,7 @@
       patch.dataset.busy = "1";
       const room = out < 2;
       if (room) out++;
-      try { await (patch.matches(".pond") ? fish(patch, room, e) : encounter(patch, room)); } finally { if (room) out--; delete patch.dataset.busy; }
+      try { await (patch.matches(".pond") ? fish(patch, room, e) : encounter(patch, room, e)); } finally { if (room) out--; delete patch.dataset.busy; }
     });
 
     // mostly it's a Magikarp, which flops up out of the water twice, Splash and all, and drops back in. the rest of
@@ -1353,8 +1359,15 @@
       await swim.animate([at(low), at("100%")], { duration: fast ? 0 : 380, easing: "steps(6)", fill: "forwards" }).finished;
     }
 
-    async function encounter(patch, room) {
+    async function encounter(patch, room, e) {
       const c = cellPx(), fast = calm();
+      // a click picks its own tuft: the rustling one gives up what was hiding there, any other one turns up something
+      // new right where you clicked. from the keyboard it's the rustling one
+      if (e?.detail && room) {
+        const r = patch.getBoundingClientRect();
+        patch.dataset.tuft = (e.clientX - r.left) / c < 16 ? 8 : 24;
+        patch.dataset.row = (e.clientY - r.top) / c < 15 ? "back" : "front";
+      }
       const rows = room ? tuftOf(patch) : patch.querySelectorAll(".row"), mon = patch.querySelector(".mon");
       // never the same one twice running, and one in twelve is shiny
       let name = null;
@@ -1374,7 +1387,7 @@
       const w = mon.naturalWidth;
       mon.style.width = w * c + "px";
       mon.style.height = mon.naturalHeight * c + "px";
-      // it comes out of the tuft that was rustling, unless that one can't fit it and the other can
+      // it comes out of that tuft, unless it can't fit there and the one beside it can
       let tuft = +patch.dataset.tuft;
       if (!fits(patch, tuft, w) && fits(patch, 32 - tuft, w)) tuft = 32 - tuft;
       patch.style.setProperty("--tuft", tuft);
@@ -1397,7 +1410,11 @@
     }
 
     let footUp = false;
-    new IntersectionObserver((list) => { footUp = list[list.length - 1].isIntersecting; }).observe(foot);
+    // scrolling down here before the background loading's got to Link and the cucco fetches their sheets right away
+    new IntersectionObserver((list) => {
+      footUp = list[list.length - 1].isIntersecting;
+      if (footUp) Promise.all(sheets.map(got)).then(() => foot.querySelector(".chase-layer")?.classList.add("ready"));
+    }, { rootMargin: "400px 0px" }).observe(foot);
     chase(foot, () => footUp);
 
   }
