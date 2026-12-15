@@ -26,8 +26,10 @@
       if (el.id) el.id += "-p";
       ["for", "aria-controls", "aria-labelledby", "aria-describedby", "data-target"].forEach((a) => el.hasAttribute(a) && el.setAttribute(a, fix(el.getAttribute(a))));
     });
-    // Contact is a section down here, so its buttons scroll to it instead of opening the window
+    // Contact is a section down here, so its buttons scroll to it instead of opening the window, and the demo opens
+    // right in the card instead of in one
     copy.querySelectorAll('.launch[data-app="contact"]').forEach((b) => { b.classList.remove("launch"); b.dataset.scroll = "contact"; });
+    copy.querySelectorAll('.launch[data-app="armyofone"]').forEach((b) => { b.classList.remove("launch"); b.dataset.inlineDemo = ""; b.setAttribute("aria-expanded", "false"); });
     slot.replaceWith(copy);
   });
 
@@ -693,7 +695,7 @@
   }
   launchers.forEach((btn) => ["pointerenter", "focus", "touchstart"].forEach((ev) => btn.addEventListener(ev, () => hurry(btn.dataset.app), { once: true, passive: true })));
   // the demo's a whole page off GitHub, so hovering its button gets it started early
-  const demoBtn = document.querySelector('.launch[data-app="armyofone"]');
+  const demoBtn = document.querySelector('#desktop .launch[data-app="armyofone"]');
   ["pointerenter", "focus"].forEach((ev) => demoBtn?.addEventListener(ev, () => { dressDemo(); if (!lean) bootDemo(winFor("armyofone")); }, { once: true }));
 
   // kicks off once the visible loop has a few seconds banked so it never stutters, or after 5s no matter what.
@@ -901,6 +903,32 @@
       navLinks.forEach((a) => (a.dataset.scroll === e.target.id ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")));
     }), { rootMargin: "-45% 0px -50% 0px" });
     page.querySelectorAll(".sect").forEach((sec) => spy.observe(sec));
+
+    // the page's own demo. a copy of the window's frame, since moving an iframe reloads it anyway, and it only loads
+    // once someone heads for the button
+    const inlineBtn = page.querySelector("[data-inline-demo]");
+    const card = inlineBtn?.closest(".project--feature");
+    let inline = null;
+    const buildInline = () => {
+      if (inline || !card) return;
+      inline = winFor("armyofone").querySelector(".demo-frame").cloneNode(true);
+      inline.classList.add("demo-inline");
+      const frame = inline.querySelector("iframe");
+      frame.addEventListener("load", () => wait(250).then(() => inline.classList.add("ready")), { once: true });
+      frame.src = frame.dataset.src;
+      card.append(inline);
+    };
+    ["pointerenter", "focus"].forEach((ev) => inlineBtn?.addEventListener(ev, () => lean || buildInline(), { once: true }));
+    inlineBtn?.addEventListener("click", () => {
+      buildInline();
+      const open = !card.classList.contains("demo-open");
+      card.classList.toggle("demo-open", open);
+      document.getElementById("work").classList.toggle("demo-wide", open);
+      inlineBtn.textContent = open ? "Close the demo" : "Try the live demo";
+      inlineBtn.setAttribute("aria-expanded", String(open));
+      // once the card's done widening, bring the whole thing into view
+      if (open) wait(520).then(() => card.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "center" }));
+    });
 
     const foot = page.querySelector(".page-foot");
     let footUp = false;
