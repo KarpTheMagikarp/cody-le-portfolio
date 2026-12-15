@@ -835,6 +835,8 @@
       page.style.setProperty("--bar", Math.max(0, 31 * c / 6 - overflow) + "px");
       // the fence and path piece is 293 cells wide, centered but landing on a whole cell so it stays on the grid
       page.style.setProperty("--ex", Math.floor((page.clientWidth - 293 * c) / 2 / c) * c + "px");
+      // the hinge's MIC. slot lands on the middle cell
+      page.style.setProperty("--hm", Math.floor(page.clientWidth / 2 / c) * c + "px");
     };
     window.addEventListener("resize", cell);
     cell();
