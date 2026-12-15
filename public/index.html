@@ -30,7 +30,7 @@
   <link rel="stylesheet" href="style.css"/>
   <script defer src="script.js"></script>
 </head>
-<body>
+<body id="top">
   <nav id="topbar" aria-label="Primary">
     <div class="left">
       <button class="nav-link launch" data-app="about">About</button>
@@ -61,7 +61,8 @@
     </div>
   </nav>
 
-  <main id="desktop">
+  <main>
+  <div id="desktop">
     <!-- #bg is the still underneath, so a video that's still loading (or blocked) never shows black -->
     <div id="bg" aria-hidden="true"></div>
     <video id="bgVideo-day" class="bgvideo" muted loop playsinline disablepictureinpicture preload="none" aria-hidden="true">
@@ -72,6 +73,9 @@
       <source src="assets/background/night.webm" type="video/webm">
       <source src="assets/background/night.mp4" type="video/mp4">
     </video>
+
+    <!-- the desktop is the first screen and the regular portfolio sits under it, this nudges people down to it -->
+    <a id="seeWork" href="#work"><span class="see-in">see my work<span class="arrow" aria-hidden="true">↓</span></span></a>
 
     <section id="home" class="window" aria-labelledby="homeTitle">
       <div class="titlebar">
@@ -297,6 +301,53 @@
     <audio id="sfxDarkOn"  src="assets/audio/dark-on.mp3"  preload="none"></audio>
     <audio id="sfxDarkOff" src="assets/audio/dark-off.mp3" preload="none"></audio>
     <audio id="sfxFail"    src="assets/audio/ui-fail.mp3"  preload="none"></audio>
+  </div>
+
+  <!-- the scroll version. each [data-clone] is swapped for a copy of that bit of a window by script.js, so the windows
+       stay the one place the content lives and anything added to them shows up down here too -->
+  <div id="page" data-look="textbox">
+    <!-- the route you walk down into from the desktop: grass the whole way, trees along the top, a fence and the path
+         out at the bottom. drawn in cells the same size as the desktop's, so the pixels line up with its screen grid -->
+    <div class="route" aria-hidden="true"><div class="route-trees"></div><div class="route-end"></div></div>
+    <section id="work" class="sect" aria-labelledby="workTitle">
+      <div class="sect-bar"><h2 id="workTitle" class="type">Work</h2></div>
+      <div class="sect-body">
+        <h3 class="list-head list-head--first">Featured</h3>
+        <div data-clone="#win-projects .project--feature"></div>
+        <h3 class="list-head">More projects</h3>
+        <div data-clone="#win-projects .project-row"></div>
+        <div data-clone="#win-projects .see-more"></div>
+      </div>
+    </section>
+
+    <section id="about" class="sect" aria-labelledby="aboutPageTitle">
+      <div class="sect-bar"><h2 id="aboutPageTitle" class="type">About</h2></div>
+      <div class="sect-body">
+        <div data-clone="#win-about .about-card"></div>
+      </div>
+    </section>
+
+    <section id="contact" class="sect" aria-labelledby="contactPageTitle">
+      <div class="sect-bar"><h2 id="contactPageTitle" class="type">Contact</h2></div>
+      <div class="sect-body">
+        <div data-clone="#win-contact .pixel-card"></div>
+      </div>
+    </section>
+
+    <footer class="page-foot">
+      <div data-clone="#win-links .links-grid"></div>
+      <div class="links-chase" aria-hidden="true"></div>
+      <div data-clone="#win-links .chase-layer"></div>
+      <a class="to-desktop" href="#top">back to the desktop<span class="arrow" aria-hidden="true">↑</span></a>
+    </footer>
+
+    <!-- preview only, so both looks can be clicked between. comes out before this merges -->
+    <div class="look-pick" role="group" aria-label="Page look">
+      <button type="button" data-look="textbox" aria-pressed="true">Textbox</button>
+      <button type="button" data-look="homepage" aria-pressed="false">Homepage</button>
+      <button type="button" data-look="windows" aria-pressed="false">Windows</button>
+    </div>
+  </div>
   </main>
 </body>
 </html>

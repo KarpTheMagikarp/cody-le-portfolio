@@ -13,6 +13,24 @@
   const net = navigator.connection;
   const lean = !!(net && (net.saveData || /2g/.test(net.effectiveType)));
 
+  // the scroll version under the desktop is copies of the windows' content, so the windows stay the one place to edit.
+  // ids get a -p (and whatever points at them follows) so the copies never collide with the originals
+  document.querySelectorAll("#page [data-clone]").forEach((slot) => {
+    const from = document.querySelector(slot.dataset.clone);
+    if (!from) return slot.remove();
+    const copy = from.cloneNode(true);
+    const all = [copy, ...copy.querySelectorAll("*")];
+    const ids = new Set(all.filter((el) => el.id).map((el) => el.id));
+    const fix = (v) => v.split(" ").map((x) => (ids.has(x) ? x + "-p" : x)).join(" ");
+    all.forEach((el) => {
+      if (el.id) el.id += "-p";
+      ["for", "aria-controls", "aria-labelledby", "aria-describedby", "data-target"].forEach((a) => el.hasAttribute(a) && el.setAttribute(a, fix(el.getAttribute(a))));
+    });
+    // Contact is a section down here, so its buttons scroll to it instead of opening the window
+    copy.querySelectorAll('.launch[data-app="contact"]').forEach((b) => { b.classList.remove("launch"); b.dataset.scroll = "contact"; });
+    slot.replaceWith(copy);
+  });
+
   const home        = document.getElementById("home");
   const launchers   = Array.from(document.querySelectorAll(".launch[data-app]"));
   const darkToggle  = document.getElementById("darkToggle");
@@ -119,6 +137,8 @@
   const tucked = new Set();
   const raisedAt = {};
   const winFor = (app) => document.getElementById("win-" + app);
+  // the page scrolls now, and innerWidth counts the scrollbar, which would let a window slide under it
+  const viewW = () => document.documentElement.clientWidth;
   const isMobile = () => window.matchMedia("(max-width: 768px)").matches;
   const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const front = () => stack[stack.length - 1];
@@ -156,7 +176,7 @@
   document.addEventListener("keydown", () => { pressedOn = null; }, { capture: true });
   document.addEventListener("selectstart", (e) => {
     if (!(pressedOn instanceof Element) || pressedOn.closest("input, textarea")) return;
-    if (!pressedOn.closest(".window .content") || pressedOn.closest("button, .link-tile") || (presses > 1 && performance.now() - launchedAt < 600)) e.preventDefault();
+    if (!pressedOn.closest(".window .content, #page") || pressedOn.closest("button, .link-tile") || (presses > 1 && performance.now() - launchedAt < 600)) e.preventDefault();
   });
 
   function clamp(v, min, max) { return Math.min(Math.max(v, min), max); }
@@ -170,7 +190,7 @@
       minTop,
       maxTop: Math.max(minTop, window.innerHeight - win.offsetHeight - pad),
       minLeft: pad,
-      maxLeft: Math.max(pad, window.innerWidth - win.offsetWidth - pad)
+      maxLeft: Math.max(pad, viewW() - win.offsetWidth - pad)
     };
   }
 
@@ -182,7 +202,7 @@
     // never above the top bar, short screens would otherwise tuck the titlebar under it
     const minTop = document.getElementById("topbar").getBoundingClientRect().bottom + pad;
     win.style.top  = Math.max(minTop, Math.min(window.innerHeight - w.height - pad, h.bottom + pad)) + "px";
-    win.style.left = clamp(h.left + (h.width - w.width) / 2, pad, window.innerWidth - w.width - pad) + "px";
+    win.style.left = clamp(h.left + (h.width - w.width) / 2, pad, viewW() - w.width - pad) + "px";
   }
 
   function growFrom(win, x, y) {
@@ -215,8 +235,14 @@
     const top = front() && !tucked.has(front()) ? winFor(front()) : null;
     if (!top) return placeBelowHome(win);
     const pad = 12, t = top.getBoundingClientRect(), r = win.getBoundingClientRect();
-    win.style.left = clamp(t.left + 28, pad, window.innerWidth - r.width - pad) + "px";
+    win.style.left = clamp(t.left + 28, pad, viewW() - r.width - pad) + "px";
     win.style.top  = clamp(t.top + 28, 80, window.innerHeight - r.height - pad) + "px";
+  }
+
+  function center(win) {
+    const r = win.getBoundingClientRect();
+    win.style.left = Math.max(12, (viewW() - r.width) / 2) + "px";
+    win.style.top  = Math.max(12, (window.innerHeight - r.height) / 2) + "px";
   }
 
   function raise(app) {
@@ -243,7 +269,7 @@
     forget(app);
     const win = winFor(app);
     hush(win);
-    win.classList.remove("open", "closing", "tucked", "front");
+    win.classList.remove("open", "closing", "tucked", "front", "floating");
     win.style.zIndex = "";
   }
 
@@ -254,14 +280,16 @@
     if (isMobile()) stack.slice().forEach(hideNow);
     win.classList.remove("closing", "shake");
     win.classList.add("open");
-    // a window you've dragged somewhere stays there, the rest cascade fresh each time
-    if (!win.dataset.dragged) cascade(win);
+    // a window you've dragged somewhere stays there, the rest cascade fresh each time. one opened from the page
+    // below floats in the middle of wherever you are instead
+    if (win.classList.contains("floating")) center(win);
+    else if (!win.dataset.dragged) cascade(win);
     stack.push(app);
     raise(app);
     growFrom(win, x, y);
     hurry(app);
     if (app === "armyofone") bootDemo(win);
-    if (app === "projects") warmTrailers();
+    if (app === "projects") warmTrailers(windowTrailers());
   }
 
   // the demo is the real ArmyOfOne UI served off GitHub Pages, so it stays in sync with the repo.
@@ -283,7 +311,7 @@
     win.classList.add("closing");
     await wait(200);
     if (stack.includes(app)) return;
-    win.classList.remove("open", "closing", "tucked", "front");
+    win.classList.remove("open", "closing", "tucked", "front", "floating");
     win.style.zIndex = "";
     restack();
     // focus would otherwise fall to the top of the page. the next window up takes it, or whatever opened this one.
@@ -301,11 +329,12 @@
     restack();
   }
 
-  function launch(app, x, y, viaKeys) {
+  function launch(app, x, y, viaKeys, fromPage) {
     launchedAt = performance.now();
     if (!isUpFront(app)) {
       if (!stack.includes(app)) {
         openedFrom[app] = document.activeElement;
+        winFor(app)?.classList.toggle("floating", !!fromPage);
         showWindow(app, x, y);
       } else raise(app);
       return focusWin(app);
@@ -324,7 +353,7 @@
   launchers.forEach((btn) => btn.addEventListener("click", (e) => {
     // Enter and Space report a click at 0,0, so keyboard opens grow out of the button instead of the corner
     const viaKeys = e.detail === 0, r = btn.getBoundingClientRect();
-    launch(btn.dataset.app, viaKeys ? r.left + r.width / 2 : e.clientX, viaKeys ? r.top + r.height / 2 : e.clientY, viaKeys);
+    launch(btn.dataset.app, viaKeys ? r.left + r.width / 2 : e.clientX, viaKeys ? r.top + r.height / 2 : e.clientY, viaKeys, btn.closest("#page"));
   }));
 
   document.querySelectorAll(".app-window .close").forEach((btn) => {
@@ -338,7 +367,7 @@
 
   // clicking a window raises it, anything that isn't a window, a launcher or a corner control sends them all under the dock
   document.addEventListener("pointerdown", (e) => {
-    if (!stack.length) return;
+    if (!stack.length || e.target.closest("#page")) return;
     const win = e.target.closest(".app-window");
     if (win && win !== successWin) return raise(win.dataset.app);
     if (e.target.closest(".launch, #darkToggle, #soundToggle, #buddy, .social-btn, #win-sent")) return;
@@ -428,38 +457,72 @@
     btn.textContent = isOpen ? "View less" : "View more";
     // scrollIntoView also scrolls the overflow:hidden window itself, which shoved the titlebar out of view.
     // scrolling just the content box keeps the window where it is
-    if (!isOpen) return;
+    // on the page there's no box to scroll, the page itself just keeps going
     const box = panel.closest(".content");
+    if (!isOpen || !box) return;
     const below = panel.getBoundingClientRect().top - box.getBoundingClientRect().bottom + 80;
     if (below > 0) box.scrollBy({ top: below, behavior: calm() ? "auto" : "smooth" });
   });
 
-  const form = document.getElementById("contactForm");
-  const robotQ = document.getElementById("robotQ");
-  const robotRow = robotQ?.closest(".robot-check");
-  const ASK = "Hello are you a robot?";
-
-  // cleared first so saying the same thing twice still gets read out the second time
-  const robotSay = document.getElementById("robotSay");
-  function say(msg) {
-    if (!robotSay) return;
-    robotSay.textContent = "";
-    setTimeout(() => { robotSay.textContent = msg; }, 50);
-  }
-
+  // the contact form lives in its window and again in the page's Contact section, so all of this runs once per copy.
   // only a friendly speed bump, the real spam filtering is Formspree's plus the honeypot field
-  let robot = null;
-  function setRobot(answer) {
-    robot = answer;
-    robotRow?.querySelectorAll("[data-robot]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.robot === answer)));
-    if (robotQ) robotQ.textContent = { yes: "Ah dang it's a robot", no: "Send it on over!" }[answer] || ASK;
+  const ASK = "Hello are you a robot?";
+  const NAG = "Please tell me if you're a robot.";
+  let sentFrom = null;
+
+  function wireContact(form) {
+    const row = form.querySelector(".robot-check");
+    const q = row?.querySelector('[aria-live]');
+    const spoken = row?.querySelector('[role="status"]');
+    // the window shakes as a whole, phones and the page shake the question instead
+    const hit = () => nudge(isMobile() || form.closest("#page") ? row : form.closest(".app-window"));
+    let robot = null;
+
+    // cleared first so saying the same thing twice still gets read out the second time
+    function say(msg) {
+      if (!spoken) return;
+      spoken.textContent = "";
+      setTimeout(() => { spoken.textContent = msg; }, 50);
+    }
+    function setRobot(answer) {
+      robot = answer;
+      row?.querySelectorAll("[data-robot]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.robot === answer)));
+      if (q) q.textContent = { yes: "Ah dang it's a robot", no: "Send it on over!" }[answer] || ASK;
+    }
+    // "Yes I am" gets the same buzz as poking a window that's already up front, so it reads as the wrong answer
+    row?.querySelectorAll("[data-robot]").forEach((b) => b.addEventListener("click", () => {
+      setRobot(b.dataset.robot);
+      if (b.dataset.robot === "yes") hit();
+    }));
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const val = (name) => (form.elements[name]?.value || "").trim();
+      if (!val("name") || !val("email") || !val("subject") || !val("message")) { alert("Please fill out all fields."); return; }
+      if (robot !== "no") {
+        // the shake and buzz say nothing to a screen reader, so the reason gets spoken too, then focus lands on Nah
+        if (robot === "yes") say("Ah dang it's a robot. Pick Nah to send it.");
+        else if (q?.textContent === NAG) say(NAG);
+        else if (q) q.textContent = NAG;
+        row?.querySelector('[data-robot="no"]')?.focus({ preventScroll: true });
+        return hit();
+      }
+      // Formspree takes the form as-is and mails it to me, JSON accept header so it doesn't redirect the page
+      fetch(form.action, { method: "POST", headers: { "Accept": "application/json" }, body: new FormData(form) })
+        .then(async (r) => {
+          if (!r.ok) {
+            const err = await r.json().catch(() => ({}));
+            throw new Error(err.errors?.[0]?.message || "Failed to send");
+          }
+          sentFrom = form;
+          openSuccess();
+          form.reset();
+          setRobot(null);
+        })
+        .catch((err) => alert("Sorry, your message could not be sent right now.\n\n" + err.message));
+    });
   }
-  robotRow?.querySelectorAll("[data-robot]").forEach((b) => b.addEventListener("click", () => {
-    setRobot(b.dataset.robot);
-    // same buzz as poking a window that's already up front, so "Yes I am" reads as the wrong answer.
-    // phones pin their window's transform, so the question shakes there instead
-    if (b.dataset.robot === "yes") nudge(isMobile() ? robotRow : winFor("contact"));
-  }));
+  document.querySelectorAll("form[action*='formspree']").forEach(wireContact);
 
   // the shake plus a red flicker, a wrong answer is a hit
   function nudge(el) {
@@ -478,43 +541,15 @@
     successWin.classList.add("open");
     const pad = 12;
     const r = successWin.getBoundingClientRect();
-    successWin.style.left = Math.max(pad, (window.innerWidth - r.width) / 2) + "px";
+    successWin.style.left = Math.max(pad, (viewW() - r.width) / 2) + "px";
     successWin.style.top  = Math.max(pad, (window.innerHeight - r.height) / 2) + "px";
     successWin.querySelector(".close")?.focus({ preventScroll: true });
   }
   function closeSuccess() {
     successWin.classList.remove("open");
     successWin.style.display = "none";
-    form?.querySelector('[type="submit"]')?.focus({ preventScroll: true });
+    sentFrom?.querySelector('[type="submit"]')?.focus({ preventScroll: true });
   }
-
-  form?.addEventListener("submit", (e) => {
-    e.preventDefault();
-    const val = (id) => (document.getElementById(id).value || "").trim();
-    if (!val("name") || !val("email") || !val("subject") || !val("message")) { alert("Please fill out all fields."); return; }
-    if (robot !== "no") {
-      const NAG = "Please tell me if you're a robot.";
-      // the shake and buzz say nothing to a screen reader, so the reason gets spoken too, then focus lands on Nah
-      if (robot === "yes") say("Ah dang it's a robot. Pick Nah to send it.");
-      else if (robotQ?.textContent === NAG) say(NAG);
-      else if (robotQ) robotQ.textContent = NAG;
-      robotRow?.querySelector('[data-robot="no"]')?.focus({ preventScroll: true });
-      return nudge(isMobile() ? robotRow : winFor("contact"));
-    }
-
-    // Formspree takes the form as-is and mails it to me, JSON accept header so it doesn't redirect the page
-    fetch(form.action, { method: "POST", headers: { "Accept": "application/json" }, body: new FormData(form) })
-      .then(async (r) => {
-        if (!r.ok) {
-          const err = await r.json().catch(() => ({}));
-          throw new Error(err.errors?.[0]?.message || "Failed to send");
-        }
-        openSuccess();
-        form.reset();
-        setRobot(null);
-      })
-      .catch((err) => alert("Sorry, your message could not be sent right now.\n\n" + err.message));
-  });
 
   // both videos run during the 0.4s crossfade so the switch stays seamless, then the hidden one parks.
   // it still buffers in the background once the visible one is ready, so the first switch isn't a cold start
@@ -535,8 +570,10 @@
     v.load();
   }
 
+  // the desktop scrolled out of sight takes its loop with it, nobody needs it decoding under the page
+  let heroUp = true;
   function syncVideos() {
-    const want = wantedVideo();
+    const want = heroUp ? wantedVideo() : null;
     Object.values(videos).forEach((v) => {
       if (!v) return;
       if (v === want) {
@@ -598,8 +635,9 @@
     return frame;
   }
   const trailers = [...document.querySelectorAll(".yt-lite")].map((btn) => ({ btn, frame: null, ready: false }));
-  function warmTrailers() {
-    trailers.forEach((t) => {
+  const windowTrailers = () => trailers.filter((t) => t.btn.closest("#desktop"));
+  function warmTrailers(only = trailers) {
+    only.forEach((t) => {
       if (t.frame) return;
       t.frame = ytFrame(t.btn.dataset.video, "enablejsapi=1&playsinline=1");
       t.frame.classList.add("yt-behind");
@@ -639,11 +677,11 @@
     if (fetching) return;
     fetching = true;
     await Promise.all([eager("#win-about img, #win-links img"), ...sheets.map(got), dressDemo()]);
-    document.querySelector(".chase-layer")?.classList.add("ready");
+    document.querySelectorAll(".chase-layer").forEach((l) => l.classList.add("ready"));
     await eager("#win-projects img, #win-contact img");
     document.querySelectorAll("video.row-thumb").forEach((v) => { v.preload = "auto"; });
     await got(stillFor(!root.classList.contains("dark")));
-    if (!lean) warmTrailers();
+    if (!lean) warmTrailers(windowTrailers());
   }
   // the demo's loading screen, both tiny. a hidden window never asks for its background or font on its own, so
   // without this the disc drew in half at a time and the word sat invisible until they showed up
@@ -678,13 +716,14 @@
   }));
   document.querySelectorAll("video.row-thumb").forEach((v) => seen.observe(v));
 
-  // Link chasing the cucco across the Links window. Done here instead of a CSS tween so every step lands on a whole
-  // sprite pixel (2px at 2x), a tween slides through half pixels and the art shimmers
-  const chaseWin = winFor("links");
-  const chaseSpot = chaseWin?.querySelector(".links-chase");
-  const cucco = chaseWin?.querySelector(".runner.cucco");
-  const chaser = chaseWin?.querySelector(".runner.link");
-  if (chaseSpot && cucco && chaser) {
+  // Link chasing the cucco across the Links window, and again along the bottom of the page. Done here instead of a
+  // CSS tween so every step lands on a whole sprite pixel (2px at 2x), a tween slides through half pixels and the
+  // art shimmers. host is whatever they run across, live says whether anyone can see it right now
+  function chase(host, live) {
+    const chaseSpot = host.querySelector(".links-chase");
+    const cucco = host.querySelector(".runner.cucco");
+    const chaser = host.querySelector(".runner.link");
+    if (!chaseSpot || !cucco || !chaser) return;
     const SPEED = 220;   // px a second
     const BEHIND = 104;  // how far back along the path Link runs
     const LANE = 110;    // a lane fits Link and his net's low swing
@@ -749,15 +788,15 @@
     let path = null, key = "";
     function frame(now) {
       requestAnimationFrame(frame);
-      if (!chaseWin.classList.contains("open")) return;
-      const win = chaseWin.getBoundingClientRect(), spot = chaseSpot.getBoundingClientRect();
-      const top = spot.top - win.top - chaseWin.clientTop;
-      const shape = `${chaseWin.clientWidth}|${Math.round(top)}|${Math.round(spot.height)}`;
-      if (shape !== key) { key = shape; path = measure(pathFor(chaseWin.clientWidth, top, spot.height)); }
+      if (!live()) return;
+      const win = host.getBoundingClientRect(), spot = chaseSpot.getBoundingClientRect();
+      const top = spot.top - win.top - host.clientTop;
+      const shape = `${host.clientWidth}|${Math.round(top)}|${Math.round(spot.height)}`;
+      if (shape !== key) { key = shape; path = measure(pathFor(host.clientWidth, top, spot.height)); }
       step(cucco, now); step(chaser, now);
       if (calm()) {
         // reduced motion: the two of them just stand together in the middle
-        const [, y] = path.pts[0], mid = chaseWin.clientWidth / 2;
+        const [, y] = path.pts[0], mid = host.clientWidth / 2;
         place(chaser, mid - 50, y, 1); place(cucco, mid + 40, y, -1);
         return;
       }
@@ -766,6 +805,100 @@
       place(chaser, ...at(path, d - BEHIND));
     }
     requestAnimationFrame(frame);
+  }
+
+  const linksWin = winFor("links");
+  if (linksWin) chase(linksWin, () => linksWin.classList.contains("open"));
+
+
+  // the page under the desktop: the scroll hint, titles typing in, everything else rising in as it's reached
+  const page = document.getElementById("page");
+  const seeWork = document.getElementById("seeWork");
+  if (page) {
+    const glide = () => (calm() ? "auto" : "smooth");
+    document.addEventListener("click", (e) => {
+      const go = e.target.closest("[data-scroll], #seeWork, .to-desktop");
+      if (!go) return;
+      e.preventDefault();
+      const to = go === seeWork ? document.getElementById("work") : go.dataset.scroll && document.getElementById(go.dataset.scroll);
+      if (to) to.scrollIntoView({ behavior: glide(), block: "start" });
+      else window.scrollTo({ top: 0, behavior: glide() });
+    });
+
+    // the route's pixels are the same size as the desktop art's, which is 1920x1080 with a 6px grid, drawn to cover
+    const desk = document.getElementById("desktop");
+    const cell = () => {
+      const c = 6 * Math.max(desk.clientWidth / 1920, desk.clientHeight / 1080);
+      page.style.setProperty("--c", c + "px");
+      // the fence and path piece is 293 cells wide, centered but landing on a whole cell so it stays on the grid
+      page.style.setProperty("--ex", Math.floor((page.clientWidth - 293 * c) / 2 / c) * c + "px");
+    };
+    window.addEventListener("resize", cell);
+    cell();
+
+    // gone by the time you've scrolled a little, it's done its job
+    const fadeHint = () => {
+      const k = Math.max(0, 1 - window.scrollY / 160);
+      seeWork.style.opacity = k;
+      seeWork.style.pointerEvents = k < 0.2 ? "none" : "";
+    };
+    window.addEventListener("scroll", fadeHint, { passive: true });
+    fadeHint();
+
+    // windows from the desktop stay up there, so once it's mostly scrolled off they step aside for the page.
+    // ones opened from the page (the demo) float with you
+    new IntersectionObserver(([e]) => {
+      const below = e.intersectionRatio < 0.35;
+      document.body.classList.toggle("below", below);
+      document.querySelectorAll(".app-window.open:not(.floating)").forEach((w) => { w.inert = below; });
+      const up = e.isIntersecting;
+      if (up !== heroUp) { heroUp = up; syncVideos(); }
+    }, { threshold: [0, 0.35] }).observe(document.getElementById("desktop"));
+
+    // each title types in a letter at a time. the letters are hidden from screen readers and the label reads whole
+    page.querySelectorAll(".type").forEach((h) => {
+      const text = h.textContent;
+      h.setAttribute("aria-label", text);
+      h.textContent = "";
+      [...text].forEach((c, i) => {
+        const ch = document.createElement("span");
+        ch.className = "ch"; ch.textContent = c; ch.setAttribute("aria-hidden", "true");
+        ch.style.setProperty("--c", i);
+        h.append(ch);
+      });
+    });
+    // one level into the cards, so a project comes in a line at a time instead of as one block
+    page.querySelectorAll(".sect-body, .page-foot").forEach((body) => {
+      let i = 0;
+      [...body.children]
+        .flatMap((el) => (el.matches(".pixel-card, .project--feature, .about-card") ? [...el.children] : [el]))
+        .filter((el) => !el.matches(".chase-layer, .links-chase, .sr-only"))
+        .forEach((el) => { el.classList.add("reveal"); el.style.setProperty("--i", Math.min(i++, 10)); });
+    });
+    const seen = new IntersectionObserver((entries) => entries.forEach((e) => {
+      if (!e.isIntersecting) return;
+      e.target.classList.add("seen");
+      seen.unobserve(e.target);
+    }), { threshold: 0.12 });
+    page.querySelectorAll(".sect, .page-foot").forEach((el) => seen.observe(el));
+
+    // the page's copy of the trailer warms up once Work is close, not with the window's
+    new IntersectionObserver(([e], obs) => {
+      if (!e.isIntersecting) return;
+      obs.disconnect();
+      if (!lean) warmTrailers(trailers.filter((t) => t.btn.closest("#page")));
+    }, { rootMargin: "600px 0px" }).observe(document.getElementById("work"));
+
+    const foot = page.querySelector(".page-foot");
+    let footUp = false;
+    new IntersectionObserver(([e]) => { footUp = e.isIntersecting; }).observe(foot);
+    chase(foot, () => footUp);
+
+    // preview only: flips between the two looks
+    page.querySelectorAll(".look-pick [data-look]").forEach((b) => b.addEventListener("click", () => {
+      page.dataset.look = b.dataset.look;
+      page.querySelectorAll(".look-pick [data-look]").forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+    }));
   }
 
   const buddy = document.getElementById("buddy");
