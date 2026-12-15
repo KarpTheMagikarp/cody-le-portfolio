@@ -706,7 +706,8 @@ body.below .app-window.open:not(.floating, #win-sent) { opacity: 0 !important; p
   transform: translateY(100%); background: url("assets/mons/magikarp.png") 0 0 / calc(var(--c) * 681.5) 100% no-repeat;
 }
 .pond .karp.shiny { background-image: url("assets/mons/magikarp-shiny.png"); }
-:root.dark .pond .karp { filter: brightness(0.82) saturate(0.9); }
+.pond .swim { position: absolute; bottom: 0; transform: translateY(100%); }
+:root.dark .pond :is(.karp, .swim) { filter: brightness(0.82) saturate(0.9); }
 
 /* a shiny gets the gen 3 sparkle, 35 frames on one strip. it's drawn at half a cell a pixel because the game's sparkle
    is sized for a 64px battle sprite and these are about half that */

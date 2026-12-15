@@ -182,6 +182,8 @@
     const btn = e.target.closest("button");
     const id = btn?.dataset.mirror || btn?.id;
     if (!btn || id === "darkToggle") return;
+    // a click that's going to be ignored (a pond or patch that's busy, the demo mid change) gets no sound either
+    if ("busy" in btn.dataset || ("inlineDemo" in btn.dataset && "morphing" in (btn.closest(".project--feature")?.dataset ?? {}))) return;
     if (id === "soundToggle" && !sfxOn) return;
     // the launcher for the window that's already up front gets the fail sound (or nothing, mid double click) instead
     if (btn.matches(".launch[data-app]") && isUpFront(btn.dataset.app)) return;
@@ -516,7 +518,8 @@
     if (!panel) return;
     // a second click mid slide jumps the first one to its end, then goes the other way from there
     folding.get(panel)?.finish();
-    const isOpen = panel.hidden;
+    // the button says which way it's going. the panel's hidden flag lags behind while it's sliding shut
+    const isOpen = btn.getAttribute("aria-expanded") !== "true";
     btn.setAttribute("aria-expanded", String(isOpen));
     btn.textContent = isOpen ? "View less" : "View more";
     panel.hidden = false;
@@ -1062,7 +1065,12 @@
       inlineBtn.textContent = open ? "Close the demo" : "Try the live demo";
       inlineBtn.setAttribute("aria-expanded", String(open));
       // once the card's done widening, bring the whole thing into view
-      if (open) wait(640).then(() => card.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "center" }));
+      // centred if it fits, otherwise its top just under the section bar, so the demo never starts behind it
+      if (open) wait(640).then(() => {
+        const r = card.getBoundingClientRect(), room = innerHeight - 80;
+        const top = r.height <= room ? r.top + r.height / 2 - innerHeight / 2 : r.top - 72;
+        window.scrollBy({ top, behavior: calm() ? "auto" : "smooth" });
+      });
     };
     inlineBtn?.addEventListener("click", () => "morphing" in card.dataset || setInline(!card.classList.contains("demo-open")));
     closeInlineDemo = () => card?.classList.contains("demo-open") && setInline(false);
@@ -1159,7 +1167,7 @@
         for (const k of blocks) if (k.t < py + ph && k.b > py - 12 * c) { lo = Math.min(lo, k.l); hi = Math.max(hi, k.r); }
         const [from, to] = left ? [0, lo] : [hi, W];
         const room = to - from - pw - 2 * pad;
-        if (room < 0) continue;
+        if (room < 0 || py > bottom) continue;
         const patch = document.createElement("button");
         patch.type = "button";
         patch.className = "tallgrass";
@@ -1185,7 +1193,7 @@
       if (left) pond.dataset.flip = "";
       Object.assign(pond.dataset, { lo, hi, w: Math.round(w / cellPx()), h: Math.round(h / cellPx()) });
       Object.assign(pond.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
-      pond.innerHTML = '<span class="pond-art"></span><span class="ripple"></span><span class="karp-clip"><span class="karp"></span></span><span class="sparkle"></span>';
+      pond.innerHTML = '<span class="pond-art"></span><span class="ripple"></span><span class="karp-clip"><span class="karp"></span><img class="swim" alt=""></span><span class="sparkle"></span>';
       grassLayer.append(pond);
       cast(pond);
       inView.observe(pond);
@@ -1194,7 +1202,7 @@
     // has room to jump. the ripples while you watch come from there too
     const cast = (pond) => {
       const w = +pond.dataset.w, h = +pond.dataset.h;
-      const sx = 20 + Math.floor(Math.random() * (w - 39)), sy = Math.round(h * 0.55 + Math.random() * (h * 0.45 - 10));
+      const sx = 20 + Math.floor(Math.random() * (w - 39)), sy = Math.round(h * 0.55 + Math.random() * (h * 0.45 - 12));
       Object.assign(pond.dataset, { sx, sy });
       pond.style.setProperty("--sx", sx);
       pond.style.setProperty("--sy", sy);
@@ -1254,8 +1262,11 @@
       try { await (patch.matches(".pond") ? fish(patch, room, e) : encounter(patch, room)); } finally { if (room) out--; delete patch.dataset.busy; }
     });
 
-    // the pond only ever has a Magikarp in it. it flops up out of the water twice, Splash and all, and drops back in
+    // mostly it's a Magikarp, which flops up out of the water twice, Splash and all, and drops back in. the rest of
+    // the time it's one of a few other water types that just surfaces, bobs and ducks back under
     const KARP = 19;
+    const SWIMMERS = ["psyduck", "poliwag", "horsea", "goldeen", "staryu", "marill", "wooper"];
+    let lastSwimmer = "";
     async function fish(pond, room, e) {
       const c = cellPx(), fast = calm();
       // he comes up where you clicked, kept inside the water with room for his width. from the keyboard it's the spot
@@ -1263,13 +1274,21 @@
       if (e.detail) {
         const r = pond.getBoundingClientRect(), w = +pond.dataset.w, h = +pond.dataset.h;
         const clamp = (v, a, b) => Math.min(b, Math.max(a, Math.round(v)));
-        const sx = clamp((e.clientX - r.left) / c, 20, w - 20), sy = clamp((e.clientY - r.top) / c, 14, h - 10);
+        const sx = clamp((e.clientX - r.left) / c, 20, w - 20), sy = clamp((e.clientY - r.top) / c, 14, h - 12);
         Object.assign(pond.dataset, { sx, sy });
         pond.style.setProperty("--sx", sx);
         pond.style.setProperty("--sy", sy);
       }
       if (!room) return ripple(pond, c, fast ? 0 : 600);
       const shiny = Math.random() < 1 / 12;
+      if (Math.random() >= 0.55) {
+        let name;
+        do name = SWIMMERS[Math.floor(Math.random() * SWIMMERS.length)]; while (name === lastSwimmer);
+        lastSwimmer = name;
+        await surface(pond, name, shiny, c, fast);
+        pond.querySelector(".sparkle").style.visibility = "";
+        return cast(pond);
+      }
       const karp = pond.querySelector(".karp");
       karp.classList.toggle("shiny", shiny);
       const sprite = new Image();
@@ -1304,6 +1323,28 @@
       flop?.cancel();
       pond.querySelector(".sparkle").style.visibility = "";
       cast(pond);
+    }
+
+    async function surface(pond, name, shiny, c, fast) {
+      const swim = pond.querySelector(".swim");
+      swim.src = `assets/mons/${name}${shiny ? "-shiny" : ""}.png`;
+      await Promise.all([ripple(pond, c, fast ? 0 : 600), swim.decode().catch(() => {})]);
+      if (!pond.isConnected) return;
+      const w = swim.naturalWidth, h = swim.naturalHeight;
+      // the clip starts 30 cells left of the spot, and whole cells keep it on the grid
+      Object.assign(swim.style, { width: w * c + "px", height: h * c + "px", left: (30 - Math.floor(w / 2)) * c + "px" });
+      said.textContent = `A wild ${shiny ? "shiny " : ""}${title(name)} appeared!`;
+      if (sfxOn) Object.assign(new Audio(`assets/cries/${name}.mp3`), { volume: 0.35 }).play().catch(() => {});
+      const flip = "flip" in pond.dataset ? -1 : 1;
+      // it sits with its bottom three cells under the water, like it's swimming there
+      const at = (y) => ({ transform: `translateY(${y}) scaleX(${flip})` });
+      const low = 3 * c + "px", high = c + "px";
+      await swim.animate([at("100%"), at(low)], { duration: fast ? 0 : 420, easing: "steps(6)", fill: "forwards" }).finished;
+      if (shiny) sparkleAt(pond, +pond.dataset.sx, +pond.dataset.sy + 3 - h / 2, c, fast);
+      if (!fast) await swim.animate([at(low), at(high), at(low), at(high), at(low)], { duration: 1000, easing: "steps(8)" }).finished;
+      await new Promise((r) => setTimeout(r, 1400));
+      ripple(pond, c, fast ? 0 : 700);
+      await swim.animate([at(low), at("100%")], { duration: fast ? 0 : 380, easing: "steps(6)", fill: "forwards" }).finished;
     }
 
     async function encounter(patch, room) {
