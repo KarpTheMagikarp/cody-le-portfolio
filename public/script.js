@@ -638,13 +638,17 @@
   async function fetchTheRest() {
     if (fetching) return;
     fetching = true;
-    await Promise.all([eager("#win-about img, #win-links img"), ...sheets.map(got)]);
+    await Promise.all([eager("#win-about img, #win-links img"), ...sheets.map(got), dressDemo()]);
     document.querySelector(".chase-layer")?.classList.add("ready");
     await eager("#win-projects img, #win-contact img");
     document.querySelectorAll("video.row-thumb").forEach((v) => { v.preload = "auto"; });
     await got(stillFor(!root.classList.contains("dark")));
     if (!lean) warmTrailers();
   }
+  // the demo's loading screen, both tiny. a hidden window never asks for its background or font on its own, so
+  // without this the disc drew in half at a time and the word sat invisible until they showed up
+  const dressDemo = () => Promise.all([got("assets/demo/disc.png"), document.fonts.load('20px "Saira AoO"').catch(() => {})]);
+
   // a window someone's heading for jumps the line
   function hurry(app) {
     document.querySelectorAll(`#win-${app} img[loading="lazy"]`).forEach((img) => { img.fetchPriority = "high"; img.loading = "eager"; });
@@ -652,7 +656,7 @@
   launchers.forEach((btn) => ["pointerenter", "focus", "touchstart"].forEach((ev) => btn.addEventListener(ev, () => hurry(btn.dataset.app), { once: true, passive: true })));
   // the demo's a whole page off GitHub, so hovering its button gets it started early
   const demoBtn = document.querySelector('.launch[data-app="armyofone"]');
-  ["pointerenter", "focus"].forEach((ev) => demoBtn?.addEventListener(ev, () => lean || bootDemo(winFor("armyofone")), { once: true }));
+  ["pointerenter", "focus"].forEach((ev) => demoBtn?.addEventListener(ev, () => { dressDemo(); if (!lean) bootDemo(winFor("armyofone")); }, { once: true }));
 
   // kicks off once the visible loop has a few seconds banked so it never stutters, or after 5s no matter what.
   // reduced motion has no loop, so that just waits on the page

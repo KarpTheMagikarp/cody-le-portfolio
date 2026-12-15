@@ -417,7 +417,8 @@ body {
 .project-actions a.btn { text-decoration: none; }
 .demo-note { display: none; font-family: 'Space Mono', monospace; font-size: 13px; opacity: 0.85; }
 
-@font-face { font-family: "Saira AoO"; src: url("https://karpthemagikarp.github.io/ArmyOfOne/assets/saira.woff2") format("woff2"); font-display: block; }
+/* the demo's own font and disc, kept here so its loading screen is whole the moment it opens instead of waiting on GitHub */
+@font-face { font-family: "Saira AoO"; src: url("assets/fonts/saira-aoo.woff2") format("woff2"); font-display: block; }
 
 /* sized off the height too, so the 16:9 app never gets squashed on short screens */
 .demo-window { width: min(960px, 82vw, calc((85vh - var(--titlebar-h) - 8px) * 16 / 9)); }
@@ -435,7 +436,7 @@ body {
 }
 .demo-disc {
   position: absolute; right: 20px; bottom: 16px; width: 26px; height: 26px;
-  background: url("https://karpthemagikarp.github.io/ArmyOfOne/assets/disc.png") center / contain no-repeat;
+  background: url("assets/demo/disc.png") center / contain no-repeat;
   animation: demo-spin 1.15s linear infinite;
 }
 @keyframes demo-spin { to { transform: rotate(360deg); } }
