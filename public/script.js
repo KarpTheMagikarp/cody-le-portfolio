@@ -40,10 +40,9 @@
   const successWin  = document.getElementById("win-sent");
 
   // the everyday click is a little set of cursor ticks from the same game menus, and each play picks one that isn't
-  // the one it just played, so clicking around never sounds like one clip on loop. opening and closing are three
-  // notes each that go in order instead (open climbs A, E, D, close comes back down), so a few in a row play like a
-  // little jingle, and after a pause it starts over from the first note. the ticks in between count as keeping it going,
-  // so open, click around a bit, open again still lands on the next note instead of starting over
+  // the one it just played, so clicking around never sounds like one clip on loop. opening and closing share one
+  // three note jingle (A, E, D) that goes in order, so open, close, open plays the whole thing instead of two tunes
+  // cutting each other off. the ticks in between keep it going, and it only starts over after a pause
   const pools = {};
   let lastSound = 0;
   document.querySelectorAll("audio.sfx").forEach((el) => {
@@ -114,8 +113,8 @@
 
   const SFX = {
     click() { playPool("tick"); },
-    open() { playPool("open"); },
-    close() { playPool("close"); },
+    open() { playPool("note"); },
+    close() { playPool("note"); },
     darkToggle(on) { playEl(on ? darkOnEl : darkOffEl); },
     fail() { playEl(failEl); }
   };
