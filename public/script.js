@@ -480,20 +480,36 @@
     }
   });
 
-  document.addEventListener("click", (e) => {
+  // the extra write-up slides open and shut instead of popping, height and all, with the words easing in behind it
+  const folding = new WeakMap();
+  document.addEventListener("click", async (e) => {
     const btn = e.target.closest(".viewmore");
     if (!btn) return;
     const panel = document.getElementById(btn.dataset.target);
     if (!panel) return;
+    // a second click mid slide jumps the first one to its end, then goes the other way from there
+    folding.get(panel)?.finish();
     const isOpen = panel.hidden;
-    panel.hidden = !isOpen;
     btn.setAttribute("aria-expanded", String(isOpen));
     btn.textContent = isOpen ? "View less" : "View more";
+    panel.hidden = false;
+    const h = panel.scrollHeight;
+    const ms = calm() ? 0 : Math.min(620, 260 + h * 0.4);
+    const frames = [{ height: "0px", opacity: 0 }, { height: h + "px", opacity: 1 }];
+    const slide = panel.animate(isOpen ? frames : frames.reverse(), { duration: ms, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)" });
+    panel.style.overflow = "hidden";
+    folding.set(panel, slide);
+    if (isOpen && !calm()) panel.firstElementChild?.animate([{ transform: "translateY(-10px)" }, { transform: "none" }], { duration: ms + 120, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)" });
+    await slide.finished.catch(() => {});
+    if (folding.get(panel) !== slide) return;
+    folding.delete(panel);
+    panel.style.overflow = "";
+    if (!isOpen) { panel.hidden = true; return; }
     // scrollIntoView also scrolls the overflow:hidden window itself, which shoved the titlebar out of view.
     // scrolling just the content box keeps the window where it is
     // on the page there's no box to scroll, the page itself just keeps going
     const box = panel.closest(".content");
-    if (!isOpen || !box) return;
+    if (!box) return;
     const below = panel.getBoundingClientRect().top - box.getBoundingClientRect().bottom + 80;
     if (below > 0) box.scrollBy({ top: below, behavior: calm() ? "auto" : "smooth" });
   });
@@ -878,7 +894,10 @@
       page.style.setProperty("--c", c + "px");
       // the art is drawn to cover, so its black bottom edge is partly or wholly cropped off depending on the screen's shape
       const overflow = (1080 * Math.max(desk.clientWidth / 1920, desk.clientHeight / 1080) - desk.clientHeight) / 2;
-      page.style.setProperty("--bar", Math.max(0, 31 * c / 6 - overflow) + "px");
+      const bar = Math.max(0, 31 * c / 6 - overflow) + "px";
+      page.style.setProperty("--bar", bar);
+      // and the desktop gets it too, so "see my work" can sit clear of that edge
+      desk.style.setProperty("--bar", bar);
       // the fence and path piece is 293 cells wide, centered but landing on a whole cell so it stays on the grid
       page.style.setProperty("--ex", Math.floor((page.clientWidth - 293 * c) / 2 / c) * c + "px");
       // the hinge's MIC. slot lands on the middle cell
@@ -922,15 +941,28 @@
     // the role reads as two lines in the narrow photo column, not one that strands its dot
     page.querySelectorAll(".profile-role").forEach((r) => { r.innerHTML = r.innerHTML.replace(" · ", "<br>"); });
 
-    // one level into the cards, so a project comes in a line at a time instead of as one block
+    // into the cards, so a project comes in a line at a time instead of as one block
     page.querySelectorAll(".sect-body, .page-foot").forEach((body) => {
-      let i = 0;
       [...body.children]
         .flatMap((el) => (el.matches(".pixel-card, .project--feature, .about-card") ? [...el.children] : [el]))
         .flatMap((el) => (el.matches(".feature-main, .feature-side") ? [...el.children] : [el]))
+        // and the lists line by line, so the about card and a project's bullet points fill in as you read down them
+        .flatMap((el) => (el.matches(".profile, .skills, .interests, .project-points") ? [...el.children] : [el]))
         .filter((el) => !el.matches(".chase-layer, .links-chase, .sr-only"))
-        .forEach((el) => { el.classList.add("reveal"); el.style.setProperty("--i", Math.min(i++, 10)); });
+        .forEach((el) => { el.classList.add("reveal"); });
     });
+    // each line rises when it's actually on screen. whatever shows up in the same moment (a jump, a fast scroll) goes
+    // top to bottom in a short stagger instead of all at once
+    const rise = new IntersectionObserver((entries) => {
+      entries.filter((e) => e.isIntersecting)
+        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top || a.boundingClientRect.left - b.boundingClientRect.left)
+        .forEach((e, k) => {
+          e.target.style.setProperty("--i", Math.min(k, 8));
+          e.target.classList.add("in");
+          rise.unobserve(e.target);
+        });
+    }, { rootMargin: "0px 0px -8% 0px" });
+    page.querySelectorAll(".reveal").forEach((el) => rise.observe(el));
     const seen = new IntersectionObserver((entries) => entries.forEach((e) => {
       if (!e.isIntersecting) return;
       e.target.classList.add("seen");
@@ -978,8 +1010,17 @@
       buildInline();
       if (open && stack.includes("armyofone")) hideWindow("armyofone");
       inline.querySelector("iframe").inert = !open;
-      card.classList.toggle("demo-open", open);
-      document.getElementById("work").classList.toggle("demo-wide", open);
+      const swap = () => {
+        card.classList.toggle("demo-open", open);
+        document.getElementById("work").classList.toggle("demo-wide", open);
+      };
+      // the card rearranges a lot (columns swap, the video goes, the section widens), so where the browser can it
+      // morphs from one layout to the other instead of snapping. the widening's own transition is off for it, the
+      // morph covers that too
+      if (document.startViewTransition && !calm()) {
+        root.classList.add("morphing");
+        document.startViewTransition(swap).finished.finally(() => root.classList.remove("morphing"));
+      } else swap();
       inlineBtn.textContent = open ? "Close the demo" : "Try the live demo";
       inlineBtn.setAttribute("aria-expanded", String(open));
       // once the card's done widening, bring the whole thing into view

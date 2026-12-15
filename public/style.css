@@ -581,14 +581,20 @@ body.below .app-window.open:not(.floating, #win-sent) { opacity: 0 !important; p
 }
 
 #seeWork {
-  position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 199; /* over tucked windows, under Welcome */
-  color: #fff; text-decoration: none; font-family: 'DotGothic16', sans-serif; font-size: 17px; letter-spacing: 0.06em;
-  text-shadow: 0 2px 0 rgba(0,0,0,0.5); cursor: var(--glove);
+  position: absolute; left: 50%; bottom: calc(var(--bar, 0px) + 18px); transform: translateX(-50%); z-index: 199; /* over tucked windows, under Welcome */
+  color: #fff; text-decoration: none; font-family: 'DotGothic16', sans-serif; font-size: 19px; letter-spacing: 0.06em;
+  cursor: var(--glove);
 }
-#seeWork .see-in { display: flex; flex-direction: column; align-items: center; gap: 2px; animation: see-in 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) 1s both; }
+/* a dark pill like "back to the desktop" at the other end, so it reads on the bright day grass as well as at night */
+#seeWork .see-in {
+  display: flex; align-items: center; gap: 10px; padding: 9px 20px; border-radius: 999px; white-space: nowrap;
+  background: rgba(13, 21, 38, 0.84); border: 1.5px solid rgba(160, 190, 255, 0.18); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+  animation: see-in 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) 1s both;
+}
 /* hops in whole pixels rather than gliding, like a cursor in a menu */
 #seeWork .arrow { font-size: 20px; line-height: 1; animation: hop 1s linear infinite; }
-#seeWork:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+#seeWork:focus-visible { outline: none; }
+#seeWork:focus-visible .see-in { outline: 2px solid #fff; outline-offset: 3px; }
 @keyframes see-in { from { opacity: 0; transform: translateY(8px); } }
 @keyframes hop { 0%, 49% { transform: translateY(0); } 50%, 100% { transform: translateY(4px); } }
 
@@ -712,9 +718,10 @@ body.below .app-window.open:not(.floating, #win-sent) { opacity: 0 !important; p
 }
 .sect-bar h2 { font-size: 30px; letter-spacing: 0.03em; }
 
-/* everything inside rises in a line at a time once its section is reached */
-#page .reveal { opacity: 0; transform: translateY(14px); transition: opacity 0.55s ease, transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1); transition-delay: calc(var(--i, 0) * 70ms + 200ms); }
-#page .seen .reveal { opacity: 1; transform: none; }
+/* everything inside rises in on its own as it comes up the screen, so a long section is still coming in as you
+   scroll through it rather than having finished up out of sight. --i staggers whatever arrives together */
+#page .reveal { opacity: 0; transform: translateY(18px); transition: opacity 0.6s ease, transform 0.75s cubic-bezier(0.2, 0.7, 0.2, 1); transition-delay: calc(var(--i, 0) * 80ms + 40ms); }
+#page .reveal.in { opacity: 1; transform: none; }
 /* the cards */
 #page :is(.project--feature, .project-row, .pixel-card) {
   background: var(--card); border: 1.5px solid var(--card-edge); border-radius: 16px; box-shadow: var(--card-shadow);
@@ -750,6 +757,13 @@ body.below .app-window.open:not(.floating, #win-sent) { opacity: 0 !important; p
 #work { transition: opacity 0.6s ease, transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1), max-width 0.5s cubic-bezier(0.2, 0.7, 0.2, 1); }
 #work.demo-wide { max-width: min(1680px, 100%); }
 #page .demo-inline { display: none; border-radius: 12px; overflow: hidden; }
+/* the named parts glide between the two layouts when the demo opens or closes (see setInline) */
+#page .project--feature { view-transition-name: feat-card; }
+#page .feature-side { view-transition-name: feat-side; }
+#page .feature-main { view-transition-name: feat-main; }
+html.morphing #work { transition: none; }
+::view-transition-group(*) { animation-duration: 0.5s; animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.3s; }
 #page .project--feature.demo-open { grid-template-columns: 320px minmax(0, 1fr); }
 #page .demo-open .feature-side { grid-column: 1; }
 #page .demo-open .feature-main { grid-column: 2; }
