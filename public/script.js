@@ -40,12 +40,16 @@
   const successWin  = document.getElementById("win-sent");
 
   const clickEl   = document.getElementById("sfxClick");
+  const openEl    = document.getElementById("sfxOpen");
+  const closeEl   = document.getElementById("sfxClose");
   const darkOnEl  = document.getElementById("sfxDarkOn");
   const darkOffEl = document.getElementById("sfxDarkOff");
   const failEl    = document.getElementById("sfxFail");
 
   let sfxOn = store.get("sfx") === "on";
   if (clickEl)   clickEl.volume   = 0.35;
+  if (openEl)    openEl.volume    = 0.35;
+  if (closeEl)   closeEl.volume   = 0.35;
   if (darkOnEl)  darkOnEl.volume  = 0.5;
   if (darkOffEl) darkOffEl.volume = 0.5;
   if (failEl)    failEl.volume    = 0.5;
@@ -65,7 +69,7 @@
     if (sfxLoaded || !sfxOn) return;
     sfxLoaded = true;
     initAudio();
-    [clickEl, darkOnEl, darkOffEl, failEl].forEach(async (el) => {
+    [clickEl, openEl, closeEl, darkOnEl, darkOffEl, failEl].forEach(async (el) => {
       if (!el || !el.src) return;
       try {
         const data = await (await fetch(el.src)).arrayBuffer();
@@ -75,7 +79,9 @@
   }
   document.addEventListener("pointerdown", loadSfx, { once: true, capture: true });
 
-  function playEl(el) {
+  // vary is how far the pitch can wander either way. the everyday sounds get a little each time so twenty clicks in
+  // a row don't sound like one recording on repeat, the way games do it
+  function playEl(el, vary = 0) {
     if (!el || !sfxOn) return;
     initAudio();
     const buf = sfxBuffers[el.id];
@@ -83,13 +89,16 @@
     const source = audioCtx.createBufferSource();
     const gain = audioCtx.createGain();
     source.buffer = buf;
+    source.playbackRate.value = 1 + (Math.random() * 2 - 1) * vary;
     gain.gain.value = el.volume || 1;
     source.connect(gain).connect(audioCtx.destination);
     source.start(0);
   }
 
   const SFX = {
-    click() { playEl(clickEl); },
+    click() { playEl(clickEl, 0.06); },
+    open() { playEl(openEl, 0.03); },
+    close() { playEl(closeEl, 0.03); },
     darkToggle(on) { playEl(on ? darkOnEl : darkOffEl); },
     fail() { playEl(failEl); }
   };
@@ -169,7 +178,12 @@
     if (id === "soundToggle" && !sfxOn) return;
     // the launcher for the window that's already up front gets the fail sound (or nothing, mid double click) instead
     if (btn.matches(".launch[data-app]") && isUpFront(btn.dataset.app)) return;
-    SFX.click();
+    // opening and closing a window get their own sounds, everything else is the soft tick
+    if (btn.matches(".launch[data-app]")) SFX.open();
+    else if (btn.matches(".app-window .close")) SFX.close();
+    // so do the things that unfold in place, the demo and View more, by which way they're going
+    else if (btn.matches("[data-inline-demo], .viewmore")) SFX[btn.getAttribute("aria-expanded") === "true" ? "close" : "open"]();
+    else SFX.click();
   }, { capture: true });
 
   // window text is selectable, but a press anywhere else (the background, the top bar, a button) makes Chrome reach

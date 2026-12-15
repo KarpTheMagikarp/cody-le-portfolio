@@ -582,19 +582,15 @@ body.below .app-window.open:not(.floating, #win-sent) { opacity: 0 !important; p
 
 #seeWork {
   position: absolute; left: 50%; bottom: calc(var(--bar, 0px) + 18px); transform: translateX(-50%); z-index: 199; /* over tucked windows, under Welcome */
-  color: #fff; text-decoration: none; font-family: 'DotGothic16', sans-serif; font-size: 19px; letter-spacing: 0.06em;
+  color: #fff; text-decoration: none; font-family: 'DotGothic16', sans-serif; font-size: 21px; letter-spacing: 0.06em;
+  /* a hard dark outline round every letter, like game text, so it stays readable on the bright day grass */
+  text-shadow: 2px 0 0 #1b2a22, -2px 0 0 #1b2a22, 0 2px 0 #1b2a22, 0 -2px 0 #1b2a22, 2px 2px 0 #1b2a22, -2px 2px 0 #1b2a22, 2px -2px 0 #1b2a22, -2px -2px 0 #1b2a22, 0 4px 0 rgba(0, 0, 0, 0.35);
   cursor: var(--glove);
 }
-/* a dark pill like "back to the desktop" at the other end, so it reads on the bright day grass as well as at night */
-#seeWork .see-in {
-  display: flex; align-items: center; gap: 10px; padding: 9px 20px; border-radius: 999px; white-space: nowrap;
-  background: rgba(13, 21, 38, 0.84); border: 1.5px solid rgba(160, 190, 255, 0.18); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
-  animation: see-in 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) 1s both;
-}
+#seeWork .see-in { display: flex; flex-direction: column; align-items: center; gap: 2px; animation: see-in 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) 1s both; }
 /* hops in whole pixels rather than gliding, like a cursor in a menu */
-#seeWork .arrow { font-size: 20px; line-height: 1; animation: hop 1s linear infinite; }
-#seeWork:focus-visible { outline: none; }
-#seeWork:focus-visible .see-in { outline: 2px solid #fff; outline-offset: 3px; }
+#seeWork .arrow { font-size: 22px; line-height: 1; animation: hop 1s linear infinite; }
+#seeWork:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
 @keyframes see-in { from { opacity: 0; transform: translateY(8px); } }
 @keyframes hop { 0%, 49% { transform: translateY(0); } 50%, 100% { transform: translateY(4px); } }
 
