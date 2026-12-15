@@ -977,6 +977,13 @@ body:focus, #page .sect:focus { outline: none; }
     z-index: -1 !important;
   }
 
+  /* square icons sized to fit instead of squeezed thin by the row, and a size smaller on the names so Projects and
+     Contact don't run into each other */
+  :root { --dock-icon: 56px; }
+  .dock { gap: 14px; }
+  .dock .icon { flex: none; }
+  .icon-label { font-size: 12px; }
+
   .icon-btn img, .dock-icon {
     object-fit: contain !important;
   }
