@@ -147,6 +147,13 @@
     SFX.click();
   }, { capture: true });
 
+  // window text is selectable now, so a desktop style double click on a dock icon would land its second press on the
+  // window it just opened and highlight a word. that press, or any repeat press on a button, doesn't start a selection
+  let launchedAt = 0;
+  document.addEventListener("mousedown", (e) => {
+    if (e.detail > 1 && (e.target.closest("button, .link-tile") || performance.now() - launchedAt < 600)) e.preventDefault();
+  });
+
   function clamp(v, min, max) { return Math.min(Math.max(v, min), max); }
 
   // invisible walls: the whole window stays on screen and under the top bar, so it can't be dragged off and lost.
@@ -221,9 +228,16 @@
     tucked.delete(app);
   }
 
+  // closing a window shouldn't leave its trailer talking in the background. enablejsapi on every player is what
+  // lets this pause them, and it's a no-op for one that never started
+  function hush(win) {
+    win.querySelectorAll('iframe[src*="youtube"]').forEach((f) => f.contentWindow?.postMessage(JSON.stringify({ event: "command", func: "pauseVideo", args: [] }), "*"));
+  }
+
   function hideNow(app) {
     forget(app);
     const win = winFor(app);
+    hush(win);
     win.classList.remove("open", "closing", "tucked", "front");
     win.style.zIndex = "";
   }
@@ -259,6 +273,7 @@
     if (!win || !stack.includes(app)) return;
     // out of the stack right away, so reopening it mid animation starts clean
     forget(app);
+    hush(win);
     const hadFocus = win.contains(document.activeElement) || document.activeElement === document.body;
     win.classList.add("closing");
     await wait(200);
@@ -282,6 +297,7 @@
   }
 
   function launch(app, x, y, viaKeys) {
+    launchedAt = performance.now();
     if (!isUpFront(app)) {
       if (!stack.includes(app)) {
         openedFrom[app] = document.activeElement;
@@ -591,7 +607,7 @@
   trailers.forEach((t) => t.btn.addEventListener("click", () => {
     if (!t.ready) {
       t.frame?.remove();
-      const now = ytFrame(t.btn.dataset.video, "autoplay=1&playsinline=1");
+      const now = ytFrame(t.btn.dataset.video, "autoplay=1&playsinline=1&enablejsapi=1");
       t.btn.replaceWith(now);
       return now.focus();
     }

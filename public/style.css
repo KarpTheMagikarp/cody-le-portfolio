@@ -171,6 +171,10 @@ body {
 :where(h1, h2) { margin: 0; font-size: inherit; font-weight: inherit; }
 /* opening a window hands it focus so keyboard and screen reader folks land inside it, the box itself needs no ring */
 .window .content:focus { outline: none; }
+/* window text can be selected for copying, translate and read-aloud tools. title bars stay off so dragging
+   doesn't highlight them, and buttons stay off so a double click on the dock doesn't select its label */
+.window .content { user-select: text; }
+.window .content :is(button, .link-tile) { user-select: none; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 /* Grow-in animation */
@@ -375,7 +379,7 @@ body {
   outline: 2px solid transparent;
 }
 .form-row input:focus, .form-row textarea:focus { border-color: var(--focus); }
-.form-row ::placeholder { color: rgba(17,17,17,0.5); letter-spacing: 0.5px; }
+.form-row ::placeholder { color: rgba(17,17,17,0.6); letter-spacing: 0.5px; }
 :root.dark .form-row input, :root.dark .form-row textarea { border-color: rgba(0,0,0,0.9); }
 :root.dark .form-row input:focus, :root.dark .form-row textarea:focus { border-color: var(--focus); }
 #message { min-height: 220px; }
