@@ -666,10 +666,12 @@ body.below .app-window.open:not(.floating, #win-sent) { opacity: 0 !important; p
 /* each tuft is its own back and front piece so one can rustle on its own */
 .tallgrass .row { position: absolute; left: 0; width: 50%; height: calc(var(--c) * 16); background: url("assets/route/tallgrass-row-day.png") 0 0 / 200% 100%; }
 .tallgrass .row.r { left: 50%; background-position: 100% 0; }
-.tallgrass .row.back { top: 0; z-index: 0; }
-.tallgrass .row.front { top: calc(var(--c) * 14); z-index: 2; }
+.tallgrass .row.back { top: 0; z-index: 1; }
+.tallgrass .row.front { top: calc(var(--c) * 14); z-index: 3; }
 :root.dark .tallgrass .row { background-image: url("assets/route/tallgrass-row-night.png"); }
-.tallgrass .mon-clip { position: absolute; z-index: 1; left: calc(var(--c) * -20); right: calc(var(--c) * -20); bottom: calc(var(--c) * 11); height: 320%; overflow: hidden; pointer-events: none; }
+/* it stands just behind whichever of the four tufts it was hiding in, feet buried 5 cells into it */
+.tallgrass .mon-clip { position: absolute; z-index: 2; left: calc(var(--c) * -20); right: calc(var(--c) * -20); bottom: calc(var(--c) * 11); height: 320%; overflow: hidden; pointer-events: none; }
+.tallgrass[data-row="back"] .mon-clip { z-index: 0; bottom: calc(var(--c) * 25); }
 /* --tuft is the middle of whichever tuft it's hiding in, in cells from the patch's left edge */
 .tallgrass .mon { position: absolute; left: calc(var(--c) * (20 + var(--tuft, 8))); bottom: 0; transform: translateY(100%); }
 :root.dark .tallgrass .mon { filter: brightness(0.82) saturate(0.9); }
@@ -678,7 +680,7 @@ body.below .app-window.open:not(.floating, #win-sent) { opacity: 0 !important; p
 /* a shiny gets the gen 3 sparkle, 35 frames on one strip. it's drawn at half a cell a pixel because the game's sparkle
    is sized for a 64px battle sprite and these are about half that */
 .tallgrass .sparkle {
-  position: absolute; z-index: 3; width: calc(var(--c) * 35.5); height: calc(var(--c) * 34.5); visibility: hidden; pointer-events: none;
+  position: absolute; z-index: 4; width: calc(var(--c) * 35.5); height: calc(var(--c) * 34.5); visibility: hidden; pointer-events: none;
   background: url("assets/mons/shiny-sparkle.png") 0 0 / calc(var(--c) * 1242.5) 100% no-repeat;
 }
 

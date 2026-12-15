@@ -1010,17 +1010,20 @@
       const x = patch.offsetLeft + (t - Math.floor(w / 2)) * cellPx();
       return x >= +patch.dataset.lo && x + w * cellPx() <= +patch.dataset.hi;
     };
-    // every patch has one tuft with something in it, picked so even the widest sprite (37 cells) fits there. that's
-    // the one that rustles while you look and the one it comes out of
+    // every patch has one of its four tufts with something in it, in a column even the widest sprite (37 cells) fits.
+    // that's the one that rustles while you look and the one it comes out of
     const hide = (patch) => {
       let t = Math.random() < 0.5 ? 8 : 24;
       if (!fits(patch, t, 37) && fits(patch, 32 - t, 37)) t = 32 - t;
       patch.dataset.tuft = t;
+      patch.dataset.row = Math.random() < 0.5 ? "back" : "front";
     };
-    const tuftRows = (patch) => patch.querySelectorAll(+patch.dataset.tuft === 8 ? ".row.l" : ".row.r");
+    const tuftOf = (patch) => patch.querySelectorAll(`.row.${patch.dataset.row}.${+patch.dataset.tuft === 8 ? "l" : "r"}`);
+    // whole cells, two either way, so it reads as something thrashing about in there and not a twitch
+    const SHAKE = [0, 2, -2, 2, -2, 1, -1, 1, 0];
     const rustle = (rows, c, ms) => {
-      const shake = [0, 1, -1, 1, 0].map((k) => ({ transform: `translateX(${k * c}px)` }));
-      return Promise.all([...rows].map((r, k) => r.animate(k ? shake.slice().reverse() : shake, { duration: ms, easing: "steps(4)" }).finished));
+      const frames = SHAKE.map((k) => ({ transform: `translateX(${k * c}px)` }));
+      return Promise.all([...rows].map((r) => r.animate(frames, { duration: ms, easing: `steps(${SHAKE.length - 1})` }).finished));
     };
     const onScreen = new Set();
     const inView = new IntersectionObserver((list) => list.forEach((e) => onScreen[e.isIntersecting ? "add" : "delete"](e.target)));
@@ -1031,7 +1034,7 @@
         const ready = [...onScreen].filter((p) => !p.dataset.busy);
         if (!calm() && !document.hidden && ready.length) {
           const patch = ready[Math.floor(Math.random() * ready.length)];
-          rustle(tuftRows(patch), cellPx(), 360);
+          rustle(tuftOf(patch), cellPx(), 720);
         }
         idle();
       }, 3000 + Math.random() * 3000);
@@ -1089,10 +1092,10 @@
     let out = 0, last = "";
     const title = (n) => n[0].toUpperCase() + n.slice(1);
     function sparkle(patch, tuft, w, h, c, fast) {
-      const el = patch.querySelector(".sparkle"), fw = 35.5 * c;
-      // centred on the sprite, which stands with its feet 19 cells down the patch
+      const el = patch.querySelector(".sparkle"), fw = 35.5 * c, feet = patch.dataset.row === "back" ? 5 : 19;
+      // centred on the sprite, which stands with its feet 5 cells into its tuft
       el.style.left = (tuft - Math.floor(w / 2) + w / 2) * c - fw / 2 + "px";
-      el.style.top = (19 - h / 2) * c - 34.5 * c / 2 + "px";
+      el.style.top = (feet - h / 2) * c - 34.5 * c / 2 + "px";
       if (sfxOn) Object.assign(new Audio("assets/audio/shiny.mp3"), { volume: 0.35 }).play().catch(() => {});
       // reduced motion gets one still frame from the middle of the burst for as long as the sprite's up
       if (fast) { el.style.backgroundPosition = -17 * fw + "px 0"; el.style.visibility = "visible"; return; }
@@ -1118,7 +1121,7 @@
 
     async function encounter(patch, room) {
       const c = cellPx(), fast = calm();
-      const rows = room ? tuftRows(patch) : patch.querySelectorAll(".row"), mon = patch.querySelector(".mon");
+      const rows = room ? tuftOf(patch) : patch.querySelectorAll(".row"), mon = patch.querySelector(".mon");
       // never the same one twice running, and one in twelve is shiny
       let name = null;
       if (room) {
@@ -1129,7 +1132,7 @@
       let ready = null;
       if (name) { mon.src = `assets/mons/${name}${shiny ? "-shiny" : ""}.png`; ready = mon.decode().catch(() => {}); }
       // the rustle moves in whole cells, like the game's
-      await rustle(rows, c, fast ? 0 : 320);
+      await rustle(rows, c, fast ? 0 : 480);
       if (!name) return;
       await ready;
       // a resize can replant mid rustle, and then this patch is gone
