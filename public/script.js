@@ -1298,6 +1298,9 @@
     // mostly it's a Magikarp, which flops up out of the water twice, Splash and all, and drops back in. the rest of
     // the time it's one of a few other water types that just surfaces, bobs and ducks back under
     const KARP = 19;
+    // with a fractional cell size the clip's edge lands between pixels, so "just under it" can still leave the top
+    // row of the sprite peeking out as a thin dark line. two more pixels down, and hidden outright while it's resting
+    const GONE = "calc(100% + 2px)";
     const SWIMMERS = ["psyduck", "poliwag", "horsea", "goldeen", "staryu", "marill", "wooper"];
     let lastSwimmer = "";
     async function fish(pond, room, e) {
@@ -1333,6 +1336,7 @@
       const flip = "flip" in pond.dataset ? -1 : 1;
       const at = (y) => ({ transform: `translateY(${y}) scaleX(${flip})` });
       // it flops the whole time it's out, the sheet's idle loop at about the game's speed
+      karp.style.visibility = "visible";
       const flop = fast ? null : karp.animate([{ backgroundPositionX: "0px" }, { backgroundPositionX: -KARP * 23.5 * c + "px" }], { duration: KARP * 55, easing: `steps(${KARP})`, iterations: Infinity });
       if (fast) {
         karp.style.transform = at("0px").transform;
@@ -1344,16 +1348,17 @@
         for (const [up, ms] of [[22, 1500], [12, 1100]]) {
           const top = at(-up * c + "px");
           const hop = karp.animate([
-            { ...at("100%"), easing: "cubic-bezier(0.2, 0.7, 0.4, 1)" },
+            { ...at(GONE), easing: "cubic-bezier(0.2, 0.7, 0.4, 1)" },
             { ...top, offset: 0.42, easing: "linear" },
             { ...top, offset: 0.56, easing: "cubic-bezier(0.55, 0, 0.8, 0.4)" },
-            at("100%")], { duration: ms });
+            at(GONE)], { duration: ms });
           if (shiny && up === 22) wait(ms * 0.4).then(() => sparkleAt(pond, +pond.dataset.sx, +pond.dataset.sy - 16 - up, c, false));
           await hop.finished;
           await ripple(pond, c, 700);
         }
       }
       flop?.cancel();
+      karp.style.visibility = "";
       pond.querySelector(".sparkle").style.visibility = "";
       cast(pond);
     }
@@ -1372,12 +1377,14 @@
       // it sits with its bottom three cells under the water, like it's swimming there
       const at = (y) => ({ transform: `translateY(${y}) scaleX(${flip})` });
       const low = 3 * c + "px", high = c + "px";
-      await swim.animate([at("100%"), at(low)], { duration: fast ? 0 : 420, easing: "steps(6)", fill: "forwards" }).finished;
+      swim.style.visibility = "visible";
+      await swim.animate([at(GONE), at(low)], { duration: fast ? 0 : 420, easing: "steps(6)", fill: "forwards" }).finished;
       if (shiny) sparkleAt(pond, +pond.dataset.sx, +pond.dataset.sy + 3 - h / 2, c, fast);
       if (!fast) await swim.animate([at(low), at(high), at(low), at(high), at(low)], { duration: 1000, easing: "steps(8)" }).finished;
       await new Promise((r) => setTimeout(r, 1400));
       ripple(pond, c, fast ? 0 : 700);
-      await swim.animate([at(low), at("100%")], { duration: fast ? 0 : 380, easing: "steps(6)", fill: "forwards" }).finished;
+      await swim.animate([at(low), at(GONE)], { duration: fast ? 0 : 380, easing: "steps(6)", fill: "forwards" }).finished;
+      swim.style.visibility = "";
     }
 
     async function encounter(patch, room, e) {
@@ -1419,13 +1426,15 @@
       const flip = "flip" in patch.dataset ? -1 : 1;
       const at = (y) => ({ transform: `translateY(${y}) scaleX(${flip})` });
       const hop = -2 * c + "px";
-      await mon.animate([at("100%"), at("0px")], { duration: fast ? 0 : 360, easing: "steps(6)", fill: "forwards" }).finished;
+      mon.style.visibility = "visible";
+      await mon.animate([at(GONE), at("0px")], { duration: fast ? 0 : 360, easing: "steps(6)", fill: "forwards" }).finished;
       if (!fast) await mon.animate([at("0px"), at(hop), at("0px"), at(hop), at("0px")], { duration: 520, easing: "steps(8)" }).finished;
       if (shiny) sparkle(patch, tuft, w, mon.naturalHeight, c, fast);
       // not wait(): with reduced motion it still pops up, it just doesn't move, so it has to stay up long enough to see
       await new Promise((r) => setTimeout(r, 1500));
       patch.querySelector(".sparkle").style.visibility = "";
-      await mon.animate([at("0px"), at("100%")], { duration: fast ? 0 : 320, easing: "steps(6)", fill: "forwards" }).finished;
+      await mon.animate([at("0px"), at(GONE)], { duration: fast ? 0 : 320, easing: "steps(6)", fill: "forwards" }).finished;
+      mon.style.visibility = "";
       // and the next one hides somewhere new
       hide(patch);
     }

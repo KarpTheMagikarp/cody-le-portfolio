@@ -676,7 +676,7 @@ body.below .app-window.open:not(.floating, #win-sent) { opacity: 0 !important; p
 .tallgrass .mon-clip { position: absolute; z-index: 2; left: calc(var(--c) * -20); right: calc(var(--c) * -20); bottom: calc(var(--c) * 11); height: 320%; overflow: hidden; pointer-events: none; }
 .tallgrass[data-row="back"] .mon-clip { z-index: 0; bottom: calc(var(--c) * 25); }
 /* --tuft is the middle of whichever tuft it's hiding in, in cells from the patch's left edge */
-.tallgrass .mon { position: absolute; left: calc(var(--c) * (20 + var(--tuft, 8))); bottom: 0; transform: translateY(100%); }
+.tallgrass .mon { position: absolute; left: calc(var(--c) * (20 + var(--tuft, 8))); bottom: 0; transform: translateY(calc(100% + 2px)); visibility: hidden; }
 :root.dark .tallgrass .mon { filter: brightness(0.82) saturate(0.9); }
 /* white on the inside, dark on the outside, so it reads on day grass and night grass alike */
 .tallgrass:focus-visible { outline: 3px solid #0d1424; outline-offset: 5px; box-shadow: 0 0 0 3px #fff; border-radius: 2px; }
@@ -704,10 +704,10 @@ body.below .app-window.open:not(.floating, #win-sent) { opacity: 0 !important; p
 /* the sheet is drawn at twice the detail of the rest, so it's half a cell a pixel like the sparkle */
 .pond .karp {
   position: absolute; left: calc(var(--c) * 18.25); bottom: 0; width: calc(var(--c) * 23.5); height: calc(var(--c) * 32);
-  transform: translateY(100%); background: url("assets/mons/magikarp.png") 0 0 / calc(var(--c) * 681.5) 100% no-repeat;
+  transform: translateY(calc(100% + 2px)); visibility: hidden; background: url("assets/mons/magikarp.png") 0 0 / calc(var(--c) * 681.5) 100% no-repeat;
 }
 .pond .karp.shiny { background-image: url("assets/mons/magikarp-shiny.png"); }
-.pond .swim { position: absolute; bottom: 0; transform: translateY(100%); }
+.pond .swim { position: absolute; bottom: 0; transform: translateY(calc(100% + 2px)); visibility: hidden; }
 :root.dark .pond :is(.karp, .swim) { filter: brightness(0.82) saturate(0.9); }
 
 /* a shiny gets the gen 3 sparkle, 35 frames on one strip. it's drawn at half a cell a pixel because the game's sparkle
