@@ -296,13 +296,37 @@
 
   // the demo is the real ArmyOfOne UI served off GitHub Pages, so it stays in sync with the repo.
   // iframe load fires once its art and fonts are in, which is when the loading screen can go
-  function bootDemo(win) {
-    // one demo at a time: opening the window closes the one in the page
-    if (document.querySelector(".project--feature.demo-open")) document.querySelector("[data-inline-demo]")?.click();
-    const frame = win.querySelector("iframe");
+  // a demo warming up in the background stays inert: it grabs focus as it boots, and nobody's asked for it yet
+  function loadDemo(frame, holder) {
     if (frame.src) return;
-    frame.addEventListener("load", () => wait(250).then(() => win.classList.add("ready")), { once: true });
+    frame.inert = true;
+    frame.addEventListener("load", () => wait(250).then(() => holder.classList.add("ready")), { once: true });
     frame.src = frame.dataset.src;
+  }
+  // the demo focuses its first menu item as it boots, and Chrome lets it even while it's hidden and inert, which left
+  // the keyboard stuck inside an invisible frame. so focus that lands in a demo nobody has opened goes straight back
+  // to wherever it was
+  let lastFocus = null;
+  document.addEventListener("focusin", (e) => { if (!e.target.matches?.("iframe")) lastFocus = e.target; });
+  // clicking somewhere that can't take focus leaves it on the page itself, which is where it should come back to.
+  // checked a tick later, since focus that a demo snatched looks the same as that in the moment
+  document.addEventListener("focusout", () => setTimeout(() => { if (document.activeElement === document.body) lastFocus = null; }, 0));
+  const demoUp = (f) => f.closest(".demo-window")?.classList.contains("open") || !!f.closest(".demo-open");
+  window.addEventListener("blur", () => setTimeout(() => {
+    const f = document.activeElement;
+    if (!f?.matches("iframe") || !f.closest(".demo-frame") || demoUp(f)) return;
+    if (lastFocus?.isConnected && lastFocus !== document.body) lastFocus.focus({ preventScroll: true });
+    else f.blur();
+    window.focus();
+  }, 0));
+
+  // one demo at a time, so opening the window closes the page's (set up further down with the page)
+  let closeInlineDemo = null;
+  function bootDemo(win) {
+    closeInlineDemo?.();
+    const frame = win.querySelector("iframe");
+    loadDemo(frame, win);
+    frame.inert = false;
   }
 
   async function hideWindow(app) {
@@ -437,8 +461,11 @@
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
     if (successWin?.classList.contains("open")) return closeSuccess();
-    // everything tucked under the dock means nothing's in front to close
-    if (front() && !tucked.has(front())) hideWindow(front());
+    // everything tucked under the dock means nothing's in front to close, and neither does a desktop window that's
+    // scrolled out of sight
+    if (!front() || tucked.has(front())) return;
+    if (document.body.classList.contains("below") && !winFor(front()).classList.contains("floating")) return;
+    hideWindow(front());
   });
 
   // mobile keyboards cover the lower half of the form otherwise
@@ -634,7 +661,6 @@
     frame.src = `https://www.youtube-nocookie.com/embed/${id}?${query}`;
     frame.title = "ArmyOfOne demo video";
     frame.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
-    frame.allowFullscreen = true;
     frame.referrerPolicy = "strict-origin-when-cross-origin";
     return frame;
   }
@@ -698,7 +724,10 @@
   launchers.forEach((btn) => ["pointerenter", "focus", "touchstart"].forEach((ev) => btn.addEventListener(ev, () => hurry(btn.dataset.app), { once: true, passive: true })));
   // the demo's a whole page off GitHub, so hovering its button gets it started early
   const demoBtn = document.querySelector('#desktop .launch[data-app="armyofone"]');
-  ["pointerenter", "focus"].forEach((ev) => demoBtn?.addEventListener(ev, () => { dressDemo(); if (!lean) bootDemo(winFor("armyofone")); }, { once: true }));
+  ["pointerenter", "focus"].forEach((ev) => demoBtn?.addEventListener(ev, () => {
+    dressDemo();
+    if (!lean) loadDemo(winFor("armyofone").querySelector("iframe"), winFor("armyofone"));
+  }, { once: true }));
 
   // kicks off once the visible loop has a few seconds banked so it never stutters, or after 5s no matter what.
   // reduced motion has no loop, so that just waits on the page
@@ -825,8 +854,13 @@
       if (!go) return;
       e.preventDefault();
       const to = go === seeWork ? document.getElementById("work") : go.dataset.scroll && document.getElementById(go.dataset.scroll);
-      if (to) to.scrollIntoView({ behavior: glide(), block: "start" });
-      else window.scrollTo({ top: 0, behavior: glide() });
+      // measured from layout rather than scrollIntoView, since a section that hasn't risen in yet is still drawn 24px
+      // low and that would throw the landing off
+      to?.classList.add("seen");
+      let y = 0;
+      for (let el = to; el; el = el.offsetParent) y += el.offsetTop;
+      if (to) y -= parseFloat(getComputedStyle(to).scrollMarginTop) || 0;
+      window.scrollTo({ top: Math.max(0, y), behavior: glide() });
     });
 
     // the route's pixels are the same size as the desktop art's, which is 1920x1080 with a 6px grid, drawn to cover
@@ -859,10 +893,26 @@
     new IntersectionObserver(([e]) => {
       const below = e.intersectionRatio < 0.35;
       document.body.classList.toggle("below", below);
-      document.querySelectorAll(".app-window.open:not(.floating)").forEach((w) => { w.inert = below; });
+      // the section bar waits until the desktop's nearly gone, so it never sits on the welcome window
+      document.body.classList.toggle("nav-on", e.intersectionRatio < 0.1);
+      document.querySelectorAll(".app-window.open:not(.floating):not(#win-sent)").forEach((w) => { w.inert = below; });
       const up = e.isIntersecting;
       if (up !== heroUp) { heroUp = up; syncVideos(); }
-    }, { threshold: [0, 0.35] }).observe(document.getElementById("desktop"));
+    }, { threshold: [0, 0.1, 0.35] }).observe(document.getElementById("desktop"));
+
+    // the page's featured card splits into the trailer and story on one side and the pitch on the other, so the two
+    // columns run on their own instead of one waiting on the other's height
+    const feat = page.querySelector(".project--feature");
+    if (feat) {
+      const main = Object.assign(document.createElement("div"), { className: "feature-main" });
+      const side = Object.assign(document.createElement("div"), { className: "feature-side" });
+      const pick = (sel) => feat.querySelector(":scope > " + sel);
+      main.append(...[pick(".project-video"), pick(".project-blurb")].filter(Boolean));
+      side.append(...[pick(".project-title"), pick("p:not([class])"), pick(".tags"), pick(".project-actions"), pick(".project-sub"), pick(".project-points")].filter(Boolean));
+      feat.append(main, side);
+    }
+    // the role reads as two lines in the narrow photo column, not one that strands its dot
+    page.querySelectorAll(".profile-role").forEach((r) => { r.innerHTML = r.innerHTML.replace(" · ", "<br>"); });
 
     // each title types in a letter at a time. the letters are hidden from screen readers and the label reads whole
     page.querySelectorAll(".type").forEach((h) => {
@@ -881,6 +931,7 @@
       let i = 0;
       [...body.children]
         .flatMap((el) => (el.matches(".pixel-card, .project--feature, .about-card") ? [...el.children] : [el]))
+        .flatMap((el) => (el.matches(".feature-main, .feature-side") ? [...el.children] : [el]))
         .filter((el) => !el.matches(".chase-layer, .links-chase, .sr-only"))
         .forEach((el) => { el.classList.add("reveal"); el.style.setProperty("--i", Math.min(i++, 10)); });
     });
@@ -898,13 +949,20 @@
       if (!lean) warmTrailers(trailers.filter((t) => t.btn.closest("#page")));
     }, { rootMargin: "600px 0px" }).observe(document.getElementById("work"));
 
-    // the section you're in lights up in the bar
+    // the section you're in lights up in the bar: the last one whose top has passed 40% down the screen, the last
+    // one outright at the very bottom, and none while you're still up above Work
     const navLinks = [...page.querySelectorAll(".page-nav [data-scroll]")];
-    const spy = new IntersectionObserver((entries) => entries.forEach((e) => {
-      if (!e.isIntersecting) return;
-      navLinks.forEach((a) => (a.dataset.scroll === e.target.id ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")));
-    }), { rootMargin: "-45% 0px -50% 0px" });
-    page.querySelectorAll(".sect").forEach((sec) => spy.observe(sec));
+    const sects = [...page.querySelectorAll(".sect")];
+    let spyQueued = false;
+    const spy = () => {
+      spyQueued = false;
+      const atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+      // phones hide the page, and hidden sections all measure as sitting at the top
+      const here = !page.offsetHeight ? null : atEnd ? sects[sects.length - 1] : sects.filter((s) => s.getBoundingClientRect().top <= window.innerHeight * 0.4).pop();
+      navLinks.forEach((a) => (here && a.dataset.scroll === here.id ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")));
+    };
+    window.addEventListener("scroll", () => { if (!spyQueued) { spyQueued = true; requestAnimationFrame(spy); } }, { passive: true });
+    spy();
 
     // the page's own demo. a copy of the window's frame, since moving an iframe reloads it anyway, and it only loads
     // once someone heads for the button
@@ -916,22 +974,23 @@
       inline = winFor("armyofone").querySelector(".demo-frame").cloneNode(true);
       inline.classList.add("demo-inline");
       const frame = inline.querySelector("iframe");
-      frame.addEventListener("load", () => wait(250).then(() => inline.classList.add("ready")), { once: true });
-      frame.src = frame.dataset.src;
-      card.append(inline);
+      loadDemo(frame, inline);
+      card.querySelector(".feature-main").append(inline);
     };
     ["pointerenter", "focus"].forEach((ev) => inlineBtn?.addEventListener(ev, () => lean || buildInline(), { once: true }));
-    inlineBtn?.addEventListener("click", () => {
+    const setInline = (open) => {
       buildInline();
-      const open = !card.classList.contains("demo-open");
       if (open && stack.includes("armyofone")) hideWindow("armyofone");
+      inline.querySelector("iframe").inert = !open;
       card.classList.toggle("demo-open", open);
       document.getElementById("work").classList.toggle("demo-wide", open);
       inlineBtn.textContent = open ? "Close the demo" : "Try the live demo";
       inlineBtn.setAttribute("aria-expanded", String(open));
       // once the card's done widening, bring the whole thing into view
       if (open) wait(520).then(() => card.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "center" }));
-    });
+    };
+    inlineBtn?.addEventListener("click", () => setInline(!card.classList.contains("demo-open")));
+    closeInlineDemo = () => card?.classList.contains("demo-open") && setInline(false);
 
     // a scroll over a demo belongs to the demo. the demo itself stops it falling through to the page too, this just
     // doesn't wait on that: the page holds still while the pointer's over one and lets go when it leaves

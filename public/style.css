@@ -571,7 +571,7 @@ body {
 /* windows sit over the viewport now instead of inside the desktop, so one opened from down the page shows up where
    you are. the desktop's own ones step aside once it's scrolled mostly away */
 .app-window { position: fixed; }
-body.below .app-window.open:not(.floating) { opacity: 0 !important; pointer-events: none !important; }
+body.below .app-window.open:not(.floating, #win-sent) { opacity: 0 !important; pointer-events: none !important; }
 
 @media (min-width: 769px) {
   html, body { height: auto; }
@@ -597,7 +597,7 @@ body.below .app-window.open:not(.floating) { opacity: 0 !important; pointer-even
      screen, both set by script.js from how big the scene is drawn */
   --c: 4.8px; --bar: 0px; --hinge: calc(var(--c) * 10);
   position: relative; z-index: 2; overflow-x: clip; color: var(--ink); background-color: var(--page-bg);
-  padding: calc(var(--hinge) - var(--bar) + var(--c) * 61 + 64px) 24px calc(var(--c) * 112);
+  padding: calc(var(--hinge) - var(--bar) + var(--c) * 61 + 64px) 24px calc(var(--c) * 70);
 }
 #page > :not(.route, .page-nav, .ds-hinge) { position: relative; z-index: 1; }
 /* the desktop is the top screen and the route the bottom one, so a DS hinge splits them. it sits over the art's
@@ -608,7 +608,7 @@ body.below .app-window.open:not(.floating) { opacity: 0 !important; pointer-even
   background: url("assets/route/trees-day.png") 0 0 / calc(var(--c) * 32) 100% repeat-x; }
 /* the fence, sign and the path out sit centered at the bottom, --ex snapped to the grid by script.js, and the fence
    carries on to both edges from tiles that pick up exactly where the piece leaves off */
-.route-end { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--c) * 120);
+.route-end { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--c) * 76);
   background: url("assets/route/end-day.png") var(--ex) 0 / calc(var(--c) * 293) calc(var(--c) * 149) no-repeat; }
 .route-end::before, .route-end::after { content: ""; position: absolute; top: calc(var(--c) * 7); height: calc(var(--c) * 20); }
 .route-end::before { left: 0; width: var(--ex);
@@ -629,7 +629,10 @@ body.below .app-window.open:not(.floating) { opacity: 0 !important; pointer-even
   box-shadow: 0 calc(var(--c) * -1) 0 rgba(0,0,0,0.2), 0 calc(var(--c) * 2) 0 rgba(0,0,0,0.28);
 }
 .ds-hinge > i { position: absolute; top: 0; height: 100%; background-repeat: no-repeat; background-size: 100% 100%; }
-.ds-hinge .knuckle { width: calc(var(--c) * 24); }
+/* the corners the rounded ends leave behind are filled with the outline, so the ends read as round on a solid hinge
+   instead of showing the page through them */
+.ds-hinge .knuckle { width: calc(var(--c) * 24); background-color: #3b3f47; }
+:root.dark .ds-hinge .knuckle { background-color: #000; }
 .ds-hinge .knuckle.l { left: 0; background-image: url("assets/ds/hinge-l-day.png"); }
 .ds-hinge .knuckle.r { right: 0; background-image: url("assets/ds/hinge-r-day.png"); }
 .ds-hinge .mid { left: calc(var(--c) * 24); right: calc(var(--c) * 24); background: url("assets/ds/hinge-mid-day.png") 0 0 / var(--c) 100% repeat-x; }
@@ -706,34 +709,30 @@ body.below .app-window.open:not(.floating) { opacity: 0 !important; pointer-even
 #page .btn { border-radius: 10px; }
 #page .project-video { border-radius: 12px; overflow: hidden; }
 
-/* featured: the trailer up front with the pitch beside it, the story and the list underneath */
-#page .project--feature {
-  display: grid; grid-template-columns: 1.3fr 1fr; column-gap: 34px; row-gap: 6px; align-items: start;
-  grid-template-areas: "video title" "video lede" "video tags" "video actions" "video ." "blurb sub" "blurb points";
-  grid-template-rows: auto auto auto auto 1fr auto auto;
-}
-#page .project--feature > .project-title { grid-area: title; margin: 0; font-size: 28px; }
-#page .project--feature > p:first-of-type { grid-area: lede; margin: 4px 0 0; font-size: 18px; }
-#page .project--feature > .tags { grid-area: tags; }
-#page .project--feature > .project-video { grid-area: video; margin: 0 0 22px; }
-#page .project--feature > .project-actions { grid-area: actions; margin: 16px 0 22px; }
-#page .project--feature > .project-blurb { grid-area: blurb; margin: 0; }
-#page .project--feature > .project-sub { grid-area: sub; margin: 0 0 6px; }
-#page .project--feature > .project-points { grid-area: points; margin: 0; }
+/* featured: the trailer and its story on the left, the pitch, buttons and the list on the right. two columns that
+   run on their own, script.js splits the card into them */
+#page .project--feature { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); column-gap: 34px; align-items: start; }
+#page .feature-main { grid-column: 1; grid-row: 1; }
+#page .feature-side { grid-column: 2; grid-row: 1; }
+#page .feature-main > .project-video { margin: 0 0 22px; }
+#page .feature-main > .project-blurb { margin: 0; }
+#page .feature-side > .project-title { margin: 0; font-size: 28px; }
+#page .feature-side > p:not([class]) { margin: 4px 0 12px; font-size: 18px; }
+#page .feature-side > .project-actions { margin: 16px 0 26px; }
+#page .feature-side > .project-sub { margin: 0 0 6px; }
+#page .feature-side > .project-points { margin: 0; }
 #page .project-row { grid-template-columns: 220px 1fr; gap: 26px; }
 
 /* Try the live demo, down here: the card spreads into the empty space either side, the pitch slides into a column on
    the left and the demo opens big on the right, right in the page */
 #work { transition: opacity 0.6s ease, transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1), max-width 0.5s cubic-bezier(0.2, 0.7, 0.2, 1); }
 #work.demo-wide { max-width: min(1680px, 100%); }
-#page .project--feature > .demo-inline { display: none; grid-area: demo; border-radius: 12px; overflow: hidden; }
-#page .project--feature.demo-open {
-  grid-template-columns: 300px minmax(0, 1fr);
-  grid-template-areas: "title demo" "lede demo" "tags demo" "actions demo" ". demo";
-  grid-template-rows: auto auto auto auto 1fr;
-}
-#page .project--feature.demo-open > :is(.project-video, .project-blurb, .project-sub, .project-points) { display: none; }
-#page .project--feature.demo-open > .demo-inline { display: block; animation: demo-in 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+#page .demo-inline { display: none; border-radius: 12px; overflow: hidden; }
+#page .project--feature.demo-open { grid-template-columns: 320px minmax(0, 1fr); }
+#page .demo-open .feature-side { grid-column: 1; }
+#page .demo-open .feature-main { grid-column: 2; }
+#page .demo-open .feature-main > :is(.project-video, .project-blurb) { display: none; }
+#page .demo-open .demo-inline { display: block; animation: demo-in 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 @keyframes demo-in { from { opacity: 0; transform: translateX(28px); } }
 .demo-inline.ready .demo-loading { opacity: 0; pointer-events: none; }
 /* the scrollbar keeps its space while the page holds still over a demo, so nothing shifts sideways */
@@ -749,12 +748,12 @@ html.hold-scroll { overflow: hidden; }
   grid-column: 1; grid-row: 1 / span 9; align-self: start;
   flex-direction: column; align-items: flex-start; justify-content: flex-start; text-align: left; gap: 14px; border-bottom: 0; padding: 0; margin: 0;
 }
-#page .about-card .profile-pic { width: 200px; height: 200px; border-radius: 14px; }
+#page .about-card .profile-pic { width: 200px; height: 200px; border-radius: 14px; box-shadow: 0 8px 20px rgba(0,0,0,0.25); }
 #page .about-card .profile-name { font-size: 32px; }
 
 /* Contact: the form, and beside it the other places to find me as rows with their handles */
 .contact-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
-.contact-links { position: sticky; top: 100px; padding: 14px; background: var(--card); border: 1.5px solid var(--card-edge); border-radius: 16px; box-shadow: var(--card-shadow); }
+.contact-links { padding: 14px; background: var(--card); border: 1.5px solid var(--card-edge); border-radius: 16px; box-shadow: var(--card-shadow); }
 .contact-links .links-grid { flex-direction: column; align-items: stretch; gap: 4px; padding: 0; }
 .contact-links .link-tile { flex-direction: row; justify-content: flex-start; gap: 14px; padding: 10px; border-radius: 12px; color: var(--ink); }
 .contact-links .link-tile:hover { background: rgba(127, 127, 127, 0.14); }
@@ -784,20 +783,34 @@ html.hold-scroll { overflow: hidden; }
   backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
   transform: translate(-50%, -140%); opacity: 0; transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.25s ease;
 }
-body.below .page-nav { transform: translate(-50%, 0); opacity: 1; }
-body:not(.below) .page-nav { visibility: hidden; transition-property: transform, opacity, visibility; transition-delay: 0s, 0s, 0.35s; }
+body.nav-on .page-nav, .page-nav:focus-within { transform: translate(-50%, 0); opacity: 1; }
+body:not(.nav-on) .page-nav:not(:focus-within) { pointer-events: none; }
 .page-nav a { padding: 7px 16px; border-radius: 999px; color: var(--ink); text-decoration: none; font: 700 14px 'Space Mono', monospace; cursor: var(--glove); }
 .page-nav a:hover { background: rgba(127, 127, 127, 0.15); }
 .page-nav a[aria-current="true"] { background: var(--accent); color: #fff; }
 .page-nav a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
+/* narrower desktops and tablets: the featured card, the open demo and Contact stack into one column */
+@media (max-width: 1100px) {
+  #page .project--feature, #page .project--feature.demo-open { grid-template-columns: minmax(0, 1fr); }
+  #page .feature-main, #page .demo-open .feature-main { grid-column: 1; grid-row: 1; }
+  #page .feature-side, #page .demo-open .feature-side { grid-column: 1; grid-row: 2; }
+  #page .demo-open .feature-main { grid-row: 2; }
+  #page .demo-open .feature-side { grid-row: 1; margin-bottom: 20px; }
+  .contact-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 900px) {
+  #contact form { grid-template-columns: minmax(0, 1fr); }
+  #contact form > .form-row:nth-child(-n+2) { grid-column: 1; }
+}
 @media (max-width: 768px) {
   #page, #seeWork { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sect, #page .reveal, .page-foot { opacity: 1 !important; transform: none !important; transition: none !important; }
   .type .ch { opacity: 1; transition: none; }
-  .type::after, #seeWork .see-in, #seeWork .arrow, .to-desktop .arrow { animation: none !important; }
+  .type::after, #seeWork .see-in, #seeWork .arrow, .to-desktop .arrow, #page .demo-inline { animation: none !important; }
+  #work, .page-nav { transition: none !important; }
 }
 
 
