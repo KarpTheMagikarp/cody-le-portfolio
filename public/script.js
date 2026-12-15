@@ -42,7 +42,7 @@
   // the everyday click is a little set of cursor ticks from the same game menus, and each play picks one that isn't
   // the one it just played, so clicking around never sounds like one clip on loop. opening and closing share the six
   // menu sounds and step through them in the order they're listed in the html: the three that aren't piano, then the three
-  // piano notes climbing (A#4, A5, A#5), so a run of opens and closes always gets round to the little piano bit
+  // piano notes as a little tune (A5, A#5, then down to A#4), so a run of opens and closes always gets round to it
   const pools = {};
   document.querySelectorAll("audio.sfx").forEach((el) => {
     el.volume = 0.35;
@@ -108,6 +108,8 @@
     playEl(p.els[k]);
   }
 
+  // the cries are mastered a lot hotter than the menu sounds, so they play quieter to sit just over them
+  const CRY = 0.18;
   const SFX = {
     click() { playPool("tick"); },
     open() { playPool("note"); },
@@ -1331,7 +1333,7 @@
       await Promise.all([ripple(pond, c, fast ? 0 : 600), sprite.decode().catch(() => {})]);
       if (!pond.isConnected) return;
       said.textContent = `A wild ${shiny ? "shiny " : ""}Magikarp appeared! It used Splash!`;
-      if (sfxOn) Object.assign(new Audio("assets/cries/magikarp.mp3"), { volume: 0.35 }).play().catch(() => {});
+      if (sfxOn) Object.assign(new Audio("assets/cries/magikarp.mp3"), { volume: CRY }).play().catch(() => {});
       const flip = "flip" in pond.dataset ? -1 : 1;
       const at = (y) => ({ transform: `translateY(${y}) scaleX(${flip})` });
       // it flops the whole time it's out, the sheet's idle loop at about the game's speed
@@ -1371,7 +1373,7 @@
       // the clip starts 30 cells left of the spot, and whole cells keep it on the grid
       Object.assign(swim.style, { width: w * c + "px", height: h * c + "px", left: (30 - Math.floor(w / 2)) * c + "px" });
       said.textContent = `A wild ${shiny ? "shiny " : ""}${title(name)} appeared!`;
-      if (sfxOn) Object.assign(new Audio(`assets/cries/${name}.mp3`), { volume: 0.35 }).play().catch(() => {});
+      if (sfxOn) Object.assign(new Audio(`assets/cries/${name}.mp3`), { volume: CRY }).play().catch(() => {});
       const flip = "flip" in pond.dataset ? -1 : 1;
       // it sits with its bottom three cells under the water, like it's swimming there
       const at = (y) => ({ transform: `translateY(${y}) scaleX(${flip})` });
@@ -1421,7 +1423,7 @@
       // whole cells from the clip's edge (it starts 20 cells out), so odd widths stay on the grid instead of centring on half a cell
       mon.style.left = (20 + tuft - Math.floor(w / 2)) * c + "px";
       said.textContent = `A wild ${shiny ? "shiny " : ""}${title(name)} appeared!`;
-      if (sfxOn) Object.assign(new Audio(`assets/cries/${name}.mp3`), { volume: 0.35 }).play().catch(() => {});
+      if (sfxOn) Object.assign(new Audio(`assets/cries/${name}.mp3`), { volume: CRY }).play().catch(() => {});
       const flip = "flip" in patch.dataset ? -1 : 1;
       const at = (y) => ({ transform: `translateY(${y}) scaleX(${flip})` });
       const hop = -2 * c + "px";
@@ -1593,7 +1595,7 @@
       w.bubble.classList.add("on");
       bubbleOver(w);
       said.textContent = `${title(w.name)} looks happy to see you!`;
-      if (sfxOn) Object.assign(new Audio(`assets/cries/${w.name}.mp3`), { volume: 0.35 }).play().catch(() => {});
+      if (sfxOn) Object.assign(new Audio(`assets/cries/${w.name}.mp3`), { volume: CRY }).play().catch(() => {});
       setTimeout(() => {
         w.bubble.classList.remove("on");
         if (w.mode === "happy") rest(w, performance.now(), 600);
