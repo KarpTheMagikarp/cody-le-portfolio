@@ -414,9 +414,10 @@
   }
 
   // on a computer the menu bar's buttons are the plain site nav: they take you down to that part of the page, and the
-  // desktop's icons are what open windows. phones have no page, so there they open windows like before
+  // desktop's icons are what open windows. a phone has no room for windows on top of the page, so there every one of
+  // them takes you down
   const SECTION = { about: "about", projects: "work", contact: "contact", links: "contact" };
-  const jumpsDown = (btn) => !!btn.closest("#topbar") && !isMobile() && !!document.getElementById("page")?.offsetHeight;
+  const jumpsDown = (btn) => !!SECTION[btn.dataset.app] && !!document.getElementById("page")?.offsetHeight && (isMobile() || !!btn.closest("#topbar"));
   launchers.forEach((btn) => btn.addEventListener("click", (e) => {
     if (jumpsDown(btn)) return document.querySelector(`.page-nav a[data-scroll="${SECTION[btn.dataset.app]}"]`)?.click();
     // Enter and Space report a click at 0,0, so keyboard opens grow out of the button instead of the corner
@@ -654,7 +655,8 @@
   const stillFor = (dark) => `assets/background/${dark ? "night" : "day"}.webp`;
 
   function wantedVideo() {
-    if (calm()) return null;
+    // a phone on data saver keeps the still: the loops are a few megabytes each
+    if (calm() || navigator.connection?.saveData) return null;
     return root.classList.contains("dark") ? videos.night : videos.day;
   }
 
@@ -945,16 +947,26 @@
     // the route's pixels are the same size as the desktop art's, which is 1920x1080 with a 6px grid, drawn to cover
     const desk = document.getElementById("desktop");
     // how far the route peeks up under the desktop: half the hinge, 5 of its 10 cells, less whatever of it already
-    // sits over the art's black edge. a cell's size depends on the desktop's height and the desktop's height on this,
-    // so it's settled in a couple of passes
+    // sits over the art's black edge. a phone's title screen shows the whole hinge instead, since half of it there just
+    // cuts MIC. in two. a cell's size depends on the desktop's height and the desktop's height on this, so it's
+    // settled in a couple of passes
+    // it's worked out on paper from one measurement rather than by setting it and measuring again, which made the
+    // browser lay the whole page out over and over
+    // the screen height the desktop is cut from (the dynamic viewport, or the small one on phones), read off an empty
+    // probe sized the same way
+    const tall = document.body.appendChild(Object.assign(document.createElement("div"), { ariaHidden: "true" }));
+    tall.style.cssText = "position:absolute;top:0;left:0;width:0;height:calc(var(--desk) + var(--peek));visibility:hidden;pointer-events:none";
+    let peeked = -1;
     const peek = () => {
-      if (isMobile()) return root.style.removeProperty("--peek");
-      for (let i = 0, was = -1; i < 4; i++) {
-        const k = Math.max(desk.clientWidth / 1920, desk.clientHeight / 1080), c = 6 * k;
-        const bar = Math.max(0, 31 * c / 6 - (1080 * k - desk.clientHeight) / 2), px = Math.max(0, Math.floor(5 * c - bar));
-        if (px === was) break;
-        root.style.setProperty("--peek", (was = px) + "px");
+      const W = desk.clientWidth, full = tall.offsetHeight;
+      let px = 0;
+      for (let i = 0; i < 6; i++) {
+        const H = full - px, k = Math.max(W / 1920, H / 1080), c = 6 * k;
+        const bar = Math.max(0, 31 * c / 6 - (1080 * k - H) / 2), next = Math.max(0, Math.floor((isMobile() ? 10 : 5) * c - bar));
+        if (next === px) break;
+        px = next;
       }
+      if (px !== peeked) root.style.setProperty("--peek", (peeked = px) + "px");
     };
     const cell = () => {
       peek();
@@ -966,10 +978,15 @@
       const overflow = (1080 * Math.max(desk.clientWidth / 1920, desk.clientHeight / 1080) - desk.clientHeight) / 2;
       const bar = Math.max(0, 31 * c / 6 - overflow) + "px";
       page.style.setProperty("--bar", bar);
-      // and the desktop gets it too, so "see my work" can sit clear of that edge
+      // and the desktop gets it too, so "see my work" can sit clear of that edge, and so do the phone's corner buttons
+      // up in the menu bar
       desk.style.setProperty("--bar", bar);
+      document.getElementById("topbar").style.setProperty("--bar", bar);
       // the fence and path piece is 293 cells wide, centered but landing on a whole cell so it stays on the grid
-      page.style.setProperty("--ex", Math.floor((page.clientWidth - 293 * c) / 2 / c) * c + "px");
+      // a phone only fits about a third of it, and the middle is just the sand path, so there it centres a bit left
+      // of that, on the sign, the end of the fence and the path
+      const mid = isMobile() ? 127 : 146.5;
+      page.style.setProperty("--ex", Math.floor((page.clientWidth / 2 - mid * c) / c) * c + "px");
       // the hinge's MIC. slot lands on the middle cell
       page.style.setProperty("--hm", Math.floor(page.clientWidth / 2 / c) * c + "px");
     };
@@ -1272,7 +1289,10 @@
       { duration: ms, easing: "steps(10)" }).finished;
     let replant = 0;
     const replantSoon = () => { clearTimeout(replant); replant = setTimeout(plant, 200); };
-    window.addEventListener("resize", replantSoon);
+    // a phone's toolbar sliding in and out as you scroll resizes the window too, but only its height, and that moves
+    // nothing the grass cares about
+    let plantedW = innerWidth;
+    window.addEventListener("resize", () => { if (innerWidth !== plantedW) { plantedW = innerWidth; replantSoon(); } });
     // the sections changing size (the demo opening, mostly) moves the gaps, and this waits out the widen animation
     const sizes = new ResizeObserver(replantSoon);
     page.querySelectorAll(".sect").forEach((s) => sizes.observe(s));

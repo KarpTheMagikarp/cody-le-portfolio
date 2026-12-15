@@ -71,6 +71,9 @@ body {
 @supports (height: 100dvh) { :root { --desk: calc(100dvh - var(--peek)); } }
 /* a first guess, about half the hinge. script.js works out the exact line from the cell size */
 @media (min-width: 769px) { :root { --peek: clamp(20px, 1.5625vw, 5vh); } }
+/* a phone's toolbar grows and shrinks the dynamic viewport as you scroll, and the cells (so the whole route) are sized
+   off the desktop's height there, so phones go by the small viewport, which holds still */
+@media (max-width: 768px) { @supports (height: 100svh) { :root { --desk: calc(100svh - var(--peek)); } } }
 
 #desktop {
   position: relative;
@@ -547,6 +550,11 @@ body {
    so there an 8% zoom pushes the bars off instead of leaving empty strips */
 @media (max-width: 768px) and (orientation: portrait) {
   .bgvideo, #bg { transform: scale(1.08) !important; }
+  /* an upright phone only fits a slice of the scene, and the middle one is mostly sky. this one has Dawn and her bike
+     in it, coming up under the Welcome card, which sits up top to make room */
+  .bgvideo { object-position: 82% center; }
+  #bg { background-position: 82% center; }
+  #home { top: 38%; }
 }
 
 :root:not(.dark) #bgVideo-day.live { opacity: 1; }
@@ -569,7 +577,7 @@ body {
   transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease, filter 0.2s ease !important;
 }
 
-/* the scroll version under the desktop. phones keep just the desktop for now */
+/* the scroll version under the desktop */
 :root { --page-bg: #d9c3a2; --page-grid: rgba(17,17,17,0.05); --frame: rgba(139,94,52,0.45); --frame-strong: #8B5E34; }
 :root.dark { --page-bg: #0b1424; --page-grid: rgba(255,255,255,0.035); --frame: rgba(150,180,235,0.3); --frame-strong: #8fb4ff; }
 
@@ -578,12 +586,10 @@ body {
 .app-window { position: fixed; }
 body.below .app-window.open:not(.floating, #win-sent) { opacity: 0 !important; pointer-events: none !important; }
 
-@media (min-width: 769px) {
-  html, body { height: auto; }
-  body { overflow: visible; background: var(--page-bg); }
-  #desktop { width: 100%; }
-  #topbar, #home { position: absolute; }
-}
+html, body { height: auto; }
+body { overflow: visible; background: var(--page-bg); }
+#desktop { width: 100%; }
+#topbar, #home { position: absolute; }
 
 #seeWork {
   position: absolute; left: 50%; bottom: calc(var(--bar, 0px) + 18px); transform: translateX(-50%); z-index: 199; /* over tucked windows, under Welcome */
@@ -934,8 +940,90 @@ body:focus, #page .sect:focus { outline: none; }
   #contact form { grid-template-columns: minmax(0, 1fr); }
   #contact form > .form-row:nth-child(-n+2) { grid-column: 1; }
 }
+/* phones: one column the whole way down, cards with less padding, and the section bar small enough to fit */
 @media (max-width: 768px) {
-  #page, #seeWork { display: none; }
+  #page { padding-left: 14px; padding-right: 14px; padding-top: calc(var(--hinge) - var(--bar) + var(--c) * 61 + 28px); }
+  .sect, #about { margin-bottom: 84px; scroll-margin-top: 64px; }
+  .sect-bar { margin-bottom: 16px; padding: 9px 16px 10px; }
+  .sect-bar h2 { font-size: 24px; }
+  #page :is(.project--feature, .project-row, .pixel-card) { padding: 20px 18px; }
+  #page .feature-side > .project-title { font-size: 24px; }
+  #page .feature-side > p:not([class]) { font-size: 16px; }
+  #page .feature-side > .project-actions { margin: 14px 0 22px; }
+  /* the featured card goes back to reading top to bottom like the window: name, pitch and tags, the trailer, the
+     buttons, then the story and the list. the two column wrappers step out of the way so their bits can be ordered */
+  #page .project--feature { display: flex; flex-direction: column; }
+  #page .project--feature :is(.feature-main, .feature-side) { display: contents; }
+  #page .project--feature .project-title { order: 1; }
+  #page .project--feature .feature-side > p { order: 2; margin: 8px 0 14px; }
+  #page .project--feature .tags { order: 3; }
+  #page .project--feature .project-video { order: 4; margin: 14px 0 0; }
+  #page .project--feature .project-actions { order: 5; }
+  #page .project--feature .project-blurb { order: 6; margin: 0 0 18px; }
+  #page .project--feature .project-sub { order: 7; }
+  #page .project--feature .project-points { order: 8; }
+  /* the demo is a whole desktop app, so phones get the note that it's on the computer version instead */
+  #page [data-inline-demo] { display: none; }
+  /* the preview goes on top, wide and short, and the words get the card's full width under it */
+  #page .project-row { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  #page .project-row .row-thumb { aspect-ratio: 16 / 9; }
+  /* About: the photo and name side by side up top, then everything else under them */
+  #page .about-card { grid-template-columns: minmax(0, 1fr); padding: 22px 18px; }
+  #page .about-card > * { grid-column: 1; }
+  #page .about-card > .profile {
+    grid-row: auto; flex-direction: row; align-items: center; gap: 16px; margin-bottom: 18px;
+  }
+  #page .about-card .profile-pic { width: 96px; height: 96px; }
+  #page .about-card .profile-name { font-size: 26px; }
+  /* the bar keeps everything on one row: tighter buttons, and the way back up is just its arrow (the word is still
+     there for screen readers) */
+  .page-nav { top: 8px; gap: 2px; padding: 4px; max-width: calc(100vw - 16px); }
+  .page-nav a { padding: 7px 10px; font-size: 13px; }
+  .page-nav .nav-tools { margin-left: 2px; padding-left: 4px; }
+  .page-nav .nav-tools button { width: 30px; height: 30px; }
+  .page-nav .to-top { font-size: 0; padding: 7px 10px; }
+  .page-nav .to-top span { font-size: 15px; }
+  /* and it runs the screen's width, links sharing it evenly, so everything is a proper thumb sized target */
+  .page-nav { width: calc(100vw - 16px); max-width: none; box-sizing: border-box; }
+  .page-nav a { flex: 1 1 0; text-align: center; padding: 13px 0; }
+  .page-nav .nav-tools button { width: 40px; height: 44px; }
+  .page-nav .to-top { flex: 0 0 40px; padding: 13px 0; }
+  /* only the bottom of the tree line, so Work isn't a third of a screen of canopy away from the hinge */
+  .route-trees { height: calc(var(--c) * 36); background-size: calc(var(--c) * 32) calc(var(--c) * 61); background-position: 0 100%; }
+  #page { padding-top: calc(var(--hinge) - var(--bar) + var(--c) * 36 + 24px); }
+  /* the big card with the trailer is obviously the featured one, so the chip only stays for screen readers */
+  #page .list-head--first { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  #page .tags { gap: 6px; }
+  #page .tags li { font-size: 12px; padding: 4px 8px; }
+  /* a project row reads like the featured card: title, blurb, tags, then the button */
+  #page .project-row .project-title { font-size: 20px; }
+  #page .project-row .project-details { display: flex; flex-direction: column; align-items: flex-start; }
+  #page .project-row .project-details > p { margin: 8px 0 14px; }
+  #page .project-row .tags { order: 1; margin: 0 0 18px; }
+  #page .project-row .viewmore { order: 2; }
+  #page .project-row .project-more { order: 3; align-self: stretch; }
+  #page .about-card { font-size: 16px; }
+  /* each skills label sits over its tags, the same way Interests sits over its list */
+  #page .skills { gap: 18px; margin-top: 26px; }
+  #page .skill-row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  #page .about-section { margin-top: 26px; }
+  /* the keyboard covers half the screen anyway, so the message box doesn't need to be as tall */
+  #page #message-p { height: 150px; min-height: 0; }
+  #page #contact .form-row { margin-bottom: 14px; }
+  #page .sect#contact { margin-bottom: 56px; }
+  /* the title screen's Welcome card: a slimmer title bar, and the corner buttons all one family with the page's
+     stepped corners */
+  #home .titlebar { height: 44px; padding: 6px 12px; font-size: 16px; }
+  .dock { padding-bottom: 36px; }
+  #darkToggle, #soundToggle, #buddy {
+    border-radius: 0 !important; box-shadow: none !important;
+    clip-path: polygon(0 2px, 2px 2px, 2px 0, calc(100% - 2px) 0, calc(100% - 2px) 2px, 100% 2px, 100% calc(100% - 2px),
+      calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 2px calc(100% - 2px), 0 calc(100% - 2px));
+  }
+  #darkToggle, #soundToggle { width: 44px !important; height: 44px !important; padding: 0 !important; }
+  #darkToggle { left: 14px !important; }
+  #soundToggle { left: 64px !important; }
+  #buddy { width: 56px !important; height: 56px !important; right: 14px !important; }
 }
 @media (prefers-reduced-motion: reduce) {
   .emote.on { animation: none; }
@@ -967,16 +1055,6 @@ body:focus, #page .sect:focus { outline: none; }
 }
 
 @media (max-width: 768px) {
-  .bgvideo, #bg {
-    position: fixed !important;
-    top: 0 !important;
-    left: 0 !important;
-    width: 100vw !important;
-    height: 100dvh !important;
-    object-fit: cover !important;
-    z-index: -1 !important;
-  }
-
   /* square icons sized to fit instead of squeezed thin by the row, and a size smaller on the names so Projects and
      Contact don't run into each other */
   :root { --dock-icon: 56px; }
@@ -988,11 +1066,15 @@ body:focus, #page .sect:focus { outline: none; }
     object-fit: contain !important;
   }
 
+  /* phones get the desktop as a title screen you scroll past, so the bar (which only holds the toggles here) covers
+     it and scrolls away with it */
   #topbar {
-    position: fixed !important;
+    position: absolute !important;
     top: 0 !important;
     left: 0 !important;
-    width: 100vw !important;
+    width: 100% !important;
+    height: var(--desk) !important;
+    padding: 0 !important;
     background: transparent !important;
     border: none !important;
     box-shadow: none !important;
@@ -1008,7 +1090,7 @@ body:focus, #page .sect:focus { outline: none; }
   /* the toggles live in here but sit fixed along the bottom on phones */
   #topbar .right, #topbar .toggles { display: contents !important; }
 
-  body:has(.app-window.open) #topbar {
+  body:has(.app-window.open:not(#win-sent)) #topbar {
     top: calc(env(safe-area-inset-top, 5px) + 10px) !important;
     left: 2.5vw !important;
     width: 95vw !important;
@@ -1019,7 +1101,7 @@ body:focus, #page .sect:focus { outline: none; }
     pointer-events: auto !important;
   }
 
-  body:has(.app-window.open) #topbar .left {
+  body:has(.app-window.open:not(#win-sent)) #topbar .left {
     display: flex !important;
     width: 100% !important;
     justify-content: space-between !important;
@@ -1031,7 +1113,7 @@ body:focus, #page .sect:focus { outline: none; }
 
   /* folder tabs. 38px tall so they land exactly on the window's top edge at
      +48, and no drop shadow, which was poking down into the window */
-  body:has(.app-window.open) .nav-link {
+  body:has(.app-window.open:not(#win-sent)) .nav-link {
     display: block !important;
     flex: 1 !important;
     height: 38px !important;
@@ -1116,10 +1198,20 @@ body:focus, #page .sect:focus { outline: none; }
     line-height: 1.6 !important;
   }
 
+  /* the "message sent" note is the one window a phone still gets, so it's a small box in the middle of the screen
+     rather than the full height sheet the others used to be */
+  #win-sent.open {
+    top: 50% !important; bottom: auto !important; left: 16px !important; width: calc(100% - 32px) !important;
+    transform: translateY(-50%) !important; border-radius: 8px !important;
+  }
+  #win-sent .content { padding-bottom: 24px !important; }
+
+  /* up in the top corners of the title screen, out of the way of the art down below, and gone once you scroll */
   #darkToggle, #soundToggle, #buddy {
-    position: fixed !important;
-    z-index: 3000 !important;
-    bottom: calc(env(safe-area-inset-bottom, 15px) + 15px) !important;
+    position: absolute !important;
+    z-index: 300 !important;
+    top: calc(env(safe-area-inset-top, 0px) + 12px) !important;
+    bottom: auto !important;
     background: var(--topbar-bg) !important;
     border: 2px solid var(--topbar-border) !important;
     border-radius: 6px !important;
