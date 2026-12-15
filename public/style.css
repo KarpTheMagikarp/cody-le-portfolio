@@ -554,7 +554,7 @@ body {
    the speaker is drawn black, so in dark mode it flips to white and keeps the same shadow */
 #darkIcon, #soundIcon { filter: drop-shadow(2px 2px 0 rgba(0,0,0,0.55)); }
 /* the pale sun gets a soft 1px outline too, it's yellow on a cream bar otherwise */
-:root:not(.dark) #darkIcon {
+:root:not(.dark) #darkIcon, :root:not(.dark) .page-nav [data-mirror="darkToggle"] img {
   filter: drop-shadow(1px 0 0 rgba(90, 62, 20, 0.45)) drop-shadow(-1px 0 0 rgba(90, 62, 20, 0.45)) drop-shadow(0 1px 0 rgba(90, 62, 20, 0.45)) drop-shadow(0 -1px 0 rgba(90, 62, 20, 0.45)) drop-shadow(2px 2px 0 rgba(0, 0, 0, 0.3));
 }
 :root.dark #soundIcon { filter: invert(1) drop-shadow(2px 2px 0 rgba(0,0,0,0.55)); }
