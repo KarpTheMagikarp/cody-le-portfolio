@@ -1214,6 +1214,8 @@
         inView.observe(patch);
       }
       if (had >= 0) grassLayer.children[Math.min(had, grassLayer.children.length - 1)]?.focus({ preventScroll: true });
+      // the Pokémon out walking go wherever the grass isn't, so they move whenever it does
+      page.dispatchEvent(new Event("planted"));
     }
     function dig(w, h, x, y, left, lo, hi) {
       const pond = document.createElement("button");
@@ -1435,6 +1437,168 @@
       // and the next one hides somewhere new
       hide(patch);
     }
+
+    // a few Pokémon wander the open ground between and beside the cards, each on a path of its own so they never walk
+    // into each other or the grass. click one and it stops, turns to you, does the happy face from HGSS and cries, then
+    // carries on. the sheets are HGSS overworlds: 32 cell frames, feet on row 28, and this is how tall each one stands
+    // in cells, so a narrow gap only gets something short enough to fit
+    const walkLayer = page.querySelector(".route-walk"), emoteLayer = page.querySelector(".route-emote");
+    const HEIGHT = { magikarp: 21, pikachu: 18, eevee: 16, psyduck: 18, chikorita: 18, cyndaquil: 19, totodile: 17,
+      togepi: 16, marill: 14, wooper: 14, mudkip: 16, piplup: 16 };
+    const LEGENDS = { mew: 26, celebi: 19, jirachi: 19, suicune: 28 };
+    Object.assign(HEIGHT, LEGENDS);
+    // the lineup they get handed paths in, set once a visit so a resize doesn't swap everyone out. Magikarp's always
+    // first, and about one visit in six a legendary's wandering about too
+    const lineup = ["magikarp", ...Object.keys(HEIGHT).filter((n) => n !== "magikarp" && !(n in LEGENDS)).sort(() => Math.random() - 0.5)];
+    if (Math.random() < 1 / 6) {
+      const names = Object.keys(LEGENDS);
+      lineup.splice(1 + Math.floor(Math.random() * 3), 0, names[Math.floor(Math.random() * names.length)]);
+    }
+    // where each view's frames start on the sheet, column and row
+    const FACE = { up: [0, 0], down: [0, 2], left: [1, 0], right: [1, 2] };
+    const STROLL = 14;
+    const crowd = new WeakMap(), awake = new Set();
+
+    // what's left of lo..hi once each span in cuts is taken out of it
+    const free = (lo, hi, cuts) => cuts.reduce((runs, [a, b]) => runs.flatMap(([x, y]) =>
+      b <= x || a >= y ? [[x, y]] : [[x, Math.min(y, a)], [Math.max(x, b), y]].filter(([p, q]) => q > p)), [[lo, hi]]);
+
+    // a path is a straight run its feet stay on: across a gap between two cards, or up and down the empty side of one.
+    // every spot of it has to keep the whole frame clear of the cards, the grass (and the room over it something pops
+    // up into) and the ponds (and the Magikarp's jump). then the longest ones that don't cross win, five at most
+    function paths() {
+      const c = cellPx(), W = page.clientWidth, off = route.offsetTop;
+      const box = (el, top, up, pad) => ({ l: el.offsetLeft - pad, r: el.offsetLeft + el.offsetWidth + pad, t: top - up, b: top + el.offsetHeight + pad });
+      const cards = [...page.querySelectorAll(".sect")].map((s) => box(s, s.offsetTop - off, 2 * c, 2 * c)).sort((a, b) => a.t - b.t);
+      if (!cards.length) return [];
+      const spots = [...grassLayer.children].map((p) => box(p, p.offsetTop, (p.matches(".pond") ? 52 : 14) * c, 2 * c));
+      const floor = foot.offsetTop - off - 4 * c, half = 16 * c, found = [];
+      [...cards, { t: floor }].forEach((next, i, all) => {
+        if (!i) return;
+        const ceil = all[i - 1].b, feet = next.t - c, room = Math.floor((feet - ceil) / c);
+        if (room < 14) return;
+        const cuts = spots.filter((s) => s.t < feet && s.b > ceil).map((s) => [s.l - half, s.r + half]);
+        for (const [a, b] of free(half, W - half, cuts)) found.push({ across: true, at: feet, a, b, room, t: ceil, bt: feet, l: a - half, r: b + half });
+      });
+      for (const s of cards) for (const [gl, gr] of [[0, s.l], [s.r, W]]) {
+        if (gr - gl < 36 * c) continue;
+        const x = Math.round((gl + gr) / 2 / c) * c;
+        const cuts = [...cards, ...spots].filter((o) => o.l < x + half && o.r > x - half).map((o) => [o.t, o.b + 29 * c]);
+        const run = free(cards[0].t + 29 * c, floor, cuts).filter(([a, b]) => b - a >= 40 * c && a < s.b && b > s.t)
+          .sort(([a, b], [p, q]) => q - p - (b - a))[0];
+        if (run) found.push({ across: false, at: x, a: run[0], b: run[1], room: 99, t: run[0] - 29 * c, bt: run[1], l: x - half, r: x + half });
+      }
+      const kept = [];
+      for (const p of found.sort((p, q) => q.b - q.a - (p.b - p.a))) {
+        if (kept.length < 5 && !kept.some((k) => p.l < k.r && p.r > k.l && p.t < k.bt && p.bt > k.t)) kept.push(p);
+      }
+      return kept;
+    }
+
+    function stand(w) {
+      const c = cellPx(), p = Math.round(w.pos / c) * c;
+      const [x, y] = w.path.across ? [p, w.path.at] : [w.path.at, p];
+      const [col, row] = FACE[w.dir], drawn = `${x} ${y} ${col} ${row + w.step}`;
+      // it only moves in whole cells, so most frames there's nothing to change
+      if (drawn === w.drawn) return;
+      w.drawn = drawn;
+      w.x = x - 16 * c; w.y = y - 29 * c;
+      w.el.style.transform = `translate(${w.x}px, ${w.y}px)`;
+      w.body.style.backgroundPosition = `${col * 100}% ${(row + w.step) / 3 * 100}%`;
+    }
+    // just over its head, a cell to the right of centre like the game's
+    const bubbleOver = (w) => {
+      const c = cellPx();
+      w.bubble.style.transform = `translate(${w.x + 9 * c}px, ${w.y + (29 - HEIGHT[w.name] - 17) * c}px)`;
+    };
+
+    function wander(w) {
+      // somewhere at least 20 cells off, picked out of what's left either side of it so it's one roll, no retrying
+      const { a, b } = w.path, gap = 20 * cellPx();
+      const left = Math.max(0, w.pos - gap - a), right = Math.max(0, b - w.pos - gap), roll = Math.random() * (left + right);
+      const to = left + right ? (roll < left ? a + roll : w.pos + gap + roll - left) : a + Math.random() * (b - a);
+      Object.assign(w, { to, mode: "walk", walked: 0, dir: w.path.across ? (to > w.pos ? "right" : "left") : (to > w.pos ? "down" : "up") });
+    }
+    // a stop is a second or a few, and a lot of the time it turns to face you
+    function rest(w, now, ms = 1200 + Math.random() * 3000) {
+      Object.assign(w, { mode: "rest", step: 0, until: now + ms });
+      if (Math.random() < 0.4) w.dir = "down";
+    }
+
+    let ticking = false, then = 0;
+    function wake() {
+      if (ticking || !awake.size || calm() || document.hidden) return;
+      ticking = true;
+      then = performance.now();
+      requestAnimationFrame(tick);
+    }
+    function tick(now) {
+      if (!awake.size || calm() || document.hidden) return void (ticking = false);
+      const c = cellPx(), dt = Math.min(0.1, (now - then) / 1000);
+      then = now;
+      for (const w of awake) {
+        if (w.mode === "rest" && now >= w.until) wander(w);
+        if (w.mode !== "walk") continue;
+        const move = Math.min(STROLL * c * dt, Math.abs(w.to - w.pos));
+        w.pos += Math.sign(w.to - w.pos) * move;
+        // a step every 6 cells, so its feet keep up with how far it's going
+        if ((w.walked += move) >= 6 * c) { w.walked -= 6 * c; w.step ^= 1; }
+        if (w.pos === w.to) rest(w, now);
+        stand(w);
+      }
+      requestAnimationFrame(tick);
+    }
+    const watching = new IntersectionObserver((list) => {
+      list.forEach((e) => awake[e.isIntersecting ? "add" : "delete"](crowd.get(e.target)));
+      wake();
+    }, { rootMargin: "200px 0px" });
+    document.addEventListener("visibilitychange", wake);
+
+    function spread() {
+      const had = [...walkLayer.children].indexOf(document.activeElement);
+      watching.disconnect();
+      awake.clear();
+      walkLayer.textContent = emoteLayer.textContent = "";
+      const used = new Set(), now = performance.now();
+      for (const path of paths()) {
+        const name = lineup.find((n) => !used.has(n) && HEIGHT[n] <= path.room);
+        if (!name) continue;
+        used.add(name);
+        const el = document.createElement("button");
+        el.type = "button";
+        el.className = "walker";
+        el.setAttribute("aria-label", title(name));
+        el.innerHTML = '<span class="body"></span>';
+        const body = el.firstChild, bubble = document.createElement("span");
+        body.style.backgroundImage = `url("assets/walkers/${name}.png")`;
+        bubble.className = "emote";
+        const w = { el, body, bubble, path, name, pos: path.a + Math.random() * (path.b - path.a), dir: path.across ? "right" : "down", step: 0 };
+        rest(w, now, Math.random() * 3000);
+        crowd.set(el, w);
+        walkLayer.append(el);
+        emoteLayer.append(bubble);
+        stand(w);
+        watching.observe(el);
+      }
+      if (had >= 0) walkLayer.children[Math.min(had, walkLayer.children.length - 1)]?.focus({ preventScroll: true });
+    }
+    page.addEventListener("planted", spread);
+    spread();
+
+    walkLayer.addEventListener("click", (e) => {
+      const w = crowd.get(e.target.closest(".walker"));
+      if (!w || w.mode === "happy") return;
+      Object.assign(w, { mode: "happy", dir: "down", step: 0 });
+      stand(w);
+      w.bubble.classList.add("on");
+      bubbleOver(w);
+      said.textContent = `${title(w.name)} looks happy to see you!`;
+      if (sfxOn) Object.assign(new Audio(`assets/cries/${w.name}.mp3`), { volume: 0.35 }).play().catch(() => {});
+      setTimeout(() => {
+        w.bubble.classList.remove("on");
+        if (w.mode === "happy") rest(w, performance.now(), 600);
+      }, 1700);
+    });
 
     let footUp = false;
     // scrolling down here before the background loading's got to Link and the cucco fetches their sheets right away

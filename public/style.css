@@ -601,7 +601,7 @@ body.below .app-window.open:not(.floating, #win-sent) { opacity: 0 !important; p
   position: relative; z-index: 2; overflow-x: clip; color: var(--ink); background-color: var(--page-bg);
   padding: calc(var(--hinge) - var(--bar) + var(--c) * 61 + 64px) 24px calc(var(--c) * 58);
 }
-#page > :not(.route, .route-grass, .page-nav, .ds-hinge) { position: relative; z-index: 1; }
+#page > :not(.route, .route-grass, .route-walk, .route-emote, .page-nav, .ds-hinge) { position: relative; z-index: 1; }
 /* the desktop is the top screen and the route the bottom one, so a DS hinge splits them. it sits over the art's
    black bottom edge wherever the screen shows it, and the route starts right under it */
 .route { position: absolute; inset: calc(var(--hinge) - var(--bar)) 0 0 0; pointer-events: none; image-rendering: pixelated;
@@ -661,7 +661,25 @@ body.below .app-window.open:not(.floating, #win-sent) { opacity: 0 !important; p
 
 /* tall grass out in the empty sides. a click rustles it, and sometimes a Pokémon comes up out of it, hops and sinks
    back. it stands between the two rows like in the games: in front of the back row, feet hidden by the front one */
-.route-grass { position: absolute; inset: calc(var(--hinge) - var(--bar)) 0 0 0; z-index: 0; pointer-events: none; image-rendering: pixelated; }
+.route-grass, .route-walk, .route-emote { position: absolute; inset: calc(var(--hinge) - var(--bar)) 0 0 0; z-index: 0; pointer-events: none; image-rendering: pixelated; }
+/* the happy bubble can poke up over a card's edge, so it's on its own layer above them */
+.route-emote { z-index: 2; }
+/* an HGSS overworld frame is 32 cells with the feet on row 28. the sheet is two columns by four rows: back and front
+   view down the first, facing left and right down the second, two steps each. moved about by transform */
+.walker {
+  position: absolute; left: 0; top: 0; width: calc(var(--c) * 32); height: calc(var(--c) * 32); padding: 0; border: 0;
+  background: none; pointer-events: auto; cursor: var(--glove);
+}
+.walker .body { position: absolute; inset: 0; background: 0 0 / 200% 400% no-repeat; }
+:root.dark .walker .body { filter: brightness(0.82) saturate(0.9); }
+.walker:focus-visible { outline: 3px solid #0d1424; outline-offset: 2px; box-shadow: 0 0 0 3px #fff; border-radius: 2px; }
+/* the ^-^ and ^o^ faces swap back and forth like the game's */
+.emote {
+  position: absolute; left: 0; top: 0; width: calc(var(--c) * 15); height: calc(var(--c) * 16); visibility: hidden;
+  background: url("assets/ui/emote-happy.png") 0 0 / 200% 100% no-repeat;
+}
+.emote.on { visibility: visible; animation: grin 0.56s steps(1) infinite; }
+@keyframes grin { 50% { background-position: 100% 0; } }
 .tallgrass {
   position: absolute; width: calc(var(--c) * 32); height: calc(var(--c) * 30); padding: 0; border: 0; background: none;
   pointer-events: auto; cursor: var(--glove);
@@ -912,6 +930,7 @@ body:focus, #page .sect:focus { outline: none; }
   #page, #seeWork { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .emote.on { animation: none; }
   .sect, #page .reveal, .page-foot { opacity: 1 !important; transform: none !important; transition: none !important; }
   #seeWork .see-in, #seeWork .arrow, .to-desktop .arrow, #page .demo-inline { animation: none !important; }
   #work, .page-nav { transition: none !important; }
