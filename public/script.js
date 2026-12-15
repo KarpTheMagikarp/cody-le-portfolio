@@ -1028,19 +1028,27 @@
         card.classList.toggle("demo-open", open);
         document.getElementById("work").classList.toggle("demo-wide", open);
       };
-      // the card rearranges a lot (columns swap, the video goes, the section widens), so where the browser can it
-      // morphs from one layout to the other instead of snapping. the widening's own transition is off for it, the
-      // morph covers that too
-      if (document.startViewTransition && !calm()) {
-        root.classList.add("morphing");
-        document.startViewTransition(swap).finished.finally(() => root.classList.remove("morphing"));
-      } else swap();
+      // the card rearranges a lot (columns swap, the video goes, the section widens), so its lines duck out, the
+      // layout changes while nothing's showing, and they rise back in where they now belong, same as scrolling in
+      if (calm()) swap();
+      else {
+        const lines = () => [...card.querySelectorAll(":scope > .feature-side > *, :scope > .feature-main > *")].filter((el) => el.offsetParent);
+        card.dataset.morphing = "";
+        Promise.all(lines().map((el, k) => el.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-10px)" }],
+          { duration: 180, delay: k * 20, easing: "ease-in", fill: "forwards" }).finished)).then(() => {
+          card.getAnimations({ subtree: true }).forEach((a) => a instanceof CSSAnimation || a.cancel());
+          swap();
+          lines().forEach((el, k) => el.animate([{ opacity: 0, transform: "translateY(18px)" }, { opacity: 1, transform: "none" }],
+            { duration: 600, delay: 120 + k * 60, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)", fill: "backwards" }));
+          delete card.dataset.morphing;
+        });
+      }
       inlineBtn.textContent = open ? "Close the demo" : "Try the live demo";
       inlineBtn.setAttribute("aria-expanded", String(open));
       // once the card's done widening, bring the whole thing into view
-      if (open) wait(520).then(() => card.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "center" }));
+      if (open) wait(640).then(() => card.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "center" }));
     };
-    inlineBtn?.addEventListener("click", () => setInline(!card.classList.contains("demo-open")));
+    inlineBtn?.addEventListener("click", () => "morphing" in card.dataset || setInline(!card.classList.contains("demo-open")));
     closeInlineDemo = () => card?.classList.contains("demo-open") && setInline(false);
 
     // a scroll over a demo belongs to the demo. the demo itself stops it falling through to the page too, this just
@@ -1094,7 +1102,8 @@
         const ready = [...onScreen].filter((p) => !p.dataset.busy);
         if (!calm() && !document.hidden && ready.length) {
           const patch = ready[Math.floor(Math.random() * ready.length)];
-          rustle(tuftOf(patch), cellPx(), 720);
+          if (patch.matches(".pond")) ripple(patch, cellPx(), 900);
+          else rustle(tuftOf(patch), cellPx(), 720);
         }
         idle();
       }, 3000 + Math.random() * 3000);
@@ -1113,8 +1122,22 @@
       const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
       const snap = (v) => Math.round(v / c) * c;
       const top = 61 * c + 8 * c, bottom = foot.offsetTop - off - ph - 6 * c;
-      for (let y = top, left = true; y < bottom; y += 460 + rand() * 300, left = !left) {
-        const across = rand(), py = snap(y + rand() * 120);
+      for (let y = top, left = true, slot = 0; y < bottom; y += 460 + rand() * 300, left = !left, slot++) {
+        const across = rand(), py = snap(y + rand() * 120), size = rand();
+        // every third spot is a pond, if one fits there and before the footer. it's 24 cells of edge plus 16 cell
+        // stretches of water, so the border art repeats whole
+        if (slot % 3 === 1) {
+          const pondH = (size < 0.7 ? 40 : 56) * c;
+          let lo = edge, hi = W - edge;
+          // a Magikarp jumps about 40 cells up out of it
+          for (const k of blocks) if (k.t < py + pondH && k.b > py - 40 * c) { lo = Math.min(lo, k.l); hi = Math.max(hi, k.r); }
+          const [from, to] = left ? [0, lo] : [hi, W];
+          const pondW = [56, 40].map((w) => w * c).find((w) => to - from - w - 2 * pad >= 0);
+          if (pondW && py + pondH < bottom + ph) {
+            dig(pondW, pondH, snap(from + pad + across * (to - from - pondW - 2 * pad)), py, left, from, to);
+            continue;
+          }
+        }
         // whatever comes up out of it stands about 12 cells over the patch, so that needs to be clear too
         let lo = edge, hi = W - edge;
         for (const k of blocks) if (k.t < py + ph && k.b > py - 12 * c) { lo = Math.min(lo, k.l); hi = Math.max(hi, k.r); }
@@ -1138,6 +1161,32 @@
       }
       if (had >= 0) grassLayer.children[Math.min(had, grassLayer.children.length - 1)]?.focus({ preventScroll: true });
     }
+    function dig(w, h, x, y, left, lo, hi) {
+      const pond = document.createElement("button");
+      pond.type = "button";
+      pond.className = "pond";
+      pond.setAttribute("aria-label", "Pond");
+      if (left) pond.dataset.flip = "";
+      Object.assign(pond.dataset, { lo, hi, w: Math.round(w / cellPx()), h: Math.round(h / cellPx()) });
+      Object.assign(pond.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
+      pond.innerHTML = '<span class="pond-art"></span><span class="ripple"></span><span class="karp-clip"><span class="karp"></span></span><span class="sparkle"></span>';
+      grassLayer.append(pond);
+      cast(pond);
+      inView.observe(pond);
+    }
+    // where in the water the Magikarp is, in cells: across the middle somewhere it fits, and in the lower half so it
+    // has room to jump. the ripples while you watch come from there too
+    const cast = (pond) => {
+      const w = +pond.dataset.w, h = +pond.dataset.h;
+      const sx = 20 + Math.floor(Math.random() * (w - 39)), sy = Math.round(h * 0.55 + Math.random() * (h * 0.45 - 10));
+      Object.assign(pond.dataset, { sx, sy });
+      pond.style.setProperty("--sx", sx);
+      pond.style.setProperty("--sy", sy);
+    };
+    // a ring spreading out over the water, a cell thick and in steps like everything else
+    const ripple = (pond, c, ms) => pond.querySelector(".ripple").animate(
+      [{ width: 6 * c + "px", height: 2 * c + "px", opacity: 1 }, { width: 30 * c + "px", height: 10 * c + "px", opacity: 0 }],
+      { duration: ms, easing: "steps(6)" }).finished;
     let replant = 0;
     const replantSoon = () => { clearTimeout(replant); replant = setTimeout(plant, 200); };
     window.addEventListener("resize", replantSoon);
@@ -1151,11 +1200,21 @@
     // something always comes out, but only two at a time, so mashing every patch at once just rustles the rest
     let out = 0, last = "";
     const title = (n) => n[0].toUpperCase() + n.slice(1);
+    // the same burst, centred on a spot given in cells from the element's top left
+    function sparkleAt(host, cx, cy, c, fast) {
+      const el = host.querySelector(".sparkle"), fw = 35.5 * c;
+      el.style.left = cx * c - fw / 2 + "px";
+      el.style.top = cy * c - 34.5 * c / 2 + "px";
+      burst(el, fw, fast);
+    }
     function sparkle(patch, tuft, w, h, c, fast) {
       const el = patch.querySelector(".sparkle"), fw = 35.5 * c, feet = patch.dataset.row === "back" ? 5 : 19;
       // centred on the sprite, which stands with its feet 5 cells into its tuft
       el.style.left = (tuft - Math.floor(w / 2) + w / 2) * c - fw / 2 + "px";
       el.style.top = (feet - h / 2) * c - 34.5 * c / 2 + "px";
+      burst(el, fw, fast);
+    }
+    function burst(el, fw, fast) {
       if (sfxOn) Object.assign(new Audio("assets/audio/shiny.mp3"), { volume: 0.35 }).play().catch(() => {});
       // reduced motion gets one still frame from the middle of the burst for as long as the sprite's up
       if (fast) { el.style.backgroundPosition = -17 * fw + "px 0"; el.style.visibility = "visible"; return; }
@@ -1171,13 +1230,50 @@
     }
 
     grassLayer.addEventListener("click", async (e) => {
-      const patch = e.target.closest(".tallgrass");
+      const patch = e.target.closest(".tallgrass, .pond");
       if (!patch || patch.dataset.busy) return;
       patch.dataset.busy = "1";
       const room = out < 2;
       if (room) out++;
-      try { await encounter(patch, room); } finally { if (room) out--; delete patch.dataset.busy; }
+      try { await (patch.matches(".pond") ? fish(patch, room) : encounter(patch, room)); } finally { if (room) out--; delete patch.dataset.busy; }
     });
+
+    // the pond only ever has a Magikarp in it. it flops up out of the water twice, Splash and all, and drops back in
+    const KARP = 19;
+    async function fish(pond, room) {
+      const c = cellPx(), fast = calm();
+      if (!room) return ripple(pond, c, fast ? 0 : 600);
+      const shiny = Math.random() < 1 / 12;
+      const karp = pond.querySelector(".karp");
+      karp.classList.toggle("shiny", shiny);
+      const sprite = new Image();
+      sprite.src = `assets/mons/magikarp${shiny ? "-shiny" : ""}.png`;
+      await Promise.all([ripple(pond, c, fast ? 0 : 500), sprite.decode().catch(() => {})]);
+      if (!pond.isConnected) return;
+      said.textContent = `A wild ${shiny ? "shiny " : ""}Magikarp appeared! It used Splash!`;
+      if (sfxOn) Object.assign(new Audio("assets/cries/magikarp.mp3"), { volume: 0.35 }).play().catch(() => {});
+      const flip = "flip" in pond.dataset ? -1 : 1;
+      const at = (y) => ({ transform: `translateY(${y}) scaleX(${flip})` });
+      // it flops the whole time it's out, the sheet's idle loop at about the game's speed
+      const flop = fast ? null : karp.animate([{ backgroundPositionX: "0px" }, { backgroundPositionX: -KARP * 23.5 * c + "px" }], { duration: KARP * 55, easing: `steps(${KARP})`, iterations: Infinity });
+      if (fast) {
+        karp.style.transform = at("0px").transform;
+        if (shiny) sparkleAt(pond, +pond.dataset.sx, +pond.dataset.sy - 16, c, true);
+        await new Promise((r) => setTimeout(r, 1800));
+        karp.style.transform = "";
+      } else {
+        for (const [up, ms] of [[22, 900], [12, 700]]) {
+          const hop = karp.animate([at("100%"), { ...at(-up * c + "px"), easing: "cubic-bezier(0.35, 0, 0.6, 1)" }, at("100%")],
+            { duration: ms, easing: "cubic-bezier(0.2, 0.6, 0.4, 1)" });
+          if (shiny && up === 22) wait(ms * 0.4).then(() => sparkleAt(pond, +pond.dataset.sx, +pond.dataset.sy - 16 - up, c, false));
+          await hop.finished;
+          await ripple(pond, c, 450);
+        }
+      }
+      flop?.cancel();
+      pond.querySelector(".sparkle").style.visibility = "";
+      cast(pond);
+    }
 
     async function encounter(patch, room) {
       const c = cellPx(), fast = calm();

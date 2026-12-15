@@ -12,6 +12,10 @@ form on the site that sends straight to my inbox. Enjoy!
 Plain HTML, CSS and JavaScript, no frameworks or build step. It's hosted on
 Vercel and the contact form goes through Formspree.
 
+## Credits
+
+The animated Magikarp sprite in the ponds was ripped by Jefelin.
+
 ## License
 
 CC BY-NC 4.0, see [LICENSE](LICENSE).

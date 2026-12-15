@@ -679,9 +679,36 @@ body.below .app-window.open:not(.floating, #win-sent) { opacity: 0 !important; p
 :root.dark .tallgrass .mon { filter: brightness(0.82) saturate(0.9); }
 /* white on the inside, dark on the outside, so it reads on day grass and night grass alike */
 .tallgrass:focus-visible { outline: 3px solid #0d1424; outline-offset: 5px; box-shadow: 0 0 0 3px #fff; border-radius: 2px; }
+/* ponds, with a Magikarp in every one. the art is a 40px template (12px corners, 16px stretches) laid out with
+   border-image at a cell a pixel, and ponds are always 24 + 16n cells so the stretches repeat whole */
+.pond { position: absolute; padding: 0; border: 0; background: none; pointer-events: auto; cursor: var(--glove); }
+.pond .pond-art {
+  position: absolute; inset: 0; border: calc(var(--c) * 12) solid transparent;
+  border-image: url("assets/route/pond-day.png") 12 fill / calc(var(--c) * 12) / 0 repeat;
+}
+:root.dark .pond .pond-art { border-image-source: url("assets/route/pond-night.png"); }
+.pond:focus-visible { outline: 3px solid #0d1424; outline-offset: 5px; box-shadow: 0 0 0 3px #fff; border-radius: 4px; }
+.pond .ripple {
+  position: absolute; left: calc(var(--c) * var(--sx)); top: calc(var(--c) * var(--sy)); width: 0; height: 0; opacity: 0;
+  transform: translate(-50%, -50%); border: var(--c) solid rgba(225, 243, 255, 0.85); border-radius: 50%; pointer-events: none;
+}
+:root.dark .pond .ripple { border-color: rgba(170, 195, 230, 0.6); }
+/* it comes up out of the water at its spot, so it's clipped there and has 48 cells of air above */
+.pond .karp-clip {
+  position: absolute; z-index: 2; left: calc(var(--c) * (var(--sx) - 30)); width: calc(var(--c) * 60);
+  top: calc(var(--c) * (var(--sy) - 80)); height: calc(var(--c) * 80); overflow: hidden; pointer-events: none;
+}
+/* the sheet is drawn at twice the detail of the rest, so it's half a cell a pixel like the sparkle */
+.pond .karp {
+  position: absolute; left: calc(var(--c) * 18.25); bottom: 0; width: calc(var(--c) * 23.5); height: calc(var(--c) * 32);
+  transform: translateY(100%); background: url("assets/mons/magikarp.png") 0 0 / calc(var(--c) * 681.5) 100% no-repeat;
+}
+.pond .karp.shiny { background-image: url("assets/mons/magikarp-shiny.png"); }
+:root.dark .pond .karp { filter: brightness(0.82) saturate(0.9); }
+
 /* a shiny gets the gen 3 sparkle, 35 frames on one strip. it's drawn at half a cell a pixel because the game's sparkle
    is sized for a 64px battle sprite and these are about half that */
-.tallgrass .sparkle {
+.tallgrass .sparkle, .pond .sparkle {
   position: absolute; z-index: 4; width: calc(var(--c) * 35.5); height: calc(var(--c) * 34.5); visibility: hidden; pointer-events: none;
   background: url("assets/mons/shiny-sparkle.png") 0 0 / calc(var(--c) * 1242.5) 100% no-repeat;
 }
@@ -753,13 +780,6 @@ body.below .app-window.open:not(.floating, #win-sent) { opacity: 0 !important; p
 #work { transition: opacity 0.6s ease, transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1), max-width 0.5s cubic-bezier(0.2, 0.7, 0.2, 1); }
 #work.demo-wide { max-width: min(1680px, 100%); }
 #page .demo-inline { display: none; border-radius: 12px; overflow: hidden; }
-/* the named parts glide between the two layouts when the demo opens or closes (see setInline) */
-#page .project--feature { view-transition-name: feat-card; }
-#page .feature-side { view-transition-name: feat-side; }
-#page .feature-main { view-transition-name: feat-main; }
-html.morphing #work { transition: none; }
-::view-transition-group(*) { animation-duration: 0.5s; animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1); }
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.3s; }
 #page .project--feature.demo-open { grid-template-columns: 320px minmax(0, 1fr); }
 #page .demo-open .feature-side { grid-column: 1; }
 #page .demo-open .feature-main { grid-column: 2; }
