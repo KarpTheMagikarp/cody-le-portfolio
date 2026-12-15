@@ -663,7 +663,9 @@ body.below .app-window.open:not(.floating, #win-sent) { opacity: 0 !important; p
   position: absolute; width: calc(var(--c) * 32); height: calc(var(--c) * 30); padding: 0; border: 0; background: none;
   pointer-events: auto; cursor: var(--glove);
 }
-.tallgrass .row { position: absolute; left: 0; width: 100%; height: calc(var(--c) * 16); background: url("assets/route/tallgrass-row-day.png") 0 0 / 100% 100%; }
+/* each tuft is its own back and front piece so one can rustle on its own */
+.tallgrass .row { position: absolute; left: 0; width: 50%; height: calc(var(--c) * 16); background: url("assets/route/tallgrass-row-day.png") 0 0 / 200% 100%; }
+.tallgrass .row.r { left: 50%; background-position: 100% 0; }
 .tallgrass .row.back { top: 0; z-index: 0; }
 .tallgrass .row.front { top: calc(var(--c) * 14); z-index: 2; }
 :root.dark .tallgrass .row { background-image: url("assets/route/tallgrass-row-night.png"); }
@@ -806,10 +808,16 @@ body:not(.nav-on) .page-nav:not(:focus-within) { pointer-events: none; }
 .page-nav a { padding: 7px 16px; border-radius: 999px; color: var(--ink); text-decoration: none; font: 700 14px 'Space Mono', monospace; cursor: var(--glove); }
 .page-nav a:hover { background: rgba(127, 127, 127, 0.15); }
 .page-nav a[aria-current="true"] { background: var(--accent); color: #fff; }
-/* the way back up isn't another section, so it sits apart behind a divider and reads as a quieter link */
-.page-nav .to-top { margin-left: 6px; padding-left: 18px; border-left: 1.5px solid var(--card-edge); border-radius: 0 999px 999px 0; color: var(--muted); font-weight: 400; }
+/* the way back up isn't another section, so it sits apart behind the divider with the toggles and reads as a quieter link */
+.page-nav .to-top { color: var(--muted); font-weight: 400; }
 .page-nav .to-top:hover { color: var(--ink); }
-.page-nav a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.page-nav a:focus-visible, .page-nav button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* the desktop's theme and sound toggles, mirrored down here so you don't have to scroll back up for them */
+.page-nav .nav-tools { display: flex; align-items: center; gap: 2px; margin-left: 6px; padding-left: 8px; border-left: 1.5px solid var(--card-edge); }
+.page-nav .nav-tools button { appearance: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 999px; background: none; cursor: var(--glove); }
+.page-nav .nav-tools button:hover { background: rgba(127, 127, 127, 0.15); }
+.page-nav .nav-tools img { width: 20px; height: 20px; display: block; }
+:root.dark .page-nav [data-mirror="soundToggle"] img { filter: invert(1); }
 
 /* narrower desktops and tablets: the featured card, the open demo and Contact stack into one column */
 @media (max-width: 1100px) {

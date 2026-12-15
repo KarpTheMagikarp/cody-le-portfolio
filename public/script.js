@@ -37,8 +37,6 @@
   const launchers   = Array.from(document.querySelectorAll(".launch[data-app]"));
   const darkToggle  = document.getElementById("darkToggle");
   const soundToggle = document.getElementById("soundToggle");
-  const darkIcon    = document.getElementById("darkIcon");
-  const soundIcon   = document.getElementById("soundIcon");
   const successWin  = document.getElementById("win-sent");
 
   const clickEl   = document.getElementById("sfxClick");
@@ -96,19 +94,23 @@
     fail() { playEl(failEl); }
   };
 
+  // the page nav carries copies of both toggles. they just press the real ones, and every visual update goes to both
+  const mirrors = (id) => [document.getElementById(id), ...document.querySelectorAll(`[data-mirror="${id}"]`)].filter(Boolean);
+  document.querySelectorAll("[data-mirror]").forEach((b) => b.addEventListener("click", () => document.getElementById(b.dataset.mirror)?.click()));
   function setDarkIconByTheme() {
     const isDark = root.classList.contains("dark");
-    if (darkIcon) darkIcon.src = isDark ? "assets/icons/moon.svg" : "assets/icons/sun.svg";
-    if (darkToggle) {
-      darkToggle.setAttribute("aria-pressed", String(isDark));
-      darkToggle.title = isDark ? "Switch to light mode" : "Switch to dark mode";
+    for (const b of mirrors("darkToggle")) {
+      b.querySelector("img").src = isDark ? "assets/icons/moon.svg" : "assets/icons/sun.svg";
+      b.setAttribute("aria-pressed", String(isDark));
+      b.title = isDark ? "Switch to light mode" : "Switch to dark mode";
     }
   }
   function setSoundToggleVisual() {
-    if (!soundToggle) return;
-    soundToggle.setAttribute("aria-pressed", String(sfxOn));
-    if (soundIcon) soundIcon.src = sfxOn ? "assets/icons/sound-on.svg" : "assets/icons/sound-off.svg";
-    soundToggle.title = sfxOn ? "UI sounds: on" : "UI sounds: off";
+    for (const b of mirrors("soundToggle")) {
+      b.setAttribute("aria-pressed", String(sfxOn));
+      b.querySelector("img").src = sfxOn ? "assets/icons/sound-on.svg" : "assets/icons/sound-off.svg";
+      b.title = sfxOn ? "UI sounds: on" : "UI sounds: off";
+    }
   }
   setDarkIconByTheme();
   setSoundToggleVisual();
@@ -162,8 +164,9 @@
   document.addEventListener("pointerdown", (e) => {
     if (e.button !== 0) return;
     const btn = e.target.closest("button");
-    if (!btn || btn.id === "darkToggle") return;
-    if (btn.id === "soundToggle" && !sfxOn) return;
+    const id = btn?.dataset.mirror || btn?.id;
+    if (!btn || id === "darkToggle") return;
+    if (id === "soundToggle" && !sfxOn) return;
     // the launcher for the window that's already up front gets the fail sound (or nothing, mid double click) instead
     if (btn.matches(".launch[data-app]") && isUpFront(btn.dataset.app)) return;
     SFX.click();
@@ -1001,9 +1004,43 @@
     // how long each sparkle frame holds, in 60ths of a second, straight off the capture
     const SPARKLE = [2, 1, 1, 1, 2, 1, 1, 1, 1, 2, 1, 1, 1, 1, 2, 1, 1, 1, 1, 2, 1, 1, 1, 1, 2, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1];
     const cellPx = () => parseFloat(page.style.getPropertyValue("--c")) || 4.8;
+    // whether a sprite w cells wide fits standing in tuft t (8 or 24, the tuft's middle) without going under a card or
+    // off the screen
+    const fits = (patch, t, w) => {
+      const x = patch.offsetLeft + (t - Math.floor(w / 2)) * cellPx();
+      return x >= +patch.dataset.lo && x + w * cellPx() <= +patch.dataset.hi;
+    };
+    // every patch has one tuft with something in it, picked so even the widest sprite (37 cells) fits there. that's
+    // the one that rustles while you look and the one it comes out of
+    const hide = (patch) => {
+      let t = Math.random() < 0.5 ? 8 : 24;
+      if (!fits(patch, t, 37) && fits(patch, 32 - t, 37)) t = 32 - t;
+      patch.dataset.tuft = t;
+    };
+    const tuftRows = (patch) => patch.querySelectorAll(+patch.dataset.tuft === 8 ? ".row.l" : ".row.r");
+    const rustle = (rows, c, ms) => {
+      const shake = [0, 1, -1, 1, 0].map((k) => ({ transform: `translateX(${k * c}px)` }));
+      return Promise.all([...rows].map((r, k) => r.animate(k ? shake.slice().reverse() : shake, { duration: ms, easing: "steps(4)" }).finished));
+    };
+    const onScreen = new Set();
+    const inView = new IntersectionObserver((list) => list.forEach((e) => onScreen[e.isIntersecting ? "add" : "delete"](e.target)));
+    // every few seconds one patch on screen gives a little rustle so it's obvious something's in there. one at a time
+    // and not on a timer you can feel, so it reads as the grass being alive rather than a notification
+    (function idle() {
+      setTimeout(() => {
+        const ready = [...onScreen].filter((p) => !p.dataset.busy);
+        if (!calm() && !document.hidden && ready.length) {
+          const patch = ready[Math.floor(Math.random() * ready.length)];
+          rustle(tuftRows(patch), cellPx(), 360);
+        }
+        idle();
+      }, 3000 + Math.random() * 3000);
+    })();
     function plant() {
       // replanting throws the old buttons away, so hand focus to the same patch in the new set
       const had = [...grassLayer.children].indexOf(document.activeElement);
+      inView.disconnect();
+      onScreen.clear();
       grassLayer.textContent = "";
       const c = cellPx(), W = page.clientWidth, off = route.offsetTop;
       const pw = 32 * c, ph = 30 * c, pad = 2 * c, edge = (W - Math.min(1060, W - 48)) / 2;
@@ -1030,8 +1067,11 @@
         Object.assign(patch.dataset, { lo: from, hi: to });
         patch.style.left = snap(from + pad + across * room) + "px";
         patch.style.top = py + "px";
-        patch.innerHTML = '<span class="row back"></span><span class="mon-clip"><img class="mon" alt=""></span><span class="row front"></span><span class="sparkle"></span>';
+        patch.innerHTML = '<span class="row back l"></span><span class="row back r"></span><span class="mon-clip"><img class="mon" alt=""></span>' +
+          '<span class="row front l"></span><span class="row front r"></span><span class="sparkle"></span>';
         grassLayer.append(patch);
+        hide(patch);
+        inView.observe(patch);
       }
       if (had >= 0) grassLayer.children[Math.min(had, grassLayer.children.length - 1)]?.focus({ preventScroll: true });
     }
@@ -1078,7 +1118,7 @@
 
     async function encounter(patch, room) {
       const c = cellPx(), fast = calm();
-      const rows = patch.querySelectorAll(".row"), mon = patch.querySelector(".mon");
+      const rows = room ? tuftRows(patch) : patch.querySelectorAll(".row"), mon = patch.querySelector(".mon");
       // never the same one twice running, and one in twelve is shiny
       let name = null;
       if (room) {
@@ -1089,8 +1129,7 @@
       let ready = null;
       if (name) { mon.src = `assets/mons/${name}${shiny ? "-shiny" : ""}.png`; ready = mon.decode().catch(() => {}); }
       // the rustle moves in whole cells, like the game's
-      const shake = [0, 1, -1, 1, 0].map((k) => ({ transform: `translateX(${k * c}px)` }));
-      await Promise.all([...rows].map((r, k) => r.animate(k ? shake.slice().reverse() : shake, { duration: fast ? 0 : 320, easing: "steps(4)" }).finished));
+      await rustle(rows, c, fast ? 0 : 320);
       if (!name) return;
       await ready;
       // a resize can replant mid rustle, and then this patch is gone
@@ -1098,14 +1137,9 @@
       const w = mon.naturalWidth;
       mon.style.width = w * c + "px";
       mon.style.height = mon.naturalHeight * c + "px";
-      // it hides in one tuft, like the games. the two tufts are 16 cells apart, and if one would put it off the page or
-      // under a card it takes the other
-      const fits = (t) => {
-        const x = patch.offsetLeft + (t - Math.floor(w / 2)) * c;
-        return x >= +patch.dataset.lo && x + w * c <= +patch.dataset.hi;
-      };
-      let tuft = Math.random() < 0.5 ? 8 : 24;
-      if (!fits(tuft) && fits(32 - tuft)) tuft = 32 - tuft;
+      // it comes out of the tuft that was rustling, unless that one can't fit it and the other can
+      let tuft = +patch.dataset.tuft;
+      if (!fits(patch, tuft, w) && fits(patch, 32 - tuft, w)) tuft = 32 - tuft;
       patch.style.setProperty("--tuft", tuft);
       // whole cells from the clip's edge (it starts 20 cells out), so odd widths stay on the grid instead of centring on half a cell
       mon.style.left = (20 + tuft - Math.floor(w / 2)) * c + "px";
@@ -1121,6 +1155,8 @@
       await new Promise((r) => setTimeout(r, 1500));
       patch.querySelector(".sparkle").style.visibility = "";
       await mon.animate([at("0px"), at("100%")], { duration: fast ? 0 : 320, easing: "steps(6)", fill: "forwards" }).finished;
+      // and the next one hides somewhere new
+      hide(patch);
     }
 
     let footUp = false;
