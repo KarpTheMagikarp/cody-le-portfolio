@@ -1371,7 +1371,7 @@
       const rect = (sel) => { const el = page.querySelector(sel), q = el?.getBoundingClientRect(); return q && q.width ? { l: q.left - pr.left, r: q.right - pr.left, t: q.top - pr.top - off, b: q.bottom - pr.top - off } : null; };
       const form = rect("#page .contact-grid > :first-child"), links = rect("#page .contact-grid > :last-child"), about = rect("#page .about-card");
       const spaces = [];
-      if (form && links) spaces.push({ l: form.r + 2 * c, r: W - 2 * c, t: links.b + 6 * c, b: Math.max(form.b, links.b + 120 * c) });
+      if (form && links) spaces.push({ l: form.r + 2 * c, r: W - 2 * c, t: links.b + 6 * c, b: Math.max(form.b, links.b + 120 * c), lean: 0.2 });
       if (about) {
         const left = about.l >= W - about.r;
         spaces.push(left ? { l: 2 * c, r: about.l - 2 * c, t: about.t, b: about.b } : { l: about.r + 2 * c, r: W - 2 * c, t: about.t, b: about.b });
@@ -1380,7 +1380,7 @@
         const spots = tri.flatMap((xs, ry) => xs.map((u) => [u * 8, ry * 12, piece(tri, ry, u)]));
         const [w, h] = size(spots, FLOWER, FLOWER).map((v) => v * c);
         if (sp.r - sp.l < w + 4 * c || sp.b - sp.t < h) continue;
-        const x = Math.round((sp.l + (sp.r - sp.l - w) / 2) / c) * c, y = Math.round((sp.t + (sp.b - sp.t - h) / 2) / c) * c;
+        const x = Math.round((sp.l + (sp.r - sp.l - w) / 2) / c) * c, y = Math.round((sp.t + (sp.b - sp.t - h) * (sp.lean ?? 0.5)) / c) * c;
         const [field, front] = place(x, y, w, h, "meadow triforce");
         plantFlowers(field, front, spots, [3], rand, c);
         out.push({ t: y - 6 * c, b: y + h + 6 * c, l: x - 4 * c, r: x + w + 4 * c });
