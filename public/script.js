@@ -735,7 +735,8 @@
     return frame;
   }
   const trailers = [...document.querySelectorAll(".yt-lite")].map((btn) => ({ btn, frame: null, ready: false }));
-  const windowTrailers = () => trailers.filter((t) => t.btn.closest("#desktop"));
+  // a data-cold one sits behind something else (Nexus's sits behind its toy), so it isn't worth loading ahead
+  const windowTrailers = () => trailers.filter((t) => t.btn.closest("#desktop") && !("cold" in t.btn.dataset));
   function warmTrailers(only = trailers) {
     only.forEach((t) => {
       if (t.frame) return;
@@ -761,6 +762,79 @@
     t.btn.remove();
     t.frame.contentWindow.postMessage(JSON.stringify({ event: "command", func: "playVideo", args: [] }), YT);
   }));
+
+  // Nexus's card is a little fake Outliner you can sort and unsort. the names are from the demo scene and each knows
+  // the folder it ends up in, so the rows head for the right group instead of just fading out
+  document.querySelectorAll(".nx-toy").forEach((toy) => {
+    const list = toy.querySelector(".nx-list"), btn = toy.querySelector(".nx-sort"), stat = toy.querySelector(".nx-stat");
+    const messy = [...list.children];
+    const groups = [...toy.querySelector(".nx-sorted").content.children].map((g) => document.importNode(g, true));
+    // the referenced statue can't be moved, so it stays at the root under the folders like in the real thing
+    const stuck = messy.filter((r) => !r.dataset.to);
+    const after = [...groups, ...stuck];
+    let sorted = false, busy = false;
+    const slot = (r) => r.dataset.to ? groups.findIndex((g) => g.dataset.group === r.dataset.to) : groups.length + stuck.indexOf(r);
+    btn.addEventListener("click", async () => {
+      if (busy) return;
+      busy = true;
+      list.scrollTop = 0;
+      await (sorted ? unsort() : sort());
+      sorted = !sorted;
+      busy = false;
+      btn.textContent = sorted ? "Undo" : "Sort it";
+      stat.textContent = sorted ? "121 sorted, 1 skipped" : "122 assets, no folders";
+    });
+    const rowH = () => messy[0].offsetHeight || after[0].offsetHeight;
+    async function sort() {
+      if (calm()) return list.replaceChildren(...after);
+      const h = rowH(), pad = messy[0].offsetTop;
+      await Promise.all(messy.map((r, i) => {
+        const dy = pad + slot(r) * h - r.offsetTop, keep = !r.dataset.to;
+        return r.animate([{ transform: "none", opacity: 1 }, { transform: `translateY(${dy}px)`, opacity: keep ? 1 : 0 }],
+          { duration: 420, delay: i * 22, easing: "cubic-bezier(.5,0,.2,1)", fill: "forwards" }).finished;
+      }));
+      messy.forEach((r) => r.getAnimations().forEach((a) => a.cancel()));
+      list.replaceChildren(...after);
+      // the counts tick up as each folder lands, so it reads as stuff going in
+      groups.forEach((g, i) => {
+        g.animate([{ opacity: 0, transform: "translateX(-6px)" }, { opacity: 1, transform: "none" }], { duration: 260, delay: i * 50, easing: "ease-out", fill: "backwards" });
+        const n = g.querySelector(".nx-n"), to = +n.dataset.n || +n.textContent;
+        n.dataset.n = to;
+        const t0 = performance.now() + i * 50;
+        (function tick(now) {
+          const k = Math.min(1, Math.max(0, (now - t0) / 420));
+          n.textContent = Math.round(to * k);
+          if (k < 1) requestAnimationFrame(tick);
+        })(t0);
+      });
+    }
+    async function unsort() {
+      if (calm()) return list.replaceChildren(...messy);
+      await Promise.all(groups.map((g, i) => g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, delay: (groups.length - i) * 30, fill: "forwards" }).finished));
+      list.replaceChildren(...messy);
+      const h = rowH(), pad = messy[0].offsetTop;
+      messy.forEach((r, i) => {
+        const dy = pad + slot(r) * h - r.offsetTop;
+        r.animate([{ transform: `translateY(${dy}px)`, opacity: 0 }, { transform: "none", opacity: 1 }],
+          { duration: 420, delay: i * 18, easing: "cubic-bezier(.3,0,.2,1)", fill: "backwards" });
+      });
+      groups.forEach((g) => g.getAnimations().forEach((a) => a.cancel()));
+    }
+  });
+  // the video lives behind the toy, so it's one click away without being the first thing you see
+  document.querySelectorAll(".project--nexus").forEach((card) => {
+    const watch = card.querySelector(".nx-watch"), toy = card.querySelector(".nx-toy"), vid = card.querySelector(".project-video");
+    if (!watch || !toy || !vid) return;
+    watch.addEventListener("click", () => {
+      const on = watch.getAttribute("aria-pressed") !== "true";
+      watch.setAttribute("aria-pressed", String(on));
+      watch.textContent = on ? "Back to the Outliner" : "Watch the demo";
+      toy.hidden = on;
+      vid.hidden = !on;
+      if (on) vid.querySelector(".yt-lite")?.click();
+      else vid.querySelector("iframe")?.contentWindow?.postMessage(JSON.stringify({ event: "command", func: "pauseVideo", args: [] }), YT);
+    });
+  });
 
   // the windows' pictures (photos, stickers, the trailer and its player, the Buster clip, Link and the cucco) all come
   // down quietly once the page is up, so opening a window shows everything at once, like it was always there.
@@ -1048,7 +1122,7 @@
       const main = Object.assign(document.createElement("div"), { className: "feature-main" });
       const side = Object.assign(document.createElement("div"), { className: "feature-side" });
       const pick = (sel) => feat.querySelector(":scope > " + sel);
-      main.append(...[pick(".project-video"), pick(".project-blurb")].filter(Boolean));
+      main.append(...[pick(".project-video") ?? pick(".nx-stage"), pick(".project-blurb")].filter(Boolean));
       side.append(...[pick(".project-title"), pick("p:not([class])"), pick(".tags"), pick(".project-actions"), pick(".project-sub"), pick(".project-points")].filter(Boolean));
       feat.append(main, side);
     });
@@ -1225,6 +1299,8 @@
       const blocks = [...page.querySelectorAll(".sect")].map((s) => ({ t: s.offsetTop - off, b: s.offsetTop - off + s.offsetHeight, l: s.offsetLeft, r: s.offsetLeft + s.offsetWidth }));
       let seed = 1301;
       const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      const field = meadow(c, off, rand);
+      if (field) blocks.push(field);
       const snap = (v) => Math.round(v / c) * c;
       const top = 61 * c + 8 * c, bottom = foot.offsetTop - off - ph - 6 * c;
       for (let y = top, left = true, slot = 0; y < bottom; y += 460 + rand() * 300, left = !left, slot++) {
@@ -1267,6 +1343,39 @@
       if (had >= 0) grassLayer.children[Math.min(had, grassLayer.children.length - 1)]?.focus({ preventScroll: true });
       // the Pokémon out walking go wherever the grass isn't, so they move whenever it does
       page.dispatchEvent(new Event("planted"));
+    }
+    // Floaroma style flowers in the room beside Nexus's card, since it sits off to the right. whole 16 cell tiles on
+    // the same grid the game uses, in rows that mostly keep to one colour with the odd stray, like the meadow
+    const FLOWERS = ["pink", "purple", "blue"];
+    function meadow(c, off, rand) {
+      const card = page.querySelector(".project--nexus");
+      if (!card) return null;
+      const pr = page.getBoundingClientRect(), r = card.getBoundingClientRect(), t16 = 16 * c;
+      const l = 2 * c, right = r.left - pr.left - 3 * c, top = r.top - pr.top - off + 2 * c, bot = r.bottom - pr.top - off - 2 * c;
+      const cols = Math.floor((right - l) / t16), rows = Math.floor((bot - top) / t16);
+      if (cols < 2 || rows < 2) return null;
+      const field = document.createElement("div");
+      field.className = "meadow";
+      field.setAttribute("aria-hidden", "true");
+      const x0 = Math.round((right - cols * t16) / c) * c, y0 = Math.round(top / c) * c;
+      Object.assign(field.style, { left: x0 + "px", top: y0 + "px", width: cols * t16 + "px", height: rows * t16 + "px" });
+      let tint = 0;
+      for (let y = 0; y < rows; y++) {
+        if (y % 2 === 0) tint = Math.floor(rand() * 3);
+        for (let x = 0; x < cols; x++) {
+          // ragged at the far edge, so it trails off into the grass instead of stopping at a ruler
+          if (!x && rand() < 0.35) continue;
+          const k = rand() < 0.18 ? Math.floor(rand() * 3) : tint;
+          const f = document.createElement("span");
+          f.className = "fl";
+          f.dataset.k = FLOWERS[k];
+          Object.assign(f.style, { left: x * t16 + "px", top: y * t16 + "px" });
+          f.style.setProperty("--k", k);
+          field.append(f);
+        }
+      }
+      grassLayer.append(field);
+      return { t: y0, b: y0 + rows * t16, l: 0, r: x0 + cols * t16 };
     }
     function dig(w, h, x, y, left, lo, hi) {
       const pond = document.createElement("button");
@@ -1339,6 +1448,13 @@
       el.animate(frames, { duration: total * 1000 / 60 });
     }
 
+    // a flower you click hops, a couple of cells up and back down in whole steps
+    grassLayer.addEventListener("click", (e) => {
+      const f = e.target.closest(".meadow .fl");
+      if (!f || f.getAnimations().length) return;
+      const c = cellPx();
+      f.animate([0, -2, -3, -2, 0].map((k) => ({ transform: `translateY(${k * c}px)` })), { duration: calm() ? 0 : 320, easing: "steps(4)" });
+    });
     grassLayer.addEventListener("click", async (e) => {
       const patch = e.target.closest(".tallgrass, .pond");
       if (!patch || patch.dataset.busy) return;

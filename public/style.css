@@ -759,6 +759,63 @@ body { overflow: visible; background: var(--page-bg); }
   background: url("assets/mons/shiny-sparkle.png") 0 0 / calc(var(--c) * 1242.5) 100% no-repeat;
 }
 
+/* Floaroma flowers beside Nexus's card. one 16 cell tile each, three sway frames across the sheet and a colour per row.
+   the sway's the game's own frames at half its speed, all in step like the real meadow */
+.meadow { position: absolute; pointer-events: auto; }
+.meadow .fl {
+  position: absolute; width: calc(var(--c) * 16); height: calc(var(--c) * 16); cursor: var(--glove);
+  background: url("assets/route/flowers-day.png") 0 calc(var(--c) * -16 * var(--k)) / calc(var(--c) * 48) calc(var(--c) * 48) no-repeat;
+  animation: sway 1.6s infinite;
+}
+:root.dark .meadow .fl { background-image: url("assets/route/flowers-night.png"); }
+@keyframes sway {
+  0% { background-position-x: 0; animation-timing-function: step-end; }
+  20% { background-position-x: calc(var(--c) * -16); animation-timing-function: step-end; }
+  70% { background-position-x: calc(var(--c) * -32); animation-timing-function: step-end; }
+  100% { background-position-x: calc(var(--c) * -32); }
+}
+@media (prefers-reduced-motion: reduce) { .meadow .fl { animation: none; } }
+/* the work section is a full width box, so clicks in the room beside a narrower card fall through to the flowers */
+#page #work, #page #work .sect-body { pointer-events: none; }
+#page #work > *, #page #work .sect-body > * { pointer-events: auto; }
+#page #work .sect-body { position: relative; }
+
+/* Nexus gets its own card: the pitch on the left, a toy Outliner on the right, and the pink off its thumbnail */
+.project--nexus .project-title { color: #c9546f; }
+:root.dark .project--nexus .project-title { color: #f68ea2; }
+.nx-stage [hidden] { display: none !important; }
+.nx-stage { margin: 12px 0 14px; }
+.nx-toy {
+  background: #393939; color: #d6d6d6; border: 1px solid rgba(255,255,255,0.14); box-shadow: 0 10px 24px rgba(0,0,0,0.28);
+  font-family: "Nunito", sans-serif; font-size: 13px;
+}
+.nx-bar { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; background: #2b2b2b; color: #bdbdbd; font-size: 12px; }
+.nx-bar i { font-style: normal; opacity: 0.6; font-family: "DotGothic16", sans-serif; }
+.nx-list { list-style: none; margin: 0; padding: 6px 0; height: 300px; overflow: hidden; }
+.nx-row { display: flex; align-items: center; gap: 8px; padding: 0 12px; height: 20px; white-space: nowrap; }
+.nx-ic { width: 11px; height: 11px; flex: none; background: #6d7680; border: 1px solid #9aa4ad; }
+.nx-grp .nx-ic { background: #b8955a; border-color: #d9b97c; }
+.nx-light .nx-ic { background: #e8d56a; border-color: #fff1a0; border-radius: 50%; }
+.nx-rig .nx-ic { background: #7fb0e0; border-color: #a9cdf0; }
+.nx-ref { opacity: 0.5; }
+.nx-list .nx-grp { color: #fff; font-weight: 600; }
+.nx-list .nx-dep { color: #e0a96d; }
+.nx-n { margin-left: 6px; opacity: 0.55; font-weight: 400; font-size: 12px; }
+.nx-foot { display: flex; align-items: center; gap: 10px; padding: 10px; background: #2f2f2f; border-top: 1px solid rgba(255,255,255,0.08); }
+.nx-sort {
+  font: 800 13px "Nunito", sans-serif; padding: 7px 16px; border: 0; cursor: var(--glove);
+  background: #f68ea2; color: #1a1013; box-shadow: 2px 2px 0 rgba(0,0,0,0.35);
+}
+.nx-sort:active { transform: translate(1px,1px); box-shadow: 1px 1px 0 rgba(0,0,0,0.35); }
+.nx-sort:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.nx-stat { margin-left: auto; font-family: "DotGothic16", sans-serif; font-size: 12px; opacity: 0.75; }
+/* down on the page it's mirrored from ArmyOfOne's, pitch first, and narrower so the flowers get the room beside it */
+#page .project--feature.project--nexus { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
+#page .project--nexus .feature-side { grid-column: 1; grid-row: 1; }
+#page .project--nexus .feature-main { grid-column: 2; grid-row: 1; }
+#page .project--nexus .nx-stage { margin-top: 0; }
+@media (min-width: 1101px) { #page .project--feature.project--nexus { width: 76%; margin-left: auto; } }
+
 /* the same DS style screen grid that's baked into the desktop art: soft dark columns, fainter rows, one cell a pixel */
 /* the route doesn't make its own layer, so the grid can sit up at z-index 1 over the grass (which comes last in the
    page for tab order) and still go under the cards */
@@ -974,6 +1031,7 @@ body:focus, #page .sect:focus { outline: none; }
   #page .project--feature .feature-side > p { order: 2; margin: 8px 0 14px; }
   #page .project--feature .tags { order: 3; }
   #page .project--feature .project-video { order: 4; margin: 14px 0 0; }
+  #page .project--feature .nx-stage { order: 4; margin: 14px 0 12px; }
   #page .project--feature .project-actions { order: 5; }
   #page .project--feature .project-blurb { order: 6; margin: 0 0 18px; }
   #page .project--feature .project-sub { order: 7; }
