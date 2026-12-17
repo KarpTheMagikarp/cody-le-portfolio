@@ -700,10 +700,10 @@ body { overflow: visible; background: var(--page-bg); }
   background: none; pointer-events: auto; cursor: var(--glove);
 }
 .walker .body, .shaymin .body { position: absolute; inset: 0; background: 0 0 / 200% 400% no-repeat; }
-/* the DS games' round shadow, a flat 4 cell tall oval stepped in pixels, under the feet and under the body. it's
-   inside the walker, so the plants in front cover it along with the feet */
+/* the DS games' round shadow, a flat 4 cell tall oval stepped in pixels, tucked up under the feet so most of it's
+   behind the body and only the bottom edge shows. it's inside the walker, so the plants in front cover it too */
 .walker .shadow, .shaymin .shadow {
-  position: absolute; left: calc(var(--c) * var(--sl)); top: calc(var(--c) * (var(--sy) - 1));
+  position: absolute; left: calc(var(--c) * var(--sl)); top: calc(var(--c) * (var(--sy) - 3));
   width: calc(var(--c) * var(--sw)); height: calc(var(--c) * 4); background: rgba(8, 24, 26, 0.3); pointer-events: none;
   clip-path: polygon(calc(var(--c) * 2) 0, calc(100% - var(--c) * 2) 0, calc(100% - var(--c) * 2) var(--c), 100% var(--c),
     100% calc(var(--c) * 3), calc(100% - var(--c) * 2) calc(var(--c) * 3), calc(100% - var(--c) * 2) 100%, calc(var(--c) * 2) 100%,
