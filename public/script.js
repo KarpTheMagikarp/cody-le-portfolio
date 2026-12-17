@@ -1244,9 +1244,10 @@
     // visit, on the route's own grid, and only where there's room beside the column
     const route = page.querySelector(".route");
     const grassLayer = page.querySelector(".route-grass");
-    // the bottom of every flower and tuft is drawn again up here, over the Pokémon out walking, so their feet go into
-    // the plants instead of floating on top of them
-    const frontLayer = page.querySelector(".route-front");
+    // the bottom of every flower and tuft is drawn again in with the Pokémon out walking, and everything in there is
+    // sorted by where it touches the ground like the games do. a plant lower on screen than a walker's feet covers
+    // their legs, one behind them stays behind, so they go through the beds instead of floating over them
+    const frontLayer = page.querySelector(".route-walk"), twins = new WeakMap();
     const MONS = ["charmander", "squirtle", "chikorita", "cyndaquil", "totodile", "treecko", "torchic", "turtwig", "chimchar",
       "snivy", "tepig", "chespin", "froakie", "rowlet", "litten", "popplio", "vaporeon", "jolteon", "flareon", "espeon",
       "umbreon", "leafeon", "glaceon", "sylveon"];
@@ -1294,7 +1295,8 @@
       const had = [...grassLayer.children].indexOf(document.activeElement);
       inView.disconnect();
       onScreen.clear();
-      grassLayer.textContent = frontLayer.textContent = "";
+      grassLayer.textContent = "";
+      frontLayer.querySelectorAll(":scope > .decor").forEach((d) => d.remove());
       const c = cellPx(), W = page.clientWidth, off = route.offsetTop;
       const pw = 32 * c, ph = 30 * c, pad = 2 * c, edge = (W - Math.min(1060, W - 48)) / 2;
       // go by where the sections really are, since the work one gets a lot wider while the demo's open
@@ -1367,27 +1369,34 @@
     function plantFlowers(field, front, spots, tints, rand, c) {
       for (const [fx, fy] of spots) {
         const k = rand() < 0.18 ? Math.floor(rand() * 3) : tints[Math.floor(fy / 12) % tints.length];
-        for (const [layer, cls] of [[field, "fl"], [front, "fl front"]]) {
+        const [back, fore] = [field, front].map((layer) => {
           const f = document.createElement("span");
-          f.className = cls;
+          f.className = "fl";
           Object.assign(f.style, { left: fx * c + "px", top: fy * c + "px" });
           f.style.setProperty("--k", k);
-          layer.append(f);
-        }
+          return layer.appendChild(f);
+        });
+        ground(fore, front, fy + 14, c);
+        twins.set(back, fore);
       }
     }
     function plantGrass(field, front, shape, c) {
       shape.forEach((row, ry) => [...row].forEach((cell, rx) => {
         if (cell !== "#") return;
-        for (const [layer, cls] of [[field, "tuft"], [front, "tuft front"]]) {
+        const [back, fore] = [field, front].map((layer) => {
           const t = document.createElement("span");
-          t.className = cls + (rx % 2 ? " r" : "");
+          t.className = "tuft" + (rx % 2 ? " r" : "");
           Object.assign(t.style, { left: rx * TUFT * c + "px", top: ry * 14 * c + "px" });
-          layer.append(t);
-        }
+          return layer.appendChild(t);
+        });
+        ground(fore, front, ry * 14 + 15, c);
+        twins.set(back, fore);
       }));
     }
-    // a decoration is its own box on the grass layer with a twin on the front layer, same spot and size
+    // where a plant meets the ground, in whole cells down the route, as its place in the depth sort. the box it's in
+    // doesn't make its own stacking context, so this sorts against the walkers directly
+    const ground = (el, box, y, c) => { el.style.zIndex = Math.round(parseFloat(box.style.top) / c + y); };
+    // a decoration is its own box on the grass layer with a twin in with the walkers, same spot and size
     function place(x, y, w, h, kind) {
       const field = document.createElement("div"), front = document.createElement("div");
       field.className = front.className = "decor " + kind;
@@ -1524,11 +1533,8 @@
     }
 
     // a flower you click hops, a couple of cells up and back down in whole steps
-    // the front copy has to move with it, it's the same plant. found by its place in the twin box
-    const twin = (el) => {
-      const box = el.parentElement, i = [...box.children].indexOf(el);
-      return frontLayer.children[[...grassLayer.children].indexOf(box)]?.children[i];
-    };
+    // the front copy has to move with it, it's the same plant
+    const twin = (el) => twins.get(el);
     grassLayer.addEventListener("click", (e) => {
       const f = e.target.closest(".decor .fl, .decor .tuft");
       if (!f || f.getAnimations().length) return;
@@ -1772,6 +1778,8 @@
       w.drawn = drawn;
       w.x = x - 16 * c; w.y = y - 29 * c;
       w.el.style.transform = `translate(${w.x}px, ${w.y}px)`;
+      // feet are the bottom of the frame less 3 cells, the same ground line the plants sort on
+      w.el.style.zIndex = Math.round(y / c);
       w.body.style.backgroundPosition = `${col * 100}% ${(row + w.step) / 3 * 100}%`;
     }
     // just over its head, a cell to the right of centre like the game's
@@ -1824,10 +1832,12 @@
     document.addEventListener("visibilitychange", wake);
 
     function spread() {
-      const had = [...walkLayer.children].indexOf(document.activeElement);
+      const walkers = () => [...walkLayer.querySelectorAll(":scope > .walker")];
+      const had = walkers().indexOf(document.activeElement);
       watching.disconnect();
       awake.clear();
-      walkLayer.textContent = emoteLayer.textContent = "";
+      walkers().forEach((w) => w.remove());
+      emoteLayer.textContent = "";
       const used = new Set(), now = performance.now();
       for (const path of paths()) {
         const name = lineup.find((n) => !used.has(n) && HEIGHT[n] <= path.room);
@@ -1849,7 +1859,7 @@
         stand(w);
         watching.observe(el);
       }
-      if (had >= 0) walkLayer.children[Math.min(had, walkLayer.children.length - 1)]?.focus({ preventScroll: true });
+      if (had >= 0) walkers()[Math.min(had, walkers().length - 1)]?.focus({ preventScroll: true });
     }
     page.addEventListener("planted", spread);
     spread();

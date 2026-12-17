@@ -622,7 +622,7 @@ body { overflow: visible; background: var(--page-bg); }
   position: relative; z-index: 2; overflow-x: clip; color: var(--ink); background-color: var(--page-bg);
   padding: calc(var(--hinge) - var(--bar) + var(--c) * 61 + 64px) 24px calc(var(--c) * 58);
 }
-#page > :not(.route, .route-grass, .route-walk, .route-front, .route-emote, .page-nav, .ds-hinge) { position: relative; z-index: 1; }
+#page > :not(.route, .route-grass, .route-walk, .route-emote, .page-nav, .ds-hinge) { position: relative; z-index: 1; }
 /* the desktop is the top screen and the route the bottom one, so a DS hinge splits them. it sits over the art's
    black bottom edge wherever the screen shows it, and the route starts right under it */
 .route { position: absolute; inset: calc(var(--hinge) - var(--bar)) 0 0 0; pointer-events: none; image-rendering: pixelated;
@@ -761,7 +761,6 @@ body { overflow: visible; background: var(--page-bg); }
 
 /* flowers and tall grass dotted down the route. each one's 16 cells square off its sheet. the flowers sway on the
    game's own three frames at half its speed, all in step like the real meadow */
-.route-front { position: absolute; inset: calc(var(--hinge) - var(--bar)) 0 0 0; z-index: 0; pointer-events: none; image-rendering: pixelated; }
 .decor { position: absolute; }
 .route-grass .decor { pointer-events: auto; }
 .decor .fl, .decor .tuft { position: absolute; width: calc(var(--c) * 16); height: calc(var(--c) * 16); cursor: var(--glove); }
@@ -773,8 +772,10 @@ body { overflow: visible; background: var(--page-bg); }
 .decor .tuft { background: url("assets/route/tallgrass-row-day.png") 0 0 / 200% 100% no-repeat; }
 .decor .tuft.r { background-position-x: 100%; }
 :root.dark .decor .tuft { background-image: url("assets/route/tallgrass-row-night.png"); }
-/* the copies over the walkers are only each plant's bottom few rows: a flower's leaves, a tuft's front blades */
-.route-front .fl, .route-front .tuft { clip-path: inset(62% 0 0 0); cursor: default; }
+/* the copies in with the walkers are only each plant's bottom few rows, a flower's leaves and a tuft's front blades,
+   and they're depth sorted against them by where they meet the ground */
+.route-walk .decor { pointer-events: none; }
+.route-walk .fl, .route-walk .tuft { clip-path: inset(62% 0 0 0); cursor: default; }
 @keyframes sway {
   0% { background-position-x: 0; animation-timing-function: step-end; }
   20% { background-position-x: calc(var(--c) * -16); animation-timing-function: step-end; }
@@ -827,7 +828,7 @@ body { overflow: visible; background: var(--page-bg); }
   #page .project--feature.project--nexus { position: relative; left: clamp(0px, calc((100vw - 1060px) / 2 - 32px), calc(var(--c) * 40)); }
 }
 /* real grass between the two cards, for the garden path and so they stop crowding each other */
-#page .project--feature + .project--feature.project--nexus { margin-top: calc(var(--c) * 40); }
+#page .project--feature + .project--feature.project--nexus { margin-top: calc(var(--c) * 20); }
 
 /* the same DS style screen grid that's baked into the desktop art: soft dark columns, fainter rows, one cell a pixel */
 /* the route doesn't make its own layer, so the grid can sit up at z-index 1 over the grass (which comes last in the
