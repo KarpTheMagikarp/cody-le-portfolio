@@ -409,6 +409,9 @@ body {
 :root.dark .project-title { color: #30e86a; }
 
 .project--feature { display: block; }
+/* a second featured project gets a line between it and the first, so they don't run together */
+.project--feature + .project--feature { margin-top: 26px; padding-top: 22px; border-top: 2px dashed rgba(17,17,17,0.25); }
+:root.dark .project--feature + .project--feature { border-top-color: rgba(255,255,255,0.2); }
 .project-blurb { margin: 18px 0 0; line-height: 1.7; }
 .project-sub { margin: 20px 0 8px; font-family: 'Nunito', sans-serif; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }
 .project-points { margin: 0; padding-left: 20px; line-height: 1.6; }
@@ -842,6 +845,8 @@ body { overflow: visible; background: var(--page-bg); }
 #page .feature-side > .project-actions { margin: 16px 0 26px; }
 #page .feature-side > .project-sub { margin: 0 0 6px; }
 #page .feature-side > .project-points { margin: 0; }
+/* down here each one is its own card, so no line, just room */
+#page .project--feature + .project--feature { margin-top: 22px; padding-top: 30px; border-top: 0; }
 #page .project-row { grid-template-columns: 220px 1fr; gap: 26px; }
 
 /* Try the live demo, down here: the card spreads into the empty space either side, the pitch slides into a column on

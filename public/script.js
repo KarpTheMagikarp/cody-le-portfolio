@@ -18,22 +18,24 @@
 
   // the scroll version under the desktop is copies of the windows' content, so the windows stay the one place to edit.
   // ids get a -p (and whatever points at them follows) so the copies never collide with the originals
+  // every match, so a second featured project (or another row) shows up down here without touching the page
   document.querySelectorAll("#page [data-clone]").forEach((slot) => {
-    const from = document.querySelector(slot.dataset.clone);
-    if (!from) return slot.remove();
-    const copy = from.cloneNode(true);
-    const all = [copy, ...copy.querySelectorAll("*")];
-    const ids = new Set(all.filter((el) => el.id).map((el) => el.id));
-    const fix = (v) => v.split(" ").map((x) => (ids.has(x) ? x + "-p" : x)).join(" ");
-    all.forEach((el) => {
-      if (el.id) el.id += "-p";
-      ["for", "aria-controls", "aria-labelledby", "aria-describedby", "data-target"].forEach((a) => el.hasAttribute(a) && el.setAttribute(a, fix(el.getAttribute(a))));
+    const copies = [...document.querySelectorAll(slot.dataset.clone)].map((from) => {
+      const copy = from.cloneNode(true);
+      const all = [copy, ...copy.querySelectorAll("*")];
+      const ids = new Set(all.filter((el) => el.id).map((el) => el.id));
+      const fix = (v) => v.split(" ").map((x) => (ids.has(x) ? x + "-p" : x)).join(" ");
+      all.forEach((el) => {
+        if (el.id) el.id += "-p";
+        ["for", "aria-controls", "aria-labelledby", "aria-describedby", "data-target"].forEach((a) => el.hasAttribute(a) && el.setAttribute(a, fix(el.getAttribute(a))));
+      });
+      // Contact is a section down here, so its buttons scroll to it instead of opening the window, and the demo opens
+      // right in the card instead of in one
+      copy.querySelectorAll('.launch[data-app="contact"]').forEach((b) => { b.classList.remove("launch"); b.dataset.scroll = "contact"; });
+      copy.querySelectorAll('.launch[data-app="armyofone"]').forEach((b) => { b.classList.remove("launch"); b.dataset.inlineDemo = ""; b.setAttribute("aria-expanded", "false"); });
+      return copy;
     });
-    // Contact is a section down here, so its buttons scroll to it instead of opening the window, and the demo opens
-    // right in the card instead of in one
-    copy.querySelectorAll('.launch[data-app="contact"]').forEach((b) => { b.classList.remove("launch"); b.dataset.scroll = "contact"; });
-    copy.querySelectorAll('.launch[data-app="armyofone"]').forEach((b) => { b.classList.remove("launch"); b.dataset.inlineDemo = ""; b.setAttribute("aria-expanded", "false"); });
-    slot.replaceWith(copy);
+    slot.replaceWith(...copies);
   });
 
   const home        = document.getElementById("home");
@@ -724,10 +726,10 @@
   // the trailer shows its thumbnail and a play button up front, while YouTube's player loads hidden behind it once
   // the page is up. pressing play just reveals the player and tells it to start over postMessage, so the click is
   // instant instead of waiting on a megabyte of YouTube. clicking before it's ready builds one that autoplays
-  function ytFrame(id, query) {
+  function ytFrame(id, query, title) {
     const frame = document.createElement("iframe");
     frame.src = `${YT}/embed/${id}?${query}`;
-    frame.title = "ArmyOfOne demo video";
+    frame.title = title || "Demo video";
     frame.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
     frame.referrerPolicy = "strict-origin-when-cross-origin";
     return frame;
@@ -737,7 +739,7 @@
   function warmTrailers(only = trailers) {
     only.forEach((t) => {
       if (t.frame) return;
-      t.frame = ytFrame(t.btn.dataset.video, "enablejsapi=1&playsinline=1");
+      t.frame = ytFrame(t.btn.dataset.video, "enablejsapi=1&playsinline=1", t.btn.dataset.title);
       t.frame.classList.add("yt-behind");
       // invisible until play, so it stays out of the tab order and away from screen readers too
       t.frame.inert = true;
@@ -748,7 +750,7 @@
   trailers.forEach((t) => t.btn.addEventListener("click", () => {
     if (!t.ready) {
       t.frame?.remove();
-      const now = ytFrame(t.btn.dataset.video, "autoplay=1&playsinline=1&enablejsapi=1");
+      const now = ytFrame(t.btn.dataset.video, "autoplay=1&playsinline=1&enablejsapi=1", t.btn.dataset.title);
       t.btn.replaceWith(now);
       return now.focus();
     }
@@ -1042,15 +1044,14 @@
 
     // the page's featured card splits into the trailer and story on one side and the pitch on the other, so the two
     // columns run on their own instead of one waiting on the other's height
-    const feat = page.querySelector(".project--feature");
-    if (feat) {
+    page.querySelectorAll(".project--feature").forEach((feat) => {
       const main = Object.assign(document.createElement("div"), { className: "feature-main" });
       const side = Object.assign(document.createElement("div"), { className: "feature-side" });
       const pick = (sel) => feat.querySelector(":scope > " + sel);
       main.append(...[pick(".project-video"), pick(".project-blurb")].filter(Boolean));
       side.append(...[pick(".project-title"), pick("p:not([class])"), pick(".tags"), pick(".project-actions"), pick(".project-sub"), pick(".project-points")].filter(Boolean));
       feat.append(main, side);
-    }
+    });
     // the role reads as two lines in the narrow photo column, not one that strands its dot
     page.querySelectorAll(".profile-role").forEach((r) => { r.innerHTML = r.innerHTML.replace(" · ", "<br>"); });
 
