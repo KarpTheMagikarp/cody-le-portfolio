@@ -700,11 +700,11 @@ body { overflow: visible; background: var(--page-bg); }
   background: none; pointer-events: auto; cursor: var(--glove);
 }
 .walker .body, .shaymin .body { position: absolute; inset: 0; background: 0 0 / 200% 400% no-repeat; }
-/* the DS games' round shadow, a flat 4 cell tall oval stepped in pixels, tucked up under the feet so most of it's
-   behind the body and only the bottom edge shows. it's inside the walker, so the plants in front cover it too */
+/* the DS games' round shadow, a flat 4 cell tall oval stepped in pixels, a bit wider than the feet and tucked up
+   under them, so it's mostly behind the body and shows round the bottom like HGSS's. it's inside the walker, so the plants in front cover it too */
 .walker .shadow, .shaymin .shadow {
-  position: absolute; left: calc(var(--c) * var(--sl)); top: calc(var(--c) * (var(--sy) - 3));
-  width: calc(var(--c) * var(--sw)); height: calc(var(--c) * 4); background: rgba(8, 24, 26, 0.3); pointer-events: none;
+  position: absolute; left: calc(var(--c) * (var(--sl) - 2)); top: calc(var(--c) * (var(--sy) - 3));
+  width: calc(var(--c) * (var(--sw) + 4)); height: calc(var(--c) * 4); background: rgba(8, 24, 26, 0.3); pointer-events: none;
   clip-path: polygon(calc(var(--c) * 2) 0, calc(100% - var(--c) * 2) 0, calc(100% - var(--c) * 2) var(--c), 100% var(--c),
     100% calc(var(--c) * 3), calc(100% - var(--c) * 2) calc(var(--c) * 3), calc(100% - var(--c) * 2) 100%, calc(var(--c) * 2) 100%,
     calc(var(--c) * 2) calc(var(--c) * 3), 0 calc(var(--c) * 3), 0 var(--c), calc(var(--c) * 2) var(--c));
@@ -863,7 +863,6 @@ body { overflow: visible; background: var(--page-bg); }
 #contact { margin-right: calc(var(--room) - var(--lean) * 0.5); margin-left: auto; }
 /* a bit more air before Contact, it's the last stop */
 #about { margin-bottom: 190px; }
-#work.demo-wide { margin-left: auto; }
 .sect:not(.seen) { opacity: 0; transform: translateY(24px); }
 .sect-body { position: relative; }
 
@@ -908,10 +907,10 @@ body { overflow: visible; background: var(--page-bg); }
 #page .project--feature + .project--feature { margin-top: 22px; padding-top: 30px; border-top: 0; }
 #page .project-row { grid-template-columns: 220px 1fr; gap: 26px; }
 
-/* Try the live demo, down here: the card spreads into the empty space either side, the pitch slides into a column on
+/* Try the live demo, down here: the card alone spreads into the empty space either side, the pitch slides into a column on
    the left and the demo opens big on the right, right in the page */
-#work { transition: opacity 0.6s ease, transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1), max-width 0.5s cubic-bezier(0.2, 0.7, 0.2, 1); }
-#work.demo-wide { max-width: min(1680px, 100%); }
+#work { transition: opacity 0.6s ease, transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1); }
+#page .project--feature { transition: width 0.5s cubic-bezier(0.2, 0.7, 0.2, 1), margin-left 0.5s cubic-bezier(0.2, 0.7, 0.2, 1); }
 #page .demo-inline { display: none; overflow: hidden; }
 #page .project--feature.demo-open { grid-template-columns: 320px minmax(0, 1fr); }
 #page .demo-open .feature-side { grid-column: 1; }

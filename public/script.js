@@ -832,7 +832,9 @@
     // everything's in sprite pixels and scaled by how big a sprite pixel is drawn: 2px in the window, a route cell on
     // the page, where the pair run along the bottom of the route at the art's own size
     let u = 2;
-    const SPEED = 110;  // sprite px a second
+    // sprite px a second. on the page they're a lot bigger and right there, so they take it easier, and their frames
+    // slow down with them so nobody's feet slide
+    const SPEED = route ? 75 : 110, PACE = 110 / SPEED;
     const BEHIND = 52;  // how far back along the path Link runs
     const LANE = 55;    // a lane fits Link and his net's low swing
     const OFF = 35;     // far enough past an edge that Link's net is out of sight
@@ -884,7 +886,7 @@
     const SHEETS = new Map([[cucco, [13, 70, 16]], [chaser, [8, 110, 48]]]);
     function step(el, now) {
       const [count, ms, w] = SHEETS.get(el);
-      const i = calm() ? 0 : Math.floor(now / ms) % count;
+      const i = calm() ? 0 : Math.floor(now / (ms * PACE)) % count;
       if (el.dataset.f === `${i}|${u}`) return;
       el.dataset.f = `${i}|${u}`;
       el.firstElementChild.style.backgroundPosition = `${-i * w * u}px 0`;
@@ -1120,15 +1122,47 @@
       card.querySelector(".feature-main").append(inline);
     };
     ["pointerenter", "focus"].forEach((ev) => inlineBtn?.addEventListener(ev, () => lean || buildInline(), { once: true }));
+    // only this card spreads out, centred on the page. the section and everything else in it (Nexus, the rows) stay
+    // right where they were, so the route around them doesn't move
+    const widen = (open) => {
+      const box = card.parentElement.getBoundingClientRect(), w = Math.min(1680, page.clientWidth - 48);
+      const wide = open && w > box.width;
+      // auto doesn't animate, so it goes from and back to its real width in px, and lets go once it's home
+      card.style.maxWidth = "none";
+      card.style.width = card.offsetWidth + "px";
+      void card.offsetWidth;
+      card.style.width = (wide ? w : box.width) + "px";
+      card.style.marginLeft = wide ? (page.clientWidth - w) / 2 - (box.left - page.getBoundingClientRect().left) + "px" : "0px";
+      if (!wide) wait(520).then(() => { if (!card.classList.contains("demo-open")) card.style.maxWidth = card.style.width = card.style.marginLeft = ""; });
+      // whatever it spreads over fades out rather than getting cut off at the card's edge, and comes back when it closes
+      hush(false);
+      if (wide) wait(560).then(() => card.classList.contains("demo-open") && hush(true));
+    };
+    const hushed = new Map();
+    const hush = (on) => {
+      if (!on) {
+        hushed.forEach((fade) => { fade.reverse(); fade.finished.then(() => fade.cancel(), () => {}); });
+        hushed.clear();
+        return;
+      }
+      const r = card.getBoundingClientRect();
+      for (const el of page.querySelectorAll(".route-grass > *, .route-walk > .decor")) {
+        const q = el.getBoundingClientRect();
+        if (q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top) {
+          hushed.set(el, el.animate([{ opacity: 1 }, { opacity: 0, visibility: "hidden" }], { duration: calm() ? 0 : 300, fill: "both" }));
+        }
+      }
+    };
+    window.addEventListener("resize", () => card?.classList.contains("demo-open") && widen(true));
     const setInline = (open) => {
       buildInline();
       if (open && stack.includes("armyofone")) hideWindow("armyofone");
       inline.querySelector("iframe").inert = !open;
       const swap = () => {
         card.classList.toggle("demo-open", open);
-        document.getElementById("work").classList.toggle("demo-wide", open);
+        widen(open);
       };
-      // the card rearranges a lot (columns swap, the video goes, the section widens), so its lines duck out, the
+      // the card rearranges a lot (columns swap, the video goes, it widens), so its lines duck out, the
       // layout changes while nothing's showing, and they rise back in where they now belong, same as scrolling in
       if (calm()) swap();
       else {
@@ -1600,8 +1634,33 @@
     // nothing the grass cares about
     let plantedW = innerWidth;
     window.addEventListener("resize", () => { if (innerWidth !== plantedW) { plantedW = innerWidth; replantSoon(); } });
-    // the sections changing size (the demo opening, mostly) moves the gaps, and this waits out the widen animation
-    const sizes = new ResizeObserver(replantSoon);
+    // a card changing height (the demo opening, mostly) doesn't replant. everything just rides along with whatever's
+    // above it, so the grass, flowers and ponds stay put beside their cards instead of the whole route reshuffling.
+    // it's all worked out from where things were when they were planted, never from the last frame, so a demo
+    // opened and closed a hundred times still lands everything exactly back where it started
+    const anchors = () => [...page.querySelectorAll(".sect, .project--feature, .project-row, .about-card, .contact-grid > *, .page-foot")];
+    // by layout, not by what's on screen, since the sections rising in are still nudged down until they're reached
+    const bottomOf = (el) => {
+      let y = el.offsetHeight;
+      for (let at = el; at && at !== page; at = at.offsetParent) y += at.offsetTop;
+      return y - route.offsetTop;
+    };
+    let planted = [];
+    page.addEventListener("planted", () => {
+      planted = anchors().map((el) => [el, bottomOf(el)]).sort((p, q) => p[1] - q[1]);
+      for (const el of [...grassLayer.children, ...frontLayer.querySelectorAll(":scope > .decor")]) el.dataset.y = parseFloat(el.style.top);
+    });
+    function ride() {
+      if (!planted.length || document.readyState !== "complete") return replantSoon();
+      const now = new Map(planted.map(([el, b]) => [el, bottomOf(el) - b]));
+      // where something planted at y is now: moved as far as the bottom of the last thing above it
+      const at = (y) => y + planted.reduce((d, [el, b]) => (b <= y ? now.get(el) : d), 0);
+      for (const el of [...grassLayer.children, ...frontLayer.querySelectorAll(":scope > .decor")]) {
+        if (el.dataset.y) el.style.top = at(+el.dataset.y) + "px";
+      }
+      page.dispatchEvent(new CustomEvent("rode", { detail: at }));
+    }
+    const sizes = new ResizeObserver(ride);
     page.querySelectorAll(".sect").forEach((s) => sizes.observe(s));
     window.addEventListener("load", plant, { once: true });
     plant();
@@ -1983,6 +2042,19 @@
       if (had >= 0) walkers()[Math.min(had, walkers().length - 1)]?.focus({ preventScroll: true });
     }
     page.addEventListener("planted", spread);
+    // a card above grew or shrank: everyone keeps walking, just that much further down (or up) the page
+    page.addEventListener("rode", (e) => {
+      for (const el of walkLayer.querySelectorAll(":scope > .walker")) {
+        const w = crowd.get(el), p = w.path, moved = p.moved ?? 0, home = (p.across ? p.at : p.a) - moved;
+        const d = e.detail(home) - home - moved;
+        if (!d) continue;
+        p.moved = moved + d;
+        if (p.across) p.at += d; else { p.a += d; p.b += d; w.pos += d; if (w.to != null) w.to += d; }
+        p.t += d; p.bt += d;
+        w.drawn = "";
+        stand(w);
+      }
+    });
     spread();
 
     walkLayer.addEventListener("click", (e) => {
