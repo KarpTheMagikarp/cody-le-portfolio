@@ -1131,19 +1131,37 @@
       ["pointerenter", "focus"].forEach((ev) => inlineBtn.addEventListener(ev, () => lean || buildInline(), { once: true }));
       // only this card spreads out, centred on the page. the section and everything else in it stay right where
       // they were, so the route around them doesn't move. Nexus's nudge to the right lets go while it's wide
-      const widen = (open) => {
+      // the card's box morphs from one layout to the other in one move: width, height and where it sits all glide
+      // together while its insides are hidden, so nothing reflows on screen. the final height gets measured up front
+      // by laying it out at the final width for a moment, then it's put back where it started and let go
+      const BOX = 520;
+      const morph = (open) => {
         const box = card.parentElement.getBoundingClientRect(), w = Math.min(1680, page.clientWidth - 48);
-        const wide = open && w > box.width;
-        // auto doesn't animate, so it goes from and back to its real width in px, and lets go once it's home
-        card.style.maxWidth = "none";
-        card.style.width = card.offsetWidth + "px";
+        const wide = open && w > box.width, from = [card.offsetWidth, card.offsetHeight];
+        const width = wide ? w : box.width;
+        card.classList.toggle("demo-open", open);
+        card.style.transition = "none";
+        Object.assign(card.style, { maxWidth: "none", width: width + "px", height: "" });
+        const height = card.offsetHeight;
+        Object.assign(card.style, { width: from[0] + "px", height: from[1] + "px", overflow: "hidden" });
         void card.offsetWidth;
-        card.style.width = (wide ? w : box.width) + "px";
-        card.style.marginLeft = wide ? (page.clientWidth - w) / 2 - (box.left - page.getBoundingClientRect().left) + "px" : "0px";
-        card.style.left = wide ? "0px" : "";
-        if (!wide) wait(520).then(() => { if (!card.classList.contains("demo-open")) card.style.maxWidth = card.style.width = card.style.marginLeft = ""; });
+        card.style.transition = "";
+        Object.assign(card.style, { width: width + "px", height: height + "px", left: wide ? "0px" : "",
+          marginLeft: wide ? (page.clientWidth - w) / 2 - (box.left - page.getBoundingClientRect().left) + "px" : "0px" });
+        return wait(BOX).then(() => {
+          Object.assign(card.style, { height: "", overflow: "" });
+          if (!card.classList.contains("demo-open")) Object.assign(card.style, { maxWidth: "", width: "", marginLeft: "" });
+        });
       };
-      window.addEventListener("resize", () => card.classList.contains("demo-open") && widen(true));
+      // a resize while it's open just snaps it to the new size, nobody's watching it glide then
+      window.addEventListener("resize", () => {
+        if (!card.classList.contains("demo-open")) return;
+        const box = card.parentElement.getBoundingClientRect(), w = Math.min(1680, page.clientWidth - 48);
+        card.style.transition = "none";
+        Object.assign(card.style, { width: Math.max(w, box.width) + "px", marginLeft: w > box.width ? (page.clientWidth - w) / 2 - (box.left - page.getBoundingClientRect().left) + "px" : "0px" });
+        void card.offsetWidth;
+        card.style.transition = "";
+      });
       const setInline = (open) => {
         buildInline();
         if (open) {
@@ -1151,22 +1169,20 @@
           if (stack.includes(app)) hideWindow(app);
         }
         inline.querySelector("iframe").inert = !open;
-        const swap = () => {
+        const lines = () => [...card.querySelectorAll(":scope > .feature-side > *, :scope > .feature-main > *")].filter((el) => el.offsetParent);
+        if (calm()) {
           card.classList.toggle("demo-open", open);
-          widen(open);
-        };
-        // the card rearranges a lot (columns swap, the video goes, it widens), so its lines duck out, the
-        // layout changes while nothing's showing, and they rise back in where they now belong, same as scrolling in
-        if (calm()) swap();
-        else {
-          const lines = () => [...card.querySelectorAll(":scope > .feature-side > *, :scope > .feature-main > *")].filter((el) => el.offsetParent);
+          morph(open);
+        } else {
+          // lines duck out, the box glides to its new shape with nothing inside it, then they rise back in where they
+          // now belong, same as scrolling in
           card.dataset.morphing = "";
           Promise.all(lines().map((el, k) => el.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-10px)" }],
-            { duration: 180, delay: k * 20, easing: "ease-in", fill: "forwards" }).finished)).then(() => {
+            { duration: 160, delay: k * 14, easing: "ease-in", fill: "forwards" }).finished)).then(async () => {
+            await morph(open);
             card.getAnimations({ subtree: true }).forEach((a) => a instanceof CSSAnimation || a.cancel());
-            swap();
-            lines().forEach((el, k) => el.animate([{ opacity: 0, transform: "translateY(18px)" }, { opacity: 1, transform: "none" }],
-              { duration: 600, delay: 120 + k * 60, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)", fill: "backwards" }));
+            lines().forEach((el, k) => el.animate([{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "none" }],
+              { duration: 520, delay: k * 45, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)", fill: "backwards" }));
             delete card.dataset.morphing;
           });
         }
@@ -1174,7 +1190,7 @@
         inlineBtn.setAttribute("aria-expanded", String(open));
         // once the card's done widening, bring the whole thing into view
         // centred if it fits, otherwise its top just under the section bar, so the demo never starts behind it
-        if (open) wait(640).then(() => {
+        if (open) wait(calm() ? 0 : 160 + BOX).then(() => {
           const r = card.getBoundingClientRect(), room = innerHeight - 80;
           const top = r.height <= room ? r.top + r.height / 2 - innerHeight / 2 : r.top - 72;
           window.scrollBy({ top, behavior: calm() ? "auto" : "smooth" });
@@ -1258,6 +1274,12 @@
       const pw = 32 * c, ph = 30 * c, pad = 2 * c, edge = (W - Math.min(1060, W - 48)) / 2;
       // go by where the sections really are, since the work one gets a lot wider while the demo's open
       const blocks = [...page.querySelectorAll(".sect")].map((s) => ({ t: s.offsetTop - off, b: s.offsetTop - off + s.offsetHeight, l: s.offsetLeft, r: s.offsetLeft + s.offsetWidth }));
+      // and the cards themselves, since Nexus's nudge to the right pokes out past its section's box
+      const pr = page.getBoundingClientRect();
+      for (const el of page.querySelectorAll("#page .project--feature, #page .project-row, #page .about-card, #page .contact-grid > *")) {
+        const q = el.getBoundingClientRect();
+        if (q.width) blocks.push({ t: q.top - pr.top - off, b: q.bottom - pr.top - off, l: q.left - pr.left, r: q.right - pr.left });
+      }
       let seed = 1301;
       const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
       blocks.push(...meadow(c, off, rand));
@@ -1398,6 +1420,8 @@
       ground(s.el, s.front, y + b, s.c);
       const [sl, sw, sy] = STANCE[s.forme];
       s.shadow.style.setProperty("--sl", sl); s.shadow.style.setProperty("--sw", sw); s.shadow.style.setProperty("--sy", sy);
+      // only her pixels and her shadow take a click, not the whole 32 cell frame, or she'd steal the flowers around her
+      s.el.style.clipPath = `inset(${t * s.c}px ${(32 - Math.max(r, sl + sw + 2)) * s.c}px ${(32 - Math.max(b, sy + 2)) * s.c}px ${Math.min(l, sl - 2) * s.c}px)`;
       pose(s);
     }
     // she turns to you, hops, and the Triforce ripples out from her feet. when the theme's flipped she also blinks
@@ -1701,7 +1725,8 @@
       const f = e.target.closest(".decor .fl, .decor .tuft");
       if (!f || f.getAnimations().length) return;
       const c = cellPx(), both = [f, twin(f)].filter(Boolean);
-      if (f.matches(".tuft")) return rustle(both, c, calm() ? 0 : 520);
+      // the grass out along the route is tall grass too, so it turns something up like a patch does
+      if (f.matches(".tuft")) return out < 2 ? tuftEncounter(f, both, c) : rustle(both, c, calm() ? 0 : 520);
       both.forEach((el) => el.animate([0, -2, -3, -2, 0].map((k) => ({ transform: `translateY(${k * c}px)` })), { duration: calm() ? 0 : 320, easing: "steps(4)" }));
     });
     grassLayer.addEventListener("click", async (e) => {
@@ -1859,6 +1884,52 @@
       hide(patch);
     }
 
+    // an encounter out of one of the route's grass tufts. same pick, rustle, hop and cry as a patch, standing in the
+    // gap behind the tuft you clicked with its feet 5 cells into it, so that tuft and anything in front covers them
+    async function tuftEncounter(tuft, both, c) {
+      out++;
+      const box = tuft.parentElement, fast = calm();
+      let name;
+      do name = MONS[Math.floor(Math.random() * MONS.length)]; while (name === last);
+      last = name;
+      const shiny = Math.random() < SHINY;
+      const clip = document.createElement("span"), mon = document.createElement("img"), spark = document.createElement("span");
+      clip.className = "peek";
+      spark.className = "sparkle";
+      mon.alt = "";
+      mon.src = `assets/mons/${name}${shiny ? "-shiny" : ""}.png`;
+      const ready = mon.decode().catch(() => {});
+      try {
+        await rustle(both, c, fast ? 0 : 480);
+        await ready;
+        if (!box.isConnected) return;
+        const w = mon.naturalWidth, h = mon.naturalHeight;
+        const tx = Math.round(parseFloat(tuft.style.left) / c), ty = Math.round(parseFloat(tuft.style.top) / c);
+        // the clip runs 20 cells past the box both ways so a wide one never gets its sides cut, and ends at its feet
+        Object.assign(clip.style, { left: -20 * c + "px", right: -20 * c + "px", top: (ty + 5 - 48) * c + "px", height: 48 * c + "px" });
+        Object.assign(mon.style, { width: w * c + "px", height: h * c + "px", left: (20 + tx + 8 - Math.floor(w / 2)) * c + "px" });
+        clip.append(mon);
+        box.insertBefore(clip, tuft);
+        box.append(spark);
+        said.textContent = `A wild ${shiny ? "shiny " : ""}${title(name)} appeared!`;
+        if (sfxOn) Object.assign(new Audio(`assets/cries/${name}.mp3`), { volume: CRY }).play().catch(() => {});
+        // the sprites face left, so on the left half of the route they turn round to face the page
+        const r = box.getBoundingClientRect(), flip = r.left + r.width / 2 < page.clientWidth / 2 ? -1 : 1;
+        const at = (y) => ({ transform: `translateY(${y}) scaleX(${flip})` });
+        const hop = -2 * c + "px";
+        mon.style.visibility = "visible";
+        await mon.animate([at(GONE), at("0px")], { duration: fast ? 0 : 360, easing: "steps(6)", fill: "forwards" }).finished;
+        if (!fast) await mon.animate([at("0px"), at(hop), at("0px"), at(hop), at("0px")], { duration: 520, easing: "steps(8)" }).finished;
+        if (shiny) sparkleAt(box, tx + 8 - Math.floor(w / 2) + w / 2, ty + 5 - h / 2, c, fast);
+        await new Promise((res) => setTimeout(res, 1500));
+        await mon.animate([at("0px"), at(GONE)], { duration: fast ? 0 : 320, easing: "steps(6)", fill: "forwards" }).finished;
+      } finally {
+        clip.remove();
+        spark.remove();
+        out--;
+      }
+    }
+
     // a few Pokémon wander the open ground between and beside the cards, each on a path of its own so they never walk
     // into each other or the grass. click one and it stops, turns to you, does the happy face from HGSS and cries, then
     // carries on. the sheets are HGSS overworlds: 32 cell frames, feet on row 28, and this is how tall each one stands
@@ -1918,9 +1989,14 @@
         const cuts = spots.filter((s) => s.t < feet && s.b > ceil).map((s) => [s.l - half, s.r + half]);
         for (const [a, b] of free(half, W - half, cuts)) found.push({ across: true, at: feet, a, b, room, t: ceil, bt: feet, l: a - half, r: b + half });
       });
+      // the column the Triforce sits in is Shaymin's, nobody walks up and down it. whoever'd go there takes the
+      // open ground on the other side of the section instead
+      const tri = grassLayer.querySelector(".triforce");
+      const shaymins = tri ? { l: tri.offsetLeft - half, r: tri.offsetLeft + tri.offsetWidth + half } : null;
       for (const s of cards) for (const [gl, gr] of [[0, s.l], [s.r, W]]) {
         if (gr - gl < 36 * c) continue;
         const x = Math.round((gl + gr) / 2 / c) * c;
+        if (shaymins && x > shaymins.l && x < shaymins.r) continue;
         const cuts = [...cards, ...spots].filter((o) => o.l < x + half && o.r > x - half).map((o) => [o.t, o.b + 29 * c]);
         const run = free(cards[0].t + 29 * c, floor, cuts).filter(([a, b]) => b - a >= 40 * c && a < s.b && b > s.t)
           .sort(([a, b], [p, q]) => q - p - (b - a))[0];
