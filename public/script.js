@@ -1679,11 +1679,11 @@
       // where something planted at y is now: moved as far as the bottom of the last thing above it
       const at = (y) => y + planted.reduce((d, [el, b]) => (b <= y ? now.get(el) : d), 0);
       const c = cellPx();
-      for (const el of [...grassLayer.children, ...frontLayer.querySelectorAll(":scope > .decor")]) {
+      for (const el of [...grassLayer.children, ...frontLayer.querySelectorAll(":scope > .decor, :scope > [data-up]")]) {
         if (!el.dataset.y) continue;
         el.style.top = at(+el.dataset.y) + "px";
         // a clump that moved but kept its old depth would draw over whoever's walking under it
-        for (const k of el.querySelectorAll(":scope > [data-g]")) ground(k, el, +k.dataset.g, c);
+        for (const k of el.querySelectorAll(":scope > [data-g]:not([data-up])")) ground(k, el, +k.dataset.g, c);
       }
       page.dispatchEvent(new CustomEvent("rode", { detail: at }));
     }
@@ -1730,19 +1730,40 @@
     const twin = (el) => twins.get(el);
     grassLayer.addEventListener("click", (e) => {
       const f = e.target.closest(".decor .fl, .decor .tuft");
-      if (!f || f.getAnimations().length) return;
+      if (!f || f.getAnimations().length || f.dataset.busy) return;
       const c = cellPx(), both = [f, twin(f)].filter(Boolean);
       // the grass out along the route is tall grass too, so it turns something up like a patch does
       if (f.matches(".tuft")) return out < 2 ? tuftEncounter(f, both, c) : rustle(both, c, calm() ? 0 : 520);
       both.forEach((el) => el.animate([0, -2, -3, -2, 0].map((k) => ({ transform: `translateY(${k * c}px)` })), { duration: calm() ? 0 : 320, easing: "steps(4)" }));
     });
+    // the grass layer sits under the walkers and the plants' front pieces, so for as long as something's out the patch
+    // or pond moves up over all of them. its own grass still covers it, that's inside the patch. a marker holds its
+    // place, and if a replant cleared the marker out the patch it belonged to is gone too
+    const UP = 100000;
+    function bringUp(patch) {
+      const mark = document.createComment(""), focused = document.activeElement === patch;
+      patch.replaceWith(mark);
+      Object.assign(patch.style, { zIndex: UP });
+      patch.dataset.up = "";
+      frontLayer.append(patch);
+      if (focused) patch.focus({ preventScroll: true });
+      return () => {
+        const focused = document.activeElement === patch;
+        patch.style.zIndex = "";
+        delete patch.dataset.up;
+        if (!mark.isConnected) return patch.remove();
+        mark.replaceWith(patch);
+        if (focused) patch.focus({ preventScroll: true });
+      };
+    }
     grassLayer.addEventListener("click", async (e) => {
       const patch = e.target.closest(".tallgrass, .pond");
       if (!patch || patch.dataset.busy) return;
       patch.dataset.busy = "1";
       const room = out < 2;
       if (room) out++;
-      try { await (patch.matches(".pond") ? fish(patch, room, e) : encounter(patch, room, e)); } finally { if (room) out--; delete patch.dataset.busy; }
+      const back = room && bringUp(patch);
+      try { await (patch.matches(".pond") ? fish(patch, room, e) : encounter(patch, room, e)); } finally { back?.(); if (room) out--; delete patch.dataset.busy; }
     });
 
     // mostly it's a Magikarp, which flops up out of the water twice, Splash and all, and drops back in. the rest of
@@ -1893,31 +1914,70 @@
 
     // an encounter out of one of the route's grass tufts. same pick, rustle, hop and cry as a patch, standing in the
     // gap behind the tuft you clicked with its feet 5 cells into it, so that tuft and anything in front covers them
+    // a tuft by a card has less room than a patch, which is only ever planted where the widest sprite fits. this is
+    // how far across (in cells) it has to stand to clear the cards, still somewhere along its own row of grass, or
+    // null if it can't
+    const CARDS = ":is(.project--feature, .project-row, .pixel-card, .sect-bar, .list-head, .see-more, .contact-links, .to-desktop)";
+    function clearOf(box, tuft, w, h, c) {
+      const b = box.getBoundingClientRect(), tx = parseFloat(tuft.style.left) / c, ty = parseFloat(tuft.style.top) / c;
+      const top = b.top + (ty + 5 - h) * c, bottom = b.top + (ty + 5) * c, mid = tx + 8;
+      const row = [...box.querySelectorAll(":scope > .tuft")].filter((t) => t.style.top === tuft.style.top).map((t) => parseFloat(t.style.left) / c);
+      let lo = -Infinity, hi = Infinity;
+      for (const el of page.querySelectorAll(CARDS)) {
+        const r = el.getBoundingClientRect();
+        if (!r.width || r.bottom <= top || r.top >= bottom) continue;
+        const l = (r.left - b.left) / c, rr = (r.right - b.left) / c;
+        if (rr <= mid) lo = Math.max(lo, rr); else if (l >= mid) hi = Math.min(hi, l); else return null;
+      }
+      const from = Math.max(lo + w / 2 + 1, Math.min(...row) + 4), to = Math.min(hi - w / 2 - 1, Math.max(...row) + 12);
+      return from > to ? null : Math.round(Math.min(Math.max(mid, from), to) - mid);
+    }
     async function tuftEncounter(tuft, both, c) {
       out++;
+      // one at a time out of any one tuft, or a double click had two stood on top of each other
+      tuft.dataset.busy = "1";
       const box = tuft.parentElement, fast = calm();
-      let name;
-      do name = MONS[Math.floor(Math.random() * MONS.length)]; while (name === last);
-      last = name;
+      let name, row = [];
       const shiny = Math.random() < SHINY;
       const clip = document.createElement("span"), mon = document.createElement("img"), spark = document.createElement("span");
       clip.className = "peek";
       spark.className = "sparkle";
       mon.alt = "";
-      mon.src = `assets/mons/${name}${shiny ? "-shiny" : ""}.png`;
-      const ready = mon.decode().catch(() => {});
+      const pick = () => {
+        do name = MONS[Math.floor(Math.random() * MONS.length)]; while (name === last);
+        mon.src = `assets/mons/${name}${shiny ? "-shiny" : ""}.png`;
+        return mon.decode().catch(() => {});
+      };
+      const ready = pick();
       try {
         await rustle(both, c, fast ? 0 : 480);
         await ready;
         if (!box.isConnected) return;
+        // too wide to clear the card next to it even sidestepping, so something else comes out instead
+        let dx = clearOf(box, tuft, mon.naturalWidth, mon.naturalHeight, c);
+        for (let tries = 0; dx === null && tries < 8; tries++) {
+          await pick();
+          dx = clearOf(box, tuft, mon.naturalWidth, mon.naturalHeight, c);
+        }
+        dx ??= 0;
+        last = name;
         const w = mon.naturalWidth, h = mon.naturalHeight;
-        const tx = Math.round(parseFloat(tuft.style.left) / c), ty = Math.round(parseFloat(tuft.style.top) / c);
+        const tx = Math.round(parseFloat(tuft.style.left) / c) + dx, ty = Math.round(parseFloat(tuft.style.top) / c);
         // the clip runs 20 cells past the box both ways so a wide one never gets its sides cut, and ends at its feet
         Object.assign(clip.style, { left: -20 * c + "px", right: -20 * c + "px", top: (ty + 5 - 48) * c + "px", height: 48 * c + "px" });
         Object.assign(mon.style, { width: w * c + "px", height: h * c + "px", left: (20 + tx + 8 - Math.floor(w / 2)) * c + "px" });
         clip.append(mon);
-        box.insertBefore(clip, tuft);
-        box.append(spark);
+        // whatever comes out of the grass is on top of everything but the grass it came out of. down in the grass layer
+        // every plant further up the route drew over its head. its row draws in full on top so its feet stay buried
+        const fore = twin(tuft), front = fore?.parentElement ?? box;
+        clip.style.zIndex = UP;
+        if (fore) {
+          row = [...front.querySelectorAll(":scope > .tuft")].filter((t) => t.style.top === fore.style.top);
+          for (const t of row) Object.assign(t.style, { clipPath: "none", zIndex: UP + 1 }), t.dataset.up = "";
+        }
+        front.insertBefore(clip, fore ?? tuft);
+        spark.style.zIndex = UP + 2;
+        front.append(spark);
         said.textContent = `A wild ${shiny ? "shiny " : ""}${title(name)} appeared!`;
         if (sfxOn) Object.assign(new Audio(`assets/cries/${name}.mp3`), { volume: CRY }).play().catch(() => {});
         // the sprites face left, so on the left half of the route they turn round to face the page
@@ -1927,12 +1987,18 @@
         mon.style.visibility = "visible";
         await mon.animate([at(GONE), at("0px")], { duration: fast ? 0 : 360, easing: "steps(6)", fill: "forwards" }).finished;
         if (!fast) await mon.animate([at("0px"), at(hop), at("0px"), at(hop), at("0px")], { duration: 520, easing: "steps(8)" }).finished;
-        if (shiny) sparkleAt(box, tx + 8 - Math.floor(w / 2) + w / 2, ty + 5 - h / 2, c, fast);
+        if (shiny) sparkleAt(spark.parentElement, tx + 8 - Math.floor(w / 2) + w / 2, ty + 5 - h / 2, c, fast);
         await new Promise((res) => setTimeout(res, 1500));
         await mon.animate([at("0px"), at(GONE)], { duration: fast ? 0 : 320, easing: "steps(6)", fill: "forwards" }).finished;
       } finally {
         clip.remove();
         spark.remove();
+        for (const t of row) {
+          t.style.clipPath = "";
+          delete t.dataset.up;
+          ground(t, t.parentElement, +t.dataset.g, cellPx());
+        }
+        delete tuft.dataset.busy;
         out--;
       }
     }
