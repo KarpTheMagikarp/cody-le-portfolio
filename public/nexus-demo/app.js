@@ -121,7 +121,8 @@
   let anchor = null, filterText = "";
   const scope = $("scope"), force = $("force"), freeze = $("freeze"), commitBtn = $("commit");
 
-  const feedback = (text, color) => { $("feedback").innerHTML = color ? `<span style="color:${color}">${text}</span>` : text; };
+  // colors go on through the style object, the site's CSP won't let a style="" attribute through innerHTML
+  const feedback = (text, color) => { const el = $("feedback"); el.innerHTML = text; el.style.color = color || ""; };
   const status = (text) => { $("status").textContent = text; };
 
   function statusText(it) {
@@ -214,7 +215,8 @@
       head.className = "nx-row group";
       head.dataset.section = s.key;
       const c = s.warn ? COLOR.warn : "";
-      head.innerHTML = `<span style="color:${c}"><span class="tw">${open ? "▼" : "▶"}</span></span><span></span><span></span><span></span>`;
+      head.innerHTML = `<span><span class="tw">${open ? "▼" : "▶"}</span></span><span></span><span></span><span></span>`;
+      head.firstChild.style.color = c;
       head.firstChild.append(s.title);
       if (s.tip) head.title = s.tip;
       if (s.stray && open) {
@@ -481,14 +483,22 @@
   const checkedStrays = () => strays.filter((s) => s.checked);
   function refreshPurge() {
     const red = COLOR.purge, gold = COLOR.warn;
-    if (bypass.checked) $("purgeDate").innerHTML = `<span style="color:${red};font-weight:700">Affecting ALL files, including today's archives</span>`;
+    const span = (text, color, bold) => {
+      const el = document.createElement("span");
+      el.textContent = text;
+      el.style.color = color;
+      if (bold) el.style.fontWeight = 700;
+      return el;
+    };
+    if (bypass.checked) $("purgeDate").replaceChildren(span("Affecting ALL files, including today's archives", red, true));
     else {
       const c = cutoff();
-      $("purgeDate").innerHTML = `<span style="color:${red}">Affecting files quarantined on or before:</span> <span style="color:${gold};font-weight:700">${c.toLocaleString("en-US", { month: "short" })} ${c.getDate()}, ${c.getFullYear()}</span>`;
+      $("purgeDate").replaceChildren(span("Affecting files quarantined on or before:", red), " ",
+        span(`${c.toLocaleString("en-US", { month: "short" })} ${c.getDate()}, ${c.getFullYear()}`, gold, true));
     }
     const n = eligible().length;
     $("purgeStatus").hidden = !n;
-    $("purgeStatus").innerHTML = `<span style="color:${red};font-weight:700">${n} folder(s) will be PERMANENTLY DELETED</span>`;
+    $("purgeStatus").replaceChildren(span(`${n} folder(s) will be PERMANENTLY DELETED`, red, true));
     const cand = checkedStrays().length;
     purgeBtn.textContent = cand && n ? `Purge ${cand} Selected + Old Backups` : cand ? `Purge ${cand} Selected Folder${cand !== 1 ? "s" : ""}` : "Purge Old Backups";
     const can = (n || cand) && confirmBox.checked;
