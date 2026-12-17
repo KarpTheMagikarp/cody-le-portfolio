@@ -1500,6 +1500,10 @@
     const HEIGHT = { magikarp: 21, pikachu: 18, eevee: 16, psyduck: 18, chikorita: 18, cyndaquil: 19, totodile: 17,
       togepi: 16, marill: 14, wooper: 14, mudkip: 16, piplup: 16 };
     const LEGENDS = { mew: 26, celebi: 19, jirachi: 19, suicune: 28 };
+    // where the middle of each one's head is, in cells across its 32 cell frame, facing you. the sheets aren't drawn
+    // dead centre (most sit a cell or two left), so the bubble's tail goes off this and not the frame
+    const HEAD = { magikarp: 17, pikachu: 15, eevee: 14.5, psyduck: 14.5, chikorita: 16.5, cyndaquil: 15, totodile: 15,
+      togepi: 15, marill: 17, wooper: 15, mudkip: 14.5, piplup: 14.5, mew: 14, celebi: 15, jirachi: 14.5, suicune: 13.5 };
     Object.assign(HEIGHT, LEGENDS);
     // the lineup they get handed paths in, set once a visit so a resize doesn't swap everyone out. Magikarp's always
     // first, and about one visit in six a legendary's wandering about too
@@ -1563,7 +1567,8 @@
     // just over its head, a cell to the right of centre like the game's
     const bubbleOver = (w) => {
       const c = cellPx();
-      w.bubble.style.transform = `translate(${w.x + 9 * c}px, ${w.y + (29 - HEIGHT[w.name] - 17) * c}px)`;
+      // the tail's the bubble's 8th column, so that column goes over the head, snapped to a whole cell
+      w.bubble.style.transform = `translate(${w.x + Math.round((HEAD[w.name] ?? 16) - 7.5) * c}px, ${w.y + (29 - HEIGHT[w.name] - 17) * c}px)`;
     };
 
     function wander(w) {
