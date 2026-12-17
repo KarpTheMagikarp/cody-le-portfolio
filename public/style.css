@@ -811,7 +811,7 @@ body { overflow: visible; background: var(--page-bg); }
 #page .sect > .sect-body, #page .sect-body > .contact-grid { pointer-events: none; }
 /* the footer's the same, Link and the cucco run through it but only the way back up is a button */
 #page .page-foot { pointer-events: none; }
-#page .page-foot .to-desktop { pointer-events: auto; }
+#page .page-foot .to-desktop { pointer-events: auto; box-shadow: var(--chip-shadow); }
 #page #work .sect-body { position: relative; }
 
 /* Nexus gets the pink off its thumbnail for its title */
@@ -839,11 +839,15 @@ body { overflow: visible; background: var(--page-bg); }
 :root.dark .route::after { --gx: 0.2; --gy: 0.1; }
 /* below the desktop it's a plain, readable site on top of the route. the playful window stuff stays up there */
 #page {
-  --card: rgba(252, 248, 240, 0.95); --card-edge: rgba(60, 40, 20, 0.14); --card-shadow: 0 18px 40px rgba(20, 50, 40, 0.22);
+  /* cards cast the flat, hard edged shadow HGSS buildings do, down and to the right on whole cells, the same tint as
+     the Pokémon's shadows so the whole route reads as lit by one sun */
+  --card: rgba(252, 248, 240, 0.95); --card-edge: rgba(60, 40, 20, 0.14);
+  --shade: rgba(8, 24, 26, 0.24); --card-shadow: calc(var(--c) * 3) calc(var(--c) * 2) 0 var(--shade);
+  --chip-shadow: calc(var(--c) * 2) calc(var(--c) * 1.5) 0 var(--shade);
   --muted: rgba(29, 27, 22, 0.62); --frame: url("assets/ui/frame-day.svg");
 }
 :root.dark #page {
-  --card: rgba(13, 21, 38, 0.93); --card-edge: rgba(160, 190, 255, 0.16); --card-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+  --card: rgba(13, 21, 38, 0.93); --card-edge: rgba(160, 190, 255, 0.16); --shade: rgba(0, 8, 14, 0.36);
   --muted: rgba(232, 240, 255, 0.6); --frame: url("assets/ui/frame-night.svg");
 }
 /* corners are pixel steps instead of curves, so the UI is drawn on the same grid idea as the art under it. the boxes
@@ -880,7 +884,7 @@ body { overflow: visible; background: var(--page-bg); }
 /* titles sit right on the grass in a chip of their own */
 .sect-bar {
   display: inline-flex; align-items: baseline; margin: 0 0 22px; padding: 12px 24px 13px;
-  box-shadow: var(--card-shadow);
+  box-shadow: var(--chip-shadow);
 }
 .sect-bar h2 { font-size: 30px; letter-spacing: 0.03em; }
 
@@ -895,7 +899,7 @@ body { overflow: visible; background: var(--page-bg); }
 }
 /* little labels on the grass between cards */
 #page :is(.list-head, .see-more) {
-  display: inline-block; margin: 0 0 14px; padding: 6px 14px; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15);
+  display: inline-block; margin: 0 0 14px; padding: 6px 14px; box-shadow: var(--chip-shadow);
 }
 #page .list-head:not(.list-head--first) { margin-top: 34px; }
 #page .see-more { margin-top: 18px; }

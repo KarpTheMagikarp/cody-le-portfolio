@@ -1561,7 +1561,9 @@
 
     // the rest of the route: a bit of something every so often down both sides, flowers or grass or both together
     function decorate(c, W, top, bottom, blocks, rand) {
-      const taken = [...grassLayer.children].map((p) => ({ l: p.offsetLeft - 4 * c, r: p.offsetLeft + p.offsetWidth + 4 * c, t: p.offsetTop - 4 * c, b: p.offsetTop + p.offsetHeight + 4 * c }));
+      // a pond keeps the air over it clear too, its Magikarp jumps about 50 cells up and nothing should be in the way
+      const taken = [...grassLayer.children].map((p) => ({ l: p.offsetLeft - 4 * c, r: p.offsetLeft + p.offsetWidth + 4 * c,
+        t: p.offsetTop - (p.matches(".pond") ? 54 : 4) * c, b: p.offsetTop + p.offsetHeight + 4 * c }));
       let lastPosy = -1;
       for (let y = top + 20 * c * rand(); y < bottom; y += 30 * c + rand() * 28 * c) {
         for (const left of rand() < 0.5 ? [true, false] : [false, true]) {
