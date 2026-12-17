@@ -814,6 +814,8 @@ body { overflow: visible; background: var(--page-bg); }
 #page .project--nexus .feature-side { grid-column: 1; grid-row: 1; }
 #page .project--nexus .feature-main { grid-column: 2; grid-row: 1; }
 #page .project--nexus .nx-stage { margin-top: 0; }
+/* real grass between the two cards, for the garden path and so they stop crowding each other */
+#page .project--feature + .project--feature.project--nexus { margin-top: calc(var(--c) * 40); }
 /* the room's sized in cells, not a percentage, so the meadow gets a few whole flowers at any pixel scale */
 @media (min-width: 1101px) { #page .project--feature.project--nexus { margin-left: calc(var(--c) * 40); } }
 
