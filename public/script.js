@@ -1304,6 +1304,90 @@
       [[3], [2, 4], [1, 5], [0, 2, 4, 6]],
     ];
     const piece = (tri, row, u) => row < tri.length / 2 ? RED : u < tri[tri.length - 1].at(-1) / 2 ? BLUE : GREEN;
+    // Shaymin, standing in the hole in the middle of the Triforce. Sky Forme while it's day, and back to Land Forme
+    // at night like in the games. she never wanders off, just looks around every so often. same 32 cell HGSS frames
+    // as the walkers, but she isn't one, so a reshuffle of the walkers leaves her be
+    const LOOK = { up: [0, 0], down: [0, 2], left: [1, 0], right: [1, 2] };
+    const STANCE = { land: [9, 14, 29], sky: [10, 12, 30] };
+    const forme = () => (root.classList.contains("dark") ? "land" : "sky");
+    const nap = (ms) => new Promise((r) => setTimeout(r, ms));
+    let shay = null;
+    function shaymin(field, front, tri, c) {
+      ["land", "sky"].forEach((f) => { new Image().src = `assets/walkers/shaymin-${f}.png`; });
+      const el = document.createElement("button"), shadow = document.createElement("span"), body = document.createElement("span");
+      el.type = "button";
+      el.className = "shaymin";
+      el.setAttribute("aria-label", "Shaymin");
+      shadow.className = "shadow";
+      body.className = "body";
+      el.append(shadow, body);
+      // the middle of the upside down triangle, feet on the row between the bottom two rows of flowers so the
+      // front row covers them and the one behind doesn't
+      const mid = tri.at(-1).at(-1) * 4 + 8, feet = (tri.length - 2) * 12 + 9;
+      Object.assign(el.style, { left: (mid - 16) * c + "px", top: (feet - 29) * c + "px" });
+      ground(el, front, feet, c);
+      front.append(el);
+      shay = { el, body, shadow, field, dir: "down", step: 0, busy: false };
+      dress(shay);
+
+      // Sky Forme's flying, so her wings never stop. Land Forme only shuffles her feet when she turns
+      const flap = setInterval(() => {
+        if (!el.isConnected) return clearInterval(flap);
+        if (shay.forme === "sky" && !calm()) { shay.step ^= 1; pose(shay); }
+      }, 280);
+      const idle = async () => {
+        if (!el.isConnected) return;
+        if (!shay.busy) {
+          shay.dir = shay.dir === "down" ? ["left", "right", "left", "right", "up"][Math.floor(Math.random() * 5)] : "down";
+          if (shay.forme === "land" && !calm()) for (const st of [1, 0]) { shay.step = st; pose(shay); await nap(140); }
+          pose(shay);
+        }
+        setTimeout(idle, shay.dir === "down" ? 2500 + Math.random() * 4000 : 700 + Math.random() * 900);
+      };
+      setTimeout(idle, 1500 + Math.random() * 3000);
+      el.addEventListener("click", () => morph(shay, false));
+    }
+    function pose(s) {
+      const [col, row] = LOOK[s.dir];
+      s.body.style.backgroundPosition = `${col * 100}% ${(row + s.step) / 3 * 100}%`;
+    }
+    function dress(s) {
+      s.forme = forme();
+      s.body.style.backgroundImage = `url("assets/walkers/shaymin-${s.forme}.png")`;
+      const [sl, sw, sy] = STANCE[s.forme];
+      s.shadow.style.setProperty("--sl", sl); s.shadow.style.setProperty("--sw", sw); s.shadow.style.setProperty("--sy", sy);
+      pose(s);
+    }
+    // she turns to you, hops, and the Triforce ripples out from her feet. when the theme's flipped she also blinks
+    // white a few times like a form change in battle and comes down as the other forme
+    async function morph(s, change) {
+      if (s.busy) return;
+      s.busy = true;
+      Object.assign(s, { dir: "down", step: 0 });
+      pose(s);
+      if (calm()) { if (change) dress(s); s.busy = false; return; }
+      const c = cellPx(), at = s.el.getBoundingClientRect(), mx = at.left + at.width / 2, my = at.top + at.height * 0.8;
+      const hop = [0, -2, -3, -2, 0].map((k) => ({ transform: `translateY(${k * c}px)` }));
+      s.el.animate(hop, { duration: 320, easing: "steps(4)" });
+      for (const f of s.field.querySelectorAll(".fl")) {
+        const q = f.getBoundingClientRect(), d = Math.hypot(q.left + q.width / 2 - mx, q.top + q.height / 2 - my) / c;
+        for (const el of [f, twins.get(f)]) el?.animate(hop, { duration: 320, delay: 60 + d * 9, easing: "steps(4)" });
+      }
+      if (change) {
+        const white = (on) => { s.body.style.filter = on ? "brightness(0) invert(1)" : ""; };
+        for (const ms of [90, 90, 90, 90]) { white(true); await nap(ms); white(false); await nap(ms); }
+        white(true);
+        await nap(160);
+        dress(s);
+        await nap(120);
+        white(false);
+      } else await nap(340);
+      s.busy = false;
+    }
+    new MutationObserver(() => {
+      if (shay?.el.isConnected && shay.forme !== forme()) morph(shay, true);
+    }).observe(root, { attributes: true, attributeFilter: ["class"] });
+
     function plantFlowers(field, front, spots, tints, rand, c) {
       // the sheet's rows: pink, purple, blue, yellow, then the red and green that only the Triforce uses. a spot can
       // carry its own colour, otherwise it's its row's with the odd stray
@@ -1383,6 +1467,7 @@
         const x = Math.round((sp.l + (sp.r - sp.l - w) / 2) / c) * c, y = Math.round((sp.t + (sp.b - sp.t - h) * (sp.lean ?? 0.5)) / c) * c;
         const [field, front] = place(x, y, w, h, "meadow triforce");
         plantFlowers(field, front, spots, [3], rand, c);
+        shaymin(field, front, tri, c);
         out.push({ t: y - 6 * c, b: y + h + 6 * c, l: x - 4 * c, r: x + w + 4 * c });
         break found;
       }

@@ -695,23 +695,23 @@ body { overflow: visible; background: var(--page-bg); }
 .route-emote { z-index: 2; }
 /* an HGSS overworld frame is 32 cells with the feet on row 28. the sheet is two columns by four rows: back and front
    view down the first, facing left and right down the second, two steps each. moved about by transform */
-.walker {
+.walker, .shaymin {
   position: absolute; left: 0; top: 0; width: calc(var(--c) * 32); height: calc(var(--c) * 32); padding: 0; border: 0;
   background: none; pointer-events: auto; cursor: var(--glove);
 }
-.walker .body { position: absolute; inset: 0; background: 0 0 / 200% 400% no-repeat; }
+.walker .body, .shaymin .body { position: absolute; inset: 0; background: 0 0 / 200% 400% no-repeat; }
 /* the DS games' round shadow, a flat 4 cell tall oval stepped in pixels, under the feet and under the body. it's
    inside the walker, so the plants in front cover it along with the feet */
-.walker .shadow {
+.walker .shadow, .shaymin .shadow {
   position: absolute; left: calc(var(--c) * var(--sl)); top: calc(var(--c) * (var(--sy) - 1));
   width: calc(var(--c) * var(--sw)); height: calc(var(--c) * 4); background: rgba(8, 24, 26, 0.3); pointer-events: none;
   clip-path: polygon(calc(var(--c) * 2) 0, calc(100% - var(--c) * 2) 0, calc(100% - var(--c) * 2) var(--c), 100% var(--c),
     100% calc(var(--c) * 3), calc(100% - var(--c) * 2) calc(var(--c) * 3), calc(100% - var(--c) * 2) 100%, calc(var(--c) * 2) 100%,
     calc(var(--c) * 2) calc(var(--c) * 3), 0 calc(var(--c) * 3), 0 var(--c), calc(var(--c) * 2) var(--c));
 }
-:root.dark .walker .shadow { background: rgba(0, 8, 14, 0.34); }
-:root.dark .walker .body { filter: brightness(0.82) saturate(0.9); }
-.walker:focus-visible { outline: 3px solid #0d1424; outline-offset: 2px; box-shadow: 0 0 0 3px #fff; border-radius: 2px; }
+:root.dark .walker .shadow, :root.dark .shaymin .shadow { background: rgba(0, 8, 14, 0.34); }
+:root.dark .walker .body, :root.dark .shaymin .body { filter: brightness(0.82) saturate(0.9); }
+.walker:focus-visible, .shaymin:focus-visible { outline: 3px solid #0d1424; outline-offset: 2px; box-shadow: 0 0 0 3px #fff; border-radius: 2px; }
 /* the ^-^ and ^o^ faces swap back and forth like the game's */
 .emote {
   position: absolute; left: 0; top: 0; width: calc(var(--c) * 15); height: calc(var(--c) * 16); visibility: hidden;
