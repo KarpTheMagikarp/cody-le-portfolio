@@ -834,7 +834,7 @@
     let u = 2;
     // sprite px a second. on the page they're a lot bigger and right there, so they take it easier, and their frames
     // slow down with them so nobody's feet slide
-    const SPEED = route ? 75 : 110, PACE = 110 / SPEED;
+    const SPEED = route ? 83 : 110, PACE = 110 / SPEED;
     const BEHIND = 52;  // how far back along the path Link runs
     const LANE = 55;    // a lane fits Link and his net's low swing
     const OFF = 35;     // far enough past an edge that Link's net is out of sight
@@ -1134,24 +1134,6 @@
       card.style.width = (wide ? w : box.width) + "px";
       card.style.marginLeft = wide ? (page.clientWidth - w) / 2 - (box.left - page.getBoundingClientRect().left) + "px" : "0px";
       if (!wide) wait(520).then(() => { if (!card.classList.contains("demo-open")) card.style.maxWidth = card.style.width = card.style.marginLeft = ""; });
-      // whatever it spreads over fades out rather than getting cut off at the card's edge, and comes back when it closes
-      hush(false);
-      if (wide) wait(560).then(() => card.classList.contains("demo-open") && hush(true));
-    };
-    const hushed = new Map();
-    const hush = (on) => {
-      if (!on) {
-        hushed.forEach((fade) => { fade.reverse(); fade.finished.then(() => fade.cancel(), () => {}); });
-        hushed.clear();
-        return;
-      }
-      const r = card.getBoundingClientRect();
-      for (const el of page.querySelectorAll(".route-grass > *, .route-walk > .decor")) {
-        const q = el.getBoundingClientRect();
-        if (q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top) {
-          hushed.set(el, el.animate([{ opacity: 1 }, { opacity: 0, visibility: "hidden" }], { duration: calm() ? 0 : 300, fill: "both" }));
-        }
-      }
     };
     window.addEventListener("resize", () => card?.classList.contains("demo-open") && widen(true));
     const setInline = (open) => {
