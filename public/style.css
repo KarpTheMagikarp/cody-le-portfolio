@@ -910,9 +910,9 @@ body { overflow: visible; background: var(--page-bg); }
 /* Try the live demo, down here: the card alone spreads into the empty space either side, the pitch slides into a column on
    the left and the demo opens big on the right, right in the page */
 #work { transition: opacity 0.6s ease, transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1); }
-#page .project--feature { transition: width 0.5s cubic-bezier(0.2, 0.7, 0.2, 1), margin-left 0.5s cubic-bezier(0.2, 0.7, 0.2, 1); }
+#page .project--feature { transition: width 0.5s cubic-bezier(0.2, 0.7, 0.2, 1), margin-left 0.5s cubic-bezier(0.2, 0.7, 0.2, 1), left 0.5s cubic-bezier(0.2, 0.7, 0.2, 1); }
 #page .demo-inline { display: none; overflow: hidden; }
-#page .project--feature.demo-open { grid-template-columns: 320px minmax(0, 1fr); }
+#page .project--feature.demo-open, #page .project--feature.project--nexus.demo-open { grid-template-columns: 320px minmax(0, 1fr); }
 #page .demo-open .feature-side { grid-column: 1; }
 #page .demo-open .feature-main { grid-column: 2; }
 #page .demo-open .feature-main > :is(.project-video, .project-blurb) { display: none; }

@@ -32,7 +32,7 @@
       // Contact is a section down here, so its buttons scroll to it instead of opening the window, and the demo opens
       // right in the card instead of in one
       copy.querySelectorAll('.launch[data-app="contact"]').forEach((b) => { b.classList.remove("launch"); b.dataset.scroll = "contact"; });
-      copy.querySelectorAll('.launch[data-app="armyofone"]').forEach((b) => { b.classList.remove("launch"); b.dataset.inlineDemo = ""; b.setAttribute("aria-expanded", "false"); });
+      copy.querySelectorAll('.launch[data-app="armyofone"], .launch[data-app="nexus"]').forEach((b) => { b.classList.remove("launch"); b.dataset.inlineDemo = ""; b.setAttribute("aria-expanded", "false"); });
       return copy;
     });
     slot.replaceWith(...copies);
@@ -330,7 +330,7 @@
     raise(app);
     growFrom(win, x, y);
     hurry(app);
-    if (app === "armyofone") bootDemo(win);
+    if (win.classList.contains("demo-window")) bootDemo(win);
     if (app === "projects") warmTrailers(windowTrailers());
   }
 
@@ -799,6 +799,11 @@
     dressDemo();
     if (!lean) loadDemo(winFor("armyofone").querySelector("iframe"), winFor("armyofone"));
   }, { once: true }));
+  // Nexus's demo lives right here on the site, so there's nothing to dress, it just gets a head start
+  const nexusBtn = document.querySelector('#desktop .launch[data-app="nexus"]');
+  ["pointerenter", "focus"].forEach((ev) => nexusBtn?.addEventListener(ev, () => {
+    if (!lean) loadDemo(winFor("nexus").querySelector("iframe"), winFor("nexus"));
+  }, { once: true }));
 
   // kicks off once the visible loop has a few seconds banked so it never stutters, or after 5s no matter what.
   // reduced motion has no loop, so that just waits on the page
@@ -1108,69 +1113,78 @@
     window.addEventListener("scroll", () => { if (!spyQueued) { spyQueued = true; requestAnimationFrame(spy); } }, { passive: true });
     spy();
 
-    // the page's own demo. a copy of the window's frame, since moving an iframe reloads it anyway, and it only loads
-    // once someone heads for the button
-    const inlineBtn = page.querySelector("[data-inline-demo]");
-    const card = inlineBtn?.closest(".project--feature");
-    let inline = null;
-    const buildInline = () => {
-      if (inline || !card) return;
-      inline = winFor("armyofone").querySelector(".demo-frame").cloneNode(true);
-      inline.classList.add("demo-inline");
-      const frame = inline.querySelector("iframe");
-      loadDemo(frame, inline);
-      card.querySelector(".feature-main").append(inline);
-    };
-    ["pointerenter", "focus"].forEach((ev) => inlineBtn?.addEventListener(ev, () => lean || buildInline(), { once: true }));
-    // only this card spreads out, centred on the page. the section and everything else in it (Nexus, the rows) stay
-    // right where they were, so the route around them doesn't move
-    const widen = (open) => {
-      const box = card.parentElement.getBoundingClientRect(), w = Math.min(1680, page.clientWidth - 48);
-      const wide = open && w > box.width;
-      // auto doesn't animate, so it goes from and back to its real width in px, and lets go once it's home
-      card.style.maxWidth = "none";
-      card.style.width = card.offsetWidth + "px";
-      void card.offsetWidth;
-      card.style.width = (wide ? w : box.width) + "px";
-      card.style.marginLeft = wide ? (page.clientWidth - w) / 2 - (box.left - page.getBoundingClientRect().left) + "px" : "0px";
-      if (!wide) wait(520).then(() => { if (!card.classList.contains("demo-open")) card.style.maxWidth = card.style.width = card.style.marginLeft = ""; });
-    };
-    window.addEventListener("resize", () => card?.classList.contains("demo-open") && widen(true));
-    const setInline = (open) => {
-      buildInline();
-      if (open && stack.includes("armyofone")) hideWindow("armyofone");
-      inline.querySelector("iframe").inert = !open;
-      const swap = () => {
-        card.classList.toggle("demo-open", open);
-        widen(open);
+    // the page's own demos, one per featured card. each is a copy of its window's frame, since moving an iframe
+    // reloads it anyway, and it only loads once someone heads for the button
+    const inlines = [...page.querySelectorAll("[data-inline-demo]")].map((inlineBtn) => {
+      const app = inlineBtn.dataset.app, card = inlineBtn.closest(".project--feature");
+      let inline = null;
+      const buildInline = () => {
+        if (inline) return;
+        inline = winFor(app).querySelector(".demo-frame").cloneNode(true);
+        inline.classList.add("demo-inline");
+        const frame = inline.querySelector("iframe");
+        // the window may already have it loaded, and a copied src would skip the load the ready state waits on
+        frame.removeAttribute("src");
+        loadDemo(frame, inline);
+        card.querySelector(".feature-main").append(inline);
       };
-      // the card rearranges a lot (columns swap, the video goes, it widens), so its lines duck out, the
-      // layout changes while nothing's showing, and they rise back in where they now belong, same as scrolling in
-      if (calm()) swap();
-      else {
-        const lines = () => [...card.querySelectorAll(":scope > .feature-side > *, :scope > .feature-main > *")].filter((el) => el.offsetParent);
-        card.dataset.morphing = "";
-        Promise.all(lines().map((el, k) => el.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-10px)" }],
-          { duration: 180, delay: k * 20, easing: "ease-in", fill: "forwards" }).finished)).then(() => {
-          card.getAnimations({ subtree: true }).forEach((a) => a instanceof CSSAnimation || a.cancel());
-          swap();
-          lines().forEach((el, k) => el.animate([{ opacity: 0, transform: "translateY(18px)" }, { opacity: 1, transform: "none" }],
-            { duration: 600, delay: 120 + k * 60, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)", fill: "backwards" }));
-          delete card.dataset.morphing;
+      ["pointerenter", "focus"].forEach((ev) => inlineBtn.addEventListener(ev, () => lean || buildInline(), { once: true }));
+      // only this card spreads out, centred on the page. the section and everything else in it stay right where
+      // they were, so the route around them doesn't move. Nexus's nudge to the right lets go while it's wide
+      const widen = (open) => {
+        const box = card.parentElement.getBoundingClientRect(), w = Math.min(1680, page.clientWidth - 48);
+        const wide = open && w > box.width;
+        // auto doesn't animate, so it goes from and back to its real width in px, and lets go once it's home
+        card.style.maxWidth = "none";
+        card.style.width = card.offsetWidth + "px";
+        void card.offsetWidth;
+        card.style.width = (wide ? w : box.width) + "px";
+        card.style.marginLeft = wide ? (page.clientWidth - w) / 2 - (box.left - page.getBoundingClientRect().left) + "px" : "0px";
+        card.style.left = wide ? "0px" : "";
+        if (!wide) wait(520).then(() => { if (!card.classList.contains("demo-open")) card.style.maxWidth = card.style.width = card.style.marginLeft = ""; });
+      };
+      window.addEventListener("resize", () => card.classList.contains("demo-open") && widen(true));
+      const setInline = (open) => {
+        buildInline();
+        if (open) {
+          inlines.forEach((o) => o !== self && o.close());
+          if (stack.includes(app)) hideWindow(app);
+        }
+        inline.querySelector("iframe").inert = !open;
+        const swap = () => {
+          card.classList.toggle("demo-open", open);
+          widen(open);
+        };
+        // the card rearranges a lot (columns swap, the video goes, it widens), so its lines duck out, the
+        // layout changes while nothing's showing, and they rise back in where they now belong, same as scrolling in
+        if (calm()) swap();
+        else {
+          const lines = () => [...card.querySelectorAll(":scope > .feature-side > *, :scope > .feature-main > *")].filter((el) => el.offsetParent);
+          card.dataset.morphing = "";
+          Promise.all(lines().map((el, k) => el.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-10px)" }],
+            { duration: 180, delay: k * 20, easing: "ease-in", fill: "forwards" }).finished)).then(() => {
+            card.getAnimations({ subtree: true }).forEach((a) => a instanceof CSSAnimation || a.cancel());
+            swap();
+            lines().forEach((el, k) => el.animate([{ opacity: 0, transform: "translateY(18px)" }, { opacity: 1, transform: "none" }],
+              { duration: 600, delay: 120 + k * 60, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)", fill: "backwards" }));
+            delete card.dataset.morphing;
+          });
+        }
+        inlineBtn.textContent = open ? "Close the demo" : "Try the live demo";
+        inlineBtn.setAttribute("aria-expanded", String(open));
+        // once the card's done widening, bring the whole thing into view
+        // centred if it fits, otherwise its top just under the section bar, so the demo never starts behind it
+        if (open) wait(640).then(() => {
+          const r = card.getBoundingClientRect(), room = innerHeight - 80;
+          const top = r.height <= room ? r.top + r.height / 2 - innerHeight / 2 : r.top - 72;
+          window.scrollBy({ top, behavior: calm() ? "auto" : "smooth" });
         });
-      }
-      inlineBtn.textContent = open ? "Close the demo" : "Try the live demo";
-      inlineBtn.setAttribute("aria-expanded", String(open));
-      // once the card's done widening, bring the whole thing into view
-      // centred if it fits, otherwise its top just under the section bar, so the demo never starts behind it
-      if (open) wait(640).then(() => {
-        const r = card.getBoundingClientRect(), room = innerHeight - 80;
-        const top = r.height <= room ? r.top + r.height / 2 - innerHeight / 2 : r.top - 72;
-        window.scrollBy({ top, behavior: calm() ? "auto" : "smooth" });
-      });
-    };
-    inlineBtn?.addEventListener("click", () => "morphing" in card.dataset || setInline(!card.classList.contains("demo-open")));
-    closeInlineDemo = () => card?.classList.contains("demo-open") && setInline(false);
+      };
+      inlineBtn.addEventListener("click", () => "morphing" in card.dataset || setInline(!card.classList.contains("demo-open")));
+      const self = { close: () => card.classList.contains("demo-open") && setInline(false) };
+      return self;
+    });
+    closeInlineDemo = () => inlines.forEach((o) => o.close());
 
     // a scroll over a demo belongs to the demo. the demo itself stops it falling through to the page too, this just
     // doesn't wait on that: the page holds still while the pointer's over one and lets go when it leaves
