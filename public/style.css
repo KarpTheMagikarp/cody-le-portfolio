@@ -811,7 +811,7 @@ body { overflow: visible; background: var(--page-bg); }
 #page .sect > .sect-body, #page .sect-body > .contact-grid { pointer-events: none; }
 /* the footer's the same, Link and the cucco run through it but only the way back up is a button */
 #page .page-foot { pointer-events: none; }
-#page .page-foot .to-desktop { pointer-events: auto; box-shadow: var(--chip-shadow); }
+#page .page-foot .to-desktop { pointer-events: auto; filter: var(--chip-shadow); }
 #page #work .sect-body { position: relative; }
 
 /* Nexus gets the pink off its thumbnail for its title */
@@ -840,14 +840,16 @@ body { overflow: visible; background: var(--page-bg); }
 /* below the desktop it's a plain, readable site on top of the route. the playful window stuff stays up there */
 #page {
   /* cards cast the flat, hard edged shadow HGSS buildings do, down and to the right on whole cells, the same tint as
-     the Pokémon's shadows so the whole route reads as lit by one sun */
+     the Pokémon's shadows so the whole route reads as lit by one sun. it's a drop-shadow and not a box-shadow so it
+     follows the stepped corners, a box-shadow left the grass peeking through the notch at the bottom right. the little
+     chips are signposts, not buildings, so theirs is a faint cell tucked right under them */
   --card: rgba(252, 248, 240, 0.95); --card-edge: rgba(60, 40, 20, 0.14);
-  --shade: rgba(8, 24, 26, 0.24); --card-shadow: calc(var(--c) * 3) calc(var(--c) * 2) 0 var(--shade);
-  --chip-shadow: calc(var(--c) * 2) calc(var(--c) * 1.5) 0 var(--shade);
+  --shade: rgba(8, 24, 26, 0.24); --card-shadow: drop-shadow(calc(var(--c) * 3) calc(var(--c) * 2) 0 var(--shade));
+  --chip-shade: rgba(8, 24, 26, 0.13); --chip-shadow: drop-shadow(0 var(--c) 0 var(--chip-shade));
   --muted: rgba(29, 27, 22, 0.62); --frame: url("assets/ui/frame-day.svg");
 }
 :root.dark #page {
-  --card: rgba(13, 21, 38, 0.93); --card-edge: rgba(160, 190, 255, 0.16); --shade: rgba(0, 8, 14, 0.36);
+  --card: rgba(13, 21, 38, 0.93); --card-edge: rgba(160, 190, 255, 0.16); --shade: rgba(0, 8, 14, 0.36); --chip-shade: rgba(0, 8, 14, 0.22);
   --muted: rgba(232, 240, 255, 0.6); --frame: url("assets/ui/frame-night.svg");
 }
 /* corners are pixel steps instead of curves, so the UI is drawn on the same grid idea as the art under it. the boxes
@@ -884,7 +886,7 @@ body { overflow: visible; background: var(--page-bg); }
 /* titles sit right on the grass in a chip of their own */
 .sect-bar {
   display: inline-flex; align-items: baseline; margin: 0 0 22px; padding: 12px 24px 13px;
-  box-shadow: var(--chip-shadow);
+  filter: var(--chip-shadow);
 }
 .sect-bar h2 { font-size: 30px; letter-spacing: 0.03em; }
 
@@ -894,12 +896,12 @@ body { overflow: visible; background: var(--page-bg); }
 #page .reveal.in { opacity: 1; transform: none; }
 /* the cards */
 #page :is(.project--feature, .project-row, .pixel-card) {
-  box-shadow: var(--card-shadow);
-  padding: 30px 34px; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  filter: var(--card-shadow);
+  padding: 30px 34px;
 }
 /* little labels on the grass between cards */
 #page :is(.list-head, .see-more) {
-  display: inline-block; margin: 0 0 14px; padding: 6px 14px; box-shadow: var(--chip-shadow);
+  display: inline-block; margin: 0 0 14px; padding: 6px 14px; filter: var(--chip-shadow);
 }
 #page .list-head:not(.list-head--first) { margin-top: 34px; }
 #page .see-more { margin-top: 18px; }
@@ -956,7 +958,7 @@ html.hold-scroll { overflow: hidden; }
 
 /* Contact: the form, and beside it the other places to find me as rows with their handles */
 .contact-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
-.contact-links { padding: 14px; box-shadow: var(--card-shadow); }
+.contact-links { padding: 14px; filter: var(--card-shadow); }
 .contact-links .links-grid { flex-direction: column; align-items: stretch; gap: 4px; padding: 0; }
 .contact-links .link-tile { flex-direction: row; justify-content: flex-start; gap: 14px; padding: 10px; color: var(--ink); }
 .contact-links .link-tile:hover { background: rgba(127, 127, 127, 0.14); }
@@ -992,8 +994,7 @@ html.hold-scroll { overflow: hidden; }
 /* a slim bar for the sections that shows up once you're down here, with the one you're in lit */
 .page-nav {
   position: fixed; top: 14px; left: 50%; z-index: 500; display: flex; gap: 4px; padding: 6px;
-  box-shadow: var(--card-shadow);
-  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  filter: var(--card-shadow);
   transform: translate(-50%, -140%); opacity: 0; transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.25s ease;
 }
 /* tabbing into it brings it out even up on the desktop. that's :focus-visible and not :focus-within, which a mouse

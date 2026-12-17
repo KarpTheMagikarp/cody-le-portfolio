@@ -1500,7 +1500,8 @@
     }
     // where a plant meets the ground, in whole cells down the route, as its place in the depth sort. the box it's in
     // doesn't make its own stacking context, so this sorts against the walkers directly
-    const ground = (el, box, y, c) => { el.style.zIndex = Math.round(parseFloat(box.style.top) / c + y); };
+    // the box can ride up and down the page later (see ride), so the ground line is kept and the sort redone from it
+    const ground = (el, box, y, c) => { el.dataset.g = y; el.style.zIndex = Math.round(parseFloat(box.style.top) / c + y); };
     // a decoration is its own box on the grass layer with a twin in with the walkers, same spot and size
     function place(x, y, w, h, kind) {
       const field = document.createElement("div"), front = document.createElement("div");
@@ -1677,8 +1678,12 @@
       const now = new Map(planted.map(([el, b]) => [el, bottomOf(el) - b]));
       // where something planted at y is now: moved as far as the bottom of the last thing above it
       const at = (y) => y + planted.reduce((d, [el, b]) => (b <= y ? now.get(el) : d), 0);
+      const c = cellPx();
       for (const el of [...grassLayer.children, ...frontLayer.querySelectorAll(":scope > .decor")]) {
-        if (el.dataset.y) el.style.top = at(+el.dataset.y) + "px";
+        if (!el.dataset.y) continue;
+        el.style.top = at(+el.dataset.y) + "px";
+        // a clump that moved but kept its old depth would draw over whoever's walking under it
+        for (const k of el.querySelectorAll(":scope > [data-g]")) ground(k, el, +k.dataset.g, c);
       }
       page.dispatchEvent(new CustomEvent("rode", { detail: at }));
     }
