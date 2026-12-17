@@ -1295,15 +1295,20 @@
     // never fewer than three tufts, a lone one just looks like something got left behind
     const GRASS = [["###"], ["##", ".#"], ["#..", "###"], [".#.", "###"], ["##.", "###", ".##"],
       ["###", "#.#"], ["####", ".##."], ["##", "##", "#."], ["#.", "##", ".#"]];
-    // a Triforce of golden flowers by the About card, since Zelda's on it. in half tiles across, a row per line, with
-    // the upside down one in the middle left empty. the big one if there's room, the small one if not
+    // a Triforce of flowers by the About card, since Zelda's on it: Power on top in red for Ganon, Wisdom bottom left
+    // in blue for Zelda, Courage bottom right in green for Link. in half tiles across, a row per line, with the upside
+    // down one in the middle left empty. the big one if there's room, the small one if not
+    const RED = 4, BLUE = 2, GREEN = 5;
     const TRIFORCE = [
       [[5], [4, 6], [3, 5, 7], [2, 8], [1, 3, 7, 9], [0, 2, 4, 6, 8, 10]],
       [[3], [2, 4], [1, 5], [0, 2, 4, 6]],
     ];
+    const piece = (tri, row, u) => row < tri.length / 2 ? RED : u < tri[tri.length - 1].at(-1) / 2 ? BLUE : GREEN;
     function plantFlowers(field, front, spots, tints, rand, c) {
-      for (const [fx, fy] of spots) {
-        const k = rand() < 0.18 ? Math.floor(rand() * 3) : tints[Math.floor(fy / 12) % tints.length];
+      // the sheet's rows: pink, purple, blue, yellow, then the red and green that only the Triforce uses. a spot can
+      // carry its own colour, otherwise it's its row's with the odd stray
+      for (const [fx, fy, own] of spots) {
+        const k = own ?? (rand() < 0.18 ? Math.floor(rand() * 3) : tints[Math.floor(fy / 12) % tints.length]);
         const [back, fore] = [field, front].map((layer) => {
           const f = document.createElement("span");
           f.className = "fl";
@@ -1349,7 +1354,8 @@
       const pr = page.getBoundingClientRect(), r = card.getBoundingClientRect(), t16 = 16 * c, W = page.clientWidth;
       const cardL = r.left - pr.left, cardR = r.right - pr.left, cardT = r.top - pr.top - off;
       const out = [];
-      for (const b of [{ side: "l", at: 0.15, cols: 5, rows: 6, tints: [0, 0, 1, 1, 0, 2] }, { side: "r", at: 0.5, cols: 4, rows: 4, tints: [2, 0, 0, 2] }]) {
+      // Aerith's yellow flowers, the ones she sells in Midgar, with a row of pink running through
+      for (const b of [{ side: "l", at: 0.15, cols: 5, rows: 6, tints: [3, 3, 0, 3, 3, 0] }, { side: "r", at: 0.5, cols: 4, rows: 4, tints: [3, 0, 3, 3] }]) {
         const room = b.side === "l" ? cardL - 2 * c : W - cardR - 2 * c;
         const cols = Math.min(b.cols, Math.floor((room - 8 * c) / t16));
         if (cols < 2) continue;
@@ -1360,22 +1366,25 @@
         plantFlowers(field, front, spots, b.tints, rand, c);
         out.push({ t: y - 4 * c, b: y + h + 4 * c, l: b.side === "l" ? 0 : x, r: b.side === "l" ? x + w : W });
       }
-      const about = page.querySelector("#page .about-card");
+      // first choice is the empty corner under the links card, right above where Link chases the cucco. beside the
+      // About card (Zelda's in its interests) if that corner's too tight
+      const rect = (sel) => { const el = page.querySelector(sel), q = el?.getBoundingClientRect(); return q && q.width ? { l: q.left - pr.left, r: q.right - pr.left, t: q.top - pr.top - off, b: q.bottom - pr.top - off } : null; };
+      const form = rect("#page .contact-grid > :first-child"), links = rect("#page .contact-grid > :last-child"), about = rect("#page .about-card");
+      const spaces = [];
+      if (form && links) spaces.push({ l: form.r + 2 * c, r: W - 2 * c, t: links.b + 6 * c, b: Math.max(form.b, links.b + 120 * c) });
       if (about) {
-        const ar = about.getBoundingClientRect(), aL = ar.left - pr.left, aR = ar.right - pr.left;
-        for (const tri of TRIFORCE) {
-          const spots = tri.flatMap((xs, ry) => xs.map((u) => [u * 8, ry * 12]));
-          const [w, h] = size(spots, FLOWER, FLOWER).map((v) => v * c);
-          // whichever side's roomier, in the middle of it, level with the card's middle
-          const left = aL >= W - aR, room = left ? aL - 2 * c : W - aR - 2 * c;
-          if (room < w + 4 * c) continue;
-          const x = Math.round((left ? (room - w) / 2 + c : aR + 2 * c + (room - w) / 2) / c) * c;
-          const y = Math.round((ar.top - pr.top - off + (ar.height - h) / 2) / c) * c;
-          const [field, front] = place(x, y, w, h, "meadow triforce");
-          plantFlowers(field, front, spots, [3], () => 1, c);
-          out.push({ t: y - 6 * c, b: y + h + 6 * c, l: left ? 0 : x, r: left ? x + w : W });
-          break;
-        }
+        const left = about.l >= W - about.r;
+        spaces.push(left ? { l: 2 * c, r: about.l - 2 * c, t: about.t, b: about.b } : { l: about.r + 2 * c, r: W - 2 * c, t: about.t, b: about.b });
+      }
+      found: for (const sp of spaces) for (const tri of TRIFORCE) {
+        const spots = tri.flatMap((xs, ry) => xs.map((u) => [u * 8, ry * 12, piece(tri, ry, u)]));
+        const [w, h] = size(spots, FLOWER, FLOWER).map((v) => v * c);
+        if (sp.r - sp.l < w + 4 * c || sp.b - sp.t < h) continue;
+        const x = Math.round((sp.l + (sp.r - sp.l - w) / 2) / c) * c, y = Math.round((sp.t + (sp.b - sp.t - h) / 2) / c) * c;
+        const [field, front] = place(x, y, w, h, "meadow triforce");
+        plantFlowers(field, front, spots, [3], rand, c);
+        out.push({ t: y - 6 * c, b: y + h + 6 * c, l: x - 4 * c, r: x + w + 4 * c });
+        break found;
       }
       return out;
     }

@@ -780,7 +780,7 @@ body { overflow: visible; background: var(--page-bg); }
 .route-grass .decor { pointer-events: auto; }
 .decor .fl, .decor .tuft { position: absolute; width: calc(var(--c) * 16); height: calc(var(--c) * 16); cursor: var(--glove); }
 .decor .fl {
-  background: url("assets/route/flowers-day.png") 0 calc(var(--c) * -16 * var(--k)) / calc(var(--c) * 48) calc(var(--c) * 64) no-repeat;
+  background: url("assets/route/flowers-day.png") 0 calc(var(--c) * -16 * var(--k)) / calc(var(--c) * 48) calc(var(--c) * 96) no-repeat;
   animation: sway 1.6s infinite;
 }
 :root.dark .decor .fl { background-image: url("assets/route/flowers-night.png"); }
