@@ -1291,6 +1291,10 @@
       }
       return out;
     }
+    // loose clumps for out along the route, in half tiles across like the Triforce, so they lean and scatter
+    // instead of all being the same little brick. any of them can be flipped too
+    const POSIES = [["#.#", ".#."], [".#", "#.#"], ["#..", ".#.#", "..#."], [".#..", "#.#.", "...#"], ["#.#..", ".#..#"],
+      ["..#", "#..", ".#."], ["#...#", ".#.#."], [".#.#", "#.#."], ["#.", ".#", "..#"]];
     // tall grass in all sorts of shapes, tufts 16 across and 14 down so each row's tips cover the one behind
     // never fewer than three tufts, a lone one just looks like something got left behind
     const GRASS = [["###"], ["##", ".#"], ["#..", "###"], [".#.", "###"], ["##.", "###", ".##"],
@@ -1348,7 +1352,7 @@
         setTimeout(idle, shay.dir === "down" ? 2500 + Math.random() * 4000 : 700 + Math.random() * 900);
       };
       setTimeout(idle, 1500 + Math.random() * 3000);
-      el.addEventListener("click", () => morph(shay, false));
+      el.addEventListener("click", () => cheer(shay));
     }
     function pose(s) {
       const [col, row] = LOOK[s.dir];
@@ -1392,15 +1396,30 @@
       } else await nap(340);
       s.busy = false;
     }
+    // clicked, she's happy to see you like the walkers are: the bubble over her head and her cry, the forme she's in's
+    // own, while she hops and the flowers go with her
+    function cheer(s) {
+      if (s.busy) return;
+      const c = s.c, bubble = document.createElement("span"), [l, t, r] = DRAWN[s.forme];
+      bubble.className = "emote on";
+      const x = parseFloat(s.front.style.left) + parseFloat(s.el.style.left), y = parseFloat(s.front.style.top) + parseFloat(s.el.style.top);
+      bubble.style.transform = `translate(${Math.round(x + Math.round((l + r) / 2 - 7.5) * c)}px, ${Math.round(y + (t - 17) * c)}px)`;
+      page.querySelector(".route-emote").append(bubble);
+      setTimeout(() => bubble.remove(), 1700);
+      const said = page.querySelector("#encounter");
+      if (said) said.textContent = "Shaymin looks happy to see you!";
+      if (sfxOn) Object.assign(new Audio(`assets/cries/shaymin-${s.forme}.mp3`), { volume: CRY }).play().catch(() => {});
+      morph(s, false);
+    }
     new MutationObserver(() => {
       if (shay?.el.isConnected && shay.forme !== forme()) morph(shay, true);
     }).observe(root, { attributes: true, attributeFilter: ["class"] });
 
-    function plantFlowers(field, front, spots, tints, rand, c) {
+    function plantFlowers(field, front, spots, tints, rand, c, stray = 0.18) {
       // the sheet's rows: pink, purple, blue, yellow, then the red and green that only the Triforce uses. a spot can
       // carry its own colour, otherwise it's its row's with the odd stray
       for (const [fx, fy, own] of spots) {
-        const k = own ?? (rand() < 0.18 ? Math.floor(rand() * 3) : tints[Math.floor(fy / 12) % tints.length]);
+        const k = own ?? (rand() < stray ? Math.floor(rand() * 3) : tints[Math.floor(fy / 12) % tints.length]);
         const [back, fore] = [field, front].map((layer) => {
           const f = document.createElement("span");
           f.className = "fl";
@@ -1450,12 +1469,16 @@
       for (const b of [{ side: "l", at: 0.15, cols: 5, rows: 6, tints: [3, 3, 0, 3, 3, 0] }, { side: "r", at: 0.5, cols: 4, rows: 4, tints: [3, 0, 3, 3] }]) {
         const room = b.side === "l" ? cardL - 2 * c : W - cardR - 2 * c;
         const cols = Math.min(b.cols, Math.floor((room - 8 * c) / t16));
-        if (cols < 2) continue;
-        const spots = bed(cols, b.rows, true), [w, h] = size(spots, FLOWER, FLOWER).map((v) => v * c);
-        const x = Math.round((b.side === "l" ? (room - w) / 2 + c : cardR + 2 * c + (room - w) / 2) / c) * c;
         const y = Math.round((cardT + b.at * r.height) / c) * c;
+        // it stops short of the card's bottom edge, so nothing spills down next to the More projects heading
+        const rows = Math.min(b.rows, Math.floor(((cardT + r.height - 4 * c - y) / c - FLOWER) / 12) + 1);
+        if (cols < 2 || rows < 2) continue;
+        const spots = bed(cols, rows, true), [w, h] = size(spots, FLOWER, FLOWER).map((v) => v * c);
+        if (spots.length < 3) continue;
+        const x = Math.round((b.side === "l" ? (room - w) / 2 + c : cardR + 2 * c + (room - w) / 2) / c) * c;
         const [field, front] = place(x, y, w, h, "meadow");
-        plantFlowers(field, front, spots, b.tints, rand, c);
+        // just hers, no strays
+        plantFlowers(field, front, spots, b.tints, rand, c, 0);
         out.push({ t: y - 4 * c, b: y + h + 4 * c, l: b.side === "l" ? 0 : x, r: b.side === "l" ? x + w : W });
       }
       // first choice is the empty corner under the links card, right above where Link chases the cucco. beside the
@@ -1485,17 +1508,32 @@
     // the rest of the route: a bit of something every so often down both sides, flowers or grass or both together
     function decorate(c, W, top, bottom, blocks, rand) {
       const taken = [...grassLayer.children].map((p) => ({ l: p.offsetLeft - 4 * c, r: p.offsetLeft + p.offsetWidth + 4 * c, t: p.offsetTop - 4 * c, b: p.offsetTop + p.offsetHeight + 4 * c }));
+      let lastPosy = -1;
       for (let y = top + 20 * c * rand(); y < bottom; y += 30 * c + rand() * 28 * c) {
         for (const left of rand() < 0.5 ? [true, false] : [false, true]) {
           if (rand() < 0.15) continue;
           const roll = rand();
           // a clump of a few flowers, a shape of tall grass, or grass with flowers growing along its edge
           let flowers = [], grass = null;
-          if (roll < 0.4) flowers = bed(2 + Math.floor(rand() * 2), 2, false);
-          else grass = GRASS[Math.floor(rand() * GRASS.length)];
+          if (roll < 0.4) {
+            // never the same clump twice running
+            let pick;
+            do pick = Math.floor(rand() * POSIES.length); while (pick === lastPosy && POSIES.length > 1);
+            lastPosy = pick;
+            const shape = POSIES[pick], wide = Math.max(...shape.map((row) => row.length)), flip = rand() < 0.5;
+            flowers = shape.flatMap((row, ry) => [...row.padEnd(wide, ".")].flatMap((ch, u) => ch === "#" ? [[(flip ? wide - 1 - u : u) * 8, ry * 12]] : []));
+          } else grass = GRASS[Math.floor(rand() * GRASS.length)];
           if (roll > 0.75 && grass) {
-            const gw = Math.max(...grass.map((r) => r.length)) * TUFT, gh = grass.length * 14;
-            flowers = [[gw + 2, gh - 8], [gw + 2 + (rand() < 0.5 ? 16 : 8), gh + 4]].slice(0, 1 + Math.floor(rand() * 2));
+            // flowers growing in with the grass, not parked off to the side of it: in the gaps of the shape where
+            // there's grass beside them, or if it hasn't got any, a couple poking out along its front
+            const wide = Math.max(...grass.map((r) => r.length));
+            const at = (rx, ry) => grass[ry]?.[rx] === "#";
+            const holes = grass.flatMap((row, ry) => [...row.padEnd(wide, ".")].flatMap((ch, rx) =>
+              ch === "." && (at(rx - 1, ry) || at(rx + 1, ry) || at(rx, ry - 1) || at(rx, ry + 1)) ? [[rx * TUFT, ry * 14 + 2]] : []));
+            const front = Array.from({ length: wide }, (_, rx) => [rx * TUFT + 4, grass.length * 14 - 6]).filter((_, rx) => at(rx, grass.length - 1));
+            const pool = holes.length ? holes : front.filter((_, i) => i % 2 === Math.floor(rand() * 2));
+            flowers = pool.filter(() => rand() < 0.75);
+            if (!flowers.length && pool.length) flowers = [pool[Math.floor(rand() * pool.length)]];
           }
           if (!flowers.length && !grass) continue;
           const gw = grass ? Math.max(...grass.map((r) => r.length)) * TUFT : 0, gh = grass ? grass.length * 14 + 2 : 0;
@@ -1510,7 +1548,8 @@
           if (taken.some((o) => px < o.r && px + w > o.l && py < o.b && py + h > o.t)) continue;
           const [field, front] = place(px, py, w, h, grass ? "patch" : "meadow");
           if (grass) plantGrass(field, front, grass, c);
-          if (flowers.length) plantFlowers(field, front, flowers, [Math.floor(rand() * 3)], rand, c);
+          const main = Math.floor(rand() * 3), other = (main + 1 + Math.floor(rand() * 2)) % 3;
+          if (flowers.length) plantFlowers(field, front, flowers, rand() < 0.3 ? [main, other] : [main], rand, c);
           taken.push({ l: px - 4 * c, r: px + w + 4 * c, t: py - 4 * c, b: py + h + 4 * c });
         }
       }
