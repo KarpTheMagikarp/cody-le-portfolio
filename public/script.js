@@ -1930,18 +1930,8 @@
           .sort(([a, b], [p, q]) => q - p - (b - a))[0];
         if (run) found.push({ across: false, at: x, a: run[0], b: run[1], room: 99, t: run[0] - 29 * c, bt: run[1], l: x - half, r: x + half });
       }
-      // the garden path, across the gap between the two featured cards, so there's someone out by the flowers
-      const nx = page.querySelector("#page .project--nexus"), above = nx?.previousElementSibling;
-      if (nx && above && nx.offsetParent) {
-        const pr = page.getBoundingClientRect();
-        const ceil = above.getBoundingClientRect().bottom - pr.top - off, feet = nx.getBoundingClientRect().top - pr.top - off - c;
-        const room = Math.floor((feet - ceil) / c);
-        // kept inside the section, so the walks up and down the empty sides past it still fit
-        const sect = nx.closest(".sect"), sl = sect.offsetLeft, sr = sl + sect.offsetWidth;
-        if (room >= 14) found.unshift({ across: true, at: feet, a: sl + half, b: sr - half, room, t: ceil, bt: feet, l: sl, r: sr, garden: true });
-      }
       const kept = [];
-      for (const p of found.sort((p, q) => !!q.garden - !!p.garden || q.b - q.a - (p.b - p.a))) {
+      for (const p of found.sort((p, q) => q.b - q.a - (p.b - p.a))) {
         if (kept.length < 7 && !kept.some((k) => p.l < k.r && p.r > k.l && p.t < k.bt && p.bt > k.t)) kept.push(p);
       }
       return kept;
