@@ -1244,6 +1244,9 @@
     // visit, on the route's own grid, and only where there's room beside the column
     const route = page.querySelector(".route");
     const grassLayer = page.querySelector(".route-grass");
+    // the bottom of every flower and tuft is drawn again up here, over the Pokémon out walking, so their feet go into
+    // the plants instead of floating on top of them
+    const frontLayer = page.querySelector(".route-front");
     const MONS = ["charmander", "squirtle", "chikorita", "cyndaquil", "totodile", "treecko", "torchic", "turtwig", "chimchar",
       "snivy", "tepig", "chespin", "froakie", "rowlet", "litten", "popplio", "vaporeon", "jolteon", "flareon", "espeon",
       "umbreon", "leafeon", "glaceon", "sylveon"];
@@ -1291,7 +1294,7 @@
       const had = [...grassLayer.children].indexOf(document.activeElement);
       inView.disconnect();
       onScreen.clear();
-      grassLayer.textContent = "";
+      grassLayer.textContent = frontLayer.textContent = "";
       const c = cellPx(), W = page.clientWidth, off = route.offsetTop;
       const pw = 32 * c, ph = 30 * c, pad = 2 * c, edge = (W - Math.min(1060, W - 48)) / 2;
       // go by where the sections really are, since the work one gets a lot wider while the demo's open
@@ -1338,90 +1341,115 @@
         hide(patch);
         inView.observe(patch);
       }
-      sprinkle(c, W, top, bottom, blocks, rand);
+      decorate(c, W, top, bottom, blocks, rand);
       if (had >= 0) grassLayer.children[Math.min(had, grassLayer.children.length - 1)]?.focus({ preventScroll: true });
       // the Pokémon out walking go wherever the grass isn't, so they move whenever it does
       page.dispatchEvent(new Event("planted"));
     }
-    // Aerith's flower beds, since she's on Nexus's thumbnail. two small ones, one either side of its card at
-    // different heights, on the game's 16 cell tiles with the corners left out so they read as planted beds and
-    // not a block. each row's mostly one colour with the odd stray, like Floaroma
-    const FLOWERS = ["pink", "purple", "blue"];
-    const BEDS = [
-      { side: "l", at: 0.22, tints: [0, 1, 0], shape: [".##", "###", "##."] },
-      { side: "r", at: 0.6, tints: [2, 0], shape: ["##", ".#"] },
-    ];
+    // Aerith's flower beds, since she's on Nexus's thumbnail, plus the odd clump of flowers and tall grass all the
+    // way down the route. everything's on the game's 16 cell tiles. none of it's in anyone's way: the Pokémon walk
+    // straight through, with the bottoms of the plants drawn again over their feet
+    const FLOWER = 16, TUFT = 16;
+    // flowers in a bed are offset half a tile every other row, like Floaroma's field, and 12 cells apart down so the
+    // leaves of one row tuck under the blooms of the next
+    function bed(cols, rows, corners) {
+      const out = [];
+      for (let y = 0; y < rows; y++) for (let x = 0; x < cols - (y % 2); x++) {
+        const edge = (y === 0 || y === rows - 1) && (x === 0 || x === cols - 1 - (y % 2));
+        if (corners && edge) continue;
+        out.push([x * FLOWER + (y % 2) * 8, y * 12]);
+      }
+      return out;
+    }
+    // tall grass in all sorts of shapes, tufts 16 across and 14 down so each row's tips cover the one behind
+    const GRASS = [["#"], ["##"], ["###"], ["##", ".#"], ["#..", "###"], [".#.", "###"], ["##.", "###", ".##"],
+      ["###", "#.#"], ["####", ".##."], ["#", "#"], ["##", "##", "#."]];
+    function plantFlowers(field, front, spots, tints, rand, c) {
+      for (const [fx, fy] of spots) {
+        const k = rand() < 0.18 ? Math.floor(rand() * 3) : tints[Math.floor(fy / 12) % tints.length];
+        for (const [layer, cls] of [[field, "fl"], [front, "fl front"]]) {
+          const f = document.createElement("span");
+          f.className = cls;
+          Object.assign(f.style, { left: fx * c + "px", top: fy * c + "px" });
+          f.style.setProperty("--k", k);
+          layer.append(f);
+        }
+      }
+    }
+    function plantGrass(field, front, shape, c) {
+      shape.forEach((row, ry) => [...row].forEach((cell, rx) => {
+        if (cell !== "#") return;
+        for (const [layer, cls] of [[field, "tuft"], [front, "tuft front"]]) {
+          const t = document.createElement("span");
+          t.className = cls + (rx % 2 ? " r" : "");
+          Object.assign(t.style, { left: rx * TUFT * c + "px", top: ry * 14 * c + "px" });
+          layer.append(t);
+        }
+      }));
+    }
+    // a decoration is its own box on the grass layer with a twin on the front layer, same spot and size
+    function place(x, y, w, h, kind) {
+      const field = document.createElement("div"), front = document.createElement("div");
+      field.className = front.className = "decor " + kind;
+      field.setAttribute("aria-hidden", "true");
+      for (const el of [field, front]) Object.assign(el.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
+      grassLayer.append(field);
+      frontLayer.append(front);
+      return [field, front];
+    }
+    const size = (spots, unit, down) => [Math.max(...spots.map(([x]) => x)) + unit, Math.max(...spots.map(([, y]) => y)) + down];
+
     function meadow(c, off, rand) {
       const card = page.querySelector(".project--nexus");
       if (!card || card.offsetParent === null) return [];
       const pr = page.getBoundingClientRect(), r = card.getBoundingClientRect(), t16 = 16 * c, W = page.clientWidth;
       const cardL = r.left - pr.left, cardR = r.right - pr.left, cardT = r.top - pr.top - off;
       const out = [];
-      for (const bed of BEDS) {
-        // whatever room that side has, the columns nearest the edge of the screen go first if it's short
-        const room = bed.side === "l" ? cardL - c : W - cardR - c;
-        const fit = Math.min(bed.shape[0].length, Math.floor(room / t16));
-        if (fit < 2) continue;
-        const shape = bed.shape.map((row) => bed.side === "l" ? row.slice(row.length - fit) : row.slice(0, fit));
-        const w = fit * t16, h = shape.length * t16;
-        // in the middle of the room on its side, snapped to the route's grid
-        const x = Math.round((bed.side === "l" ? (room - w) / 2 : cardR + c + (room - w) / 2) / c) * c;
-        const y = Math.round((cardT + bed.at * r.height) / c) * c;
-        const field = document.createElement("div");
-        field.className = "meadow";
-        field.setAttribute("aria-hidden", "true");
-        Object.assign(field.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
-        shape.forEach((row, ry) => [...row].forEach((cell, rx) => {
-          if (cell !== "#") return;
-          const k = rand() < 0.15 ? Math.floor(rand() * 3) : bed.tints[ry % bed.tints.length];
-          const f = document.createElement("span");
-          f.className = "fl";
-          f.dataset.k = FLOWERS[k];
-          Object.assign(f.style, { left: rx * t16 + "px", top: ry * t16 + "px" });
-          f.style.setProperty("--k", k);
-          field.append(f);
-        }));
-        grassLayer.append(field);
-        // tall grass and ponds keep off that whole side while a bed's there
-        out.push({ t: y - 4 * c, b: y + h + 4 * c, l: bed.side === "l" ? 0 : x, r: bed.side === "l" ? x + w : W });
+      for (const b of [{ side: "l", at: 0.15, cols: 5, rows: 6, tints: [0, 0, 1, 1, 0, 2] }, { side: "r", at: 0.5, cols: 4, rows: 4, tints: [2, 0, 0, 2] }]) {
+        const room = b.side === "l" ? cardL - 2 * c : W - cardR - 2 * c;
+        const cols = Math.min(b.cols, Math.floor((room - 8 * c) / t16));
+        if (cols < 2) continue;
+        const spots = bed(cols, b.rows, true), [w, h] = size(spots, FLOWER, FLOWER).map((v) => v * c);
+        const x = Math.round((b.side === "l" ? (room - w) / 2 + c : cardR + 2 * c + (room - w) / 2) / c) * c;
+        const y = Math.round((cardT + b.at * r.height) / c) * c;
+        const [field, front] = place(x, y, w, h, "meadow");
+        plantFlowers(field, front, spots, b.tints, rand, c);
+        out.push({ t: y - 4 * c, b: y + h + 4 * c, l: b.side === "l" ? 0 : x, r: b.side === "l" ? x + w : W });
       }
       return out;
     }
-    // the odd little clump of flowers all the way down the route, so the beds by Nexus read as the fullest bit of a
-    // route that has flowers in it, not the only place that does. one to three each, never on top of the grass or a pond
-    const CLUMPS = [[[0, 0]], [[0, 0], [16, 0]], [[0, 0], [16, 0], [8, 12]], [[0, 0], [10, 10]]];
-    function sprinkle(c, W, top, bottom, blocks, rand) {
-      const t16 = 16 * c, taken = [...grassLayer.children].map((p) => ({ l: p.offsetLeft - 3 * c, r: p.offsetLeft + p.offsetWidth + 3 * c, t: p.offsetTop - 3 * c, b: p.offsetTop + p.offsetHeight + 3 * c }));
-      for (let y = top + 60 * c * rand(), first = rand() < 0.5; y < bottom; y += 50 * c + rand() * 60 * c, first = !first) {
-        const clump = CLUMPS[Math.floor(rand() * CLUMPS.length)];
-        const w = (Math.max(...clump.map(([x]) => x)) + 16) * c, h = (Math.max(...clump.map(([, y]) => y)) + 16) * c;
-        const py = Math.round(y / c) * c;
-        let lo = W, hi = 0;
-        for (const k of blocks) if (k.t < py + h && k.b > py) { lo = Math.min(lo, k.l); hi = Math.max(hi, k.r); }
-        // the side it was meant for, or the other one if that side's full here
-        let px = null;
-        for (const left of [first, !first]) {
-          const [from, to] = left ? [c, (lo < W ? lo : W / 2) - c] : [(hi > 0 ? hi : W / 2) + c, W - c];
+
+    // the rest of the route: a bit of something every so often down both sides, flowers or grass or both together
+    function decorate(c, W, top, bottom, blocks, rand) {
+      const taken = [...grassLayer.children].map((p) => ({ l: p.offsetLeft - 4 * c, r: p.offsetLeft + p.offsetWidth + 4 * c, t: p.offsetTop - 4 * c, b: p.offsetTop + p.offsetHeight + 4 * c }));
+      for (let y = top + 20 * c * rand(); y < bottom; y += 30 * c + rand() * 28 * c) {
+        for (const left of rand() < 0.5 ? [true, false] : [false, true]) {
+          if (rand() < 0.15) continue;
+          const roll = rand();
+          // a clump of a few flowers, a shape of tall grass, or grass with flowers growing along its edge
+          let flowers = [], grass = null;
+          if (roll < 0.4) flowers = bed(2 + Math.floor(rand() * 2), 1 + Math.floor(rand() * 2), false).filter(() => rand() < 0.85);
+          else grass = GRASS[Math.floor(rand() * GRASS.length)];
+          if (roll > 0.75 && grass) {
+            const gw = Math.max(...grass.map((r) => r.length)) * TUFT, gh = grass.length * 14;
+            flowers = [[gw + 2, gh - 8], [gw + 2 + (rand() < 0.5 ? 16 : 8), gh + 4]].slice(0, 1 + Math.floor(rand() * 2));
+          }
+          if (!flowers.length && !grass) continue;
+          const gw = grass ? Math.max(...grass.map((r) => r.length)) * TUFT : 0, gh = grass ? grass.length * 14 + 2 : 0;
+          const [fw, fh] = flowers.length ? size(flowers, FLOWER, FLOWER) : [0, 0];
+          const w = Math.max(gw, fw) * c, h = Math.max(gh, fh) * c;
+          const py = Math.round(y / c) * c;
+          let lo = W, hi = 0;
+          for (const k of blocks) if (k.t < py + h && k.b > py) { lo = Math.min(lo, k.l); hi = Math.max(hi, k.r); }
+          const [from, to] = left ? [c, (lo < W ? lo : W / 2) - 2 * c] : [(hi > 0 ? hi : W / 2) + 2 * c, W - c];
           if (to - from < w) continue;
-          const x = Math.round((from + rand() * (to - from - w)) / c) * c;
-          if (!taken.some((o) => x < o.r && x + w > o.l && py < o.b && py + h > o.t)) { px = x; break; }
+          const px = Math.round((from + rand() * (to - from - w)) / c) * c;
+          if (taken.some((o) => px < o.r && px + w > o.l && py < o.b && py + h > o.t)) continue;
+          const [field, front] = place(px, py, w, h, grass ? "patch" : "meadow");
+          if (grass) plantGrass(field, front, grass, c);
+          if (flowers.length) plantFlowers(field, front, flowers, [Math.floor(rand() * 3)], rand, c);
+          taken.push({ l: px - 4 * c, r: px + w + 4 * c, t: py - 4 * c, b: py + h + 4 * c });
         }
-        if (px === null) continue;
-        const tint = rand() < 0.45 ? 0 : rand() < 0.55 ? 1 : 2;
-        const field = document.createElement("div");
-        field.className = "meadow";
-        field.setAttribute("aria-hidden", "true");
-        Object.assign(field.style, { left: px + "px", top: py + "px", width: w + "px", height: h + "px" });
-        for (const [fx, fy] of clump) {
-          const k = rand() < 0.25 ? Math.floor(rand() * 3) : tint;
-          const f = document.createElement("span");
-          f.className = "fl";
-          Object.assign(f.style, { left: fx * c + "px", top: fy * c + "px" });
-          f.style.setProperty("--k", k);
-          field.append(f);
-        }
-        grassLayer.append(field);
-        taken.push({ l: px - 3 * c, r: px + w + 3 * c, t: py - 3 * c, b: py + h + 3 * c });
       }
     }
     function dig(w, h, x, y, left, lo, hi) {
@@ -1496,11 +1524,17 @@
     }
 
     // a flower you click hops, a couple of cells up and back down in whole steps
+    // the front copy has to move with it, it's the same plant. found by its place in the twin box
+    const twin = (el) => {
+      const box = el.parentElement, i = [...box.children].indexOf(el);
+      return frontLayer.children[[...grassLayer.children].indexOf(box)]?.children[i];
+    };
     grassLayer.addEventListener("click", (e) => {
-      const f = e.target.closest(".meadow .fl");
+      const f = e.target.closest(".decor .fl, .decor .tuft");
       if (!f || f.getAnimations().length) return;
-      const c = cellPx();
-      f.animate([0, -2, -3, -2, 0].map((k) => ({ transform: `translateY(${k * c}px)` })), { duration: calm() ? 0 : 320, easing: "steps(4)" });
+      const c = cellPx(), both = [f, twin(f)].filter(Boolean);
+      if (f.matches(".tuft")) return rustle(both, c, calm() ? 0 : 520);
+      both.forEach((el) => el.animate([0, -2, -3, -2, 0].map((k) => ({ transform: `translateY(${k * c}px)` })), { duration: calm() ? 0 : 320, easing: "steps(4)" }));
     });
     grassLayer.addEventListener("click", async (e) => {
       const patch = e.target.closest(".tallgrass, .pond");
@@ -1513,6 +1547,8 @@
 
     // mostly it's a Magikarp, which flops up out of the water twice, Splash and all, and drops back in. the rest of
     // the time it's one of a few other water types that just surfaces, bobs and ducks back under
+    // uncommon, not rare. nobody stays on a portfolio long enough to grind for one, so about one in five gets to see it
+    const SHINY = 1 / 5;
     const KARP = 19;
     // with a fractional cell size the clip's edge lands between pixels, so "just under it" can still leave the top
     // row of the sprite peeking out as a thin dark line. two more pixels down, and hidden outright while it's resting
@@ -1532,7 +1568,7 @@
         pond.style.setProperty("--sy", sy);
       }
       if (!room) return ripple(pond, c, fast ? 0 : 600);
-      const shiny = Math.random() < 1 / 12;
+      const shiny = Math.random() < SHINY;
       if (Math.random() >= 0.55) {
         let name;
         do name = SWIMMERS[Math.floor(Math.random() * SWIMMERS.length)]; while (name === lastSwimmer);
@@ -1619,7 +1655,7 @@
         do name = MONS[Math.floor(Math.random() * MONS.length)]; while (name === last);
         last = name;
       }
-      const shiny = !!name && Math.random() < 1 / 12;
+      const shiny = !!name && Math.random() < SHINY;
       let ready = null;
       if (name) { mon.src = `assets/mons/${name}${shiny ? "-shiny" : ""}.png`; ready = mon.decode().catch(() => {}); }
       // the rustle moves in whole cells, like the game's
@@ -1693,7 +1729,7 @@
       const cards = [...page.querySelectorAll(".sect")].map((s) => box(s, s.offsetTop - off, 2 * c, 2 * c)).sort((a, b) => a.t - b.t);
       if (!cards.length) return [];
       // flower beds aren't in the way, they walk right over them like in Floaroma
-      const spots = [...grassLayer.children].filter((p) => !p.matches(".meadow")).map((p) => box(p, p.offsetTop, (p.matches(".pond") ? 52 : 14) * c, 2 * c));
+      const spots = [...grassLayer.children].filter((p) => !p.matches(".decor")).map((p) => box(p, p.offsetTop, (p.matches(".pond") ? 52 : 14) * c, 2 * c));
       const floor = foot.offsetTop - off - 4 * c, half = 16 * c, found = [];
       [...cards, { t: floor }].forEach((next, i, all) => {
         if (!i) return;
