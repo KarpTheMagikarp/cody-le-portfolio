@@ -814,7 +814,8 @@ body { overflow: visible; background: var(--page-bg); }
 #page .project--nexus .feature-side { grid-column: 1; grid-row: 1; }
 #page .project--nexus .feature-main { grid-column: 2; grid-row: 1; }
 #page .project--nexus .nx-stage { margin-top: 0; }
-@media (min-width: 1101px) { #page .project--feature.project--nexus { width: 76%; margin-left: auto; } }
+/* the room's sized in cells, not a percentage, so the meadow gets a few whole flowers at any pixel scale */
+@media (min-width: 1101px) { #page .project--feature.project--nexus { margin-left: calc(var(--c) * 40); } }
 
 /* the same DS style screen grid that's baked into the desktop art: soft dark columns, fainter rows, one cell a pixel */
 /* the route doesn't make its own layer, so the grid can sit up at z-index 1 over the grass (which comes last in the

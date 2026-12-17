@@ -1351,7 +1351,7 @@
       const card = page.querySelector(".project--nexus");
       if (!card) return null;
       const pr = page.getBoundingClientRect(), r = card.getBoundingClientRect(), t16 = 16 * c;
-      const l = 2 * c, right = r.left - pr.left - 3 * c, top = r.top - pr.top - off + 2 * c, bot = r.bottom - pr.top - off - 2 * c;
+      const l = 0, right = r.left - pr.left - c, top = r.top - pr.top - off + 2 * c, bot = r.bottom - pr.top - off - 2 * c;
       const cols = Math.floor((right - l) / t16), rows = Math.floor((bot - top) / t16);
       if (cols < 2 || rows < 2) return null;
       const field = document.createElement("div");
