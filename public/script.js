@@ -1309,6 +1309,9 @@
     // as the walkers, but she isn't one, so a reshuffle of the walkers leaves her be
     const LOOK = { up: [0, 0], down: [0, 2], left: [1, 0], right: [1, 2] };
     const STANCE = { land: [9, 14, 29], sky: [10, 12, 30] };
+    // where her pixels actually are in the frame facing you (left, top, right, bottom), since neither forme's drawn in
+    // the middle of it and Sky Forme's a lot bigger
+    const DRAWN = { land: [7, 16, 24, 30], sky: [4, 12, 28, 31] };
     const forme = () => (root.classList.contains("dark") ? "land" : "sky");
     const nap = (ms) => new Promise((r) => setTimeout(r, ms));
     let shay = null;
@@ -1321,13 +1324,13 @@
       shadow.className = "shadow";
       body.className = "body";
       el.append(shadow, body);
-      // the middle of the upside down triangle, feet on the row between the bottom two rows of flowers so the
-      // front row covers them and the one behind doesn't
-      const mid = tri.at(-1).at(-1) * 4 + 8, feet = (tri.length - 2) * 12 + 9;
-      Object.assign(el.style, { left: (mid - 16) * c + "px", top: (feet - 29) * c + "px" });
-      ground(el, front, feet, c);
+      // dead centre of the upside down triangle by the pixels, not the grid, so she can land on half cells. the
+      // flowers' art sits a cell and a half into its tile, and the hole runs from under the bottom of the top
+      // triangle's last row down to the top of the bottom row, with its middle a bit above halfway since it narrows
+      const half = tri.length / 2, top = (half - 1) * 12 + 15, bottom = (tri.length - 1) * 12;
+      const hole = [tri.at(-1).at(-1) * 4 + 8.75, top + (bottom - top) * 0.42];
       front.append(el);
-      shay = { el, body, shadow, field, dir: "down", step: 0, busy: false };
+      shay = { el, body, shadow, field, front, hole, c, dir: "down", step: 0, busy: false };
       dress(shay);
 
       // Sky Forme's flying, so her wings never stop. Land Forme only shuffles her feet when she turns
@@ -1354,6 +1357,11 @@
     function dress(s) {
       s.forme = forme();
       s.body.style.backgroundImage = `url("assets/walkers/shaymin-${s.forme}.png")`;
+      const [l, t, r, b] = DRAWN[s.forme], [hx, hy] = s.hole, x = hx - (l + r) / 2, y = hy - (t + b) / 2;
+      // off the cell grid is fine, off the screen's pixel grid smears her
+      Object.assign(s.el.style, { left: Math.round(x * s.c) + "px", top: Math.round(y * s.c) + "px" });
+      // her feet still sort her against the rows in front and behind
+      ground(s.el, s.front, y + b, s.c);
       const [sl, sw, sy] = STANCE[s.forme];
       s.shadow.style.setProperty("--sl", sl); s.shadow.style.setProperty("--sw", sw); s.shadow.style.setProperty("--sy", sy);
       pose(s);
