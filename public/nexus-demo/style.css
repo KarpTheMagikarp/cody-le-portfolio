@@ -1,0 +1,121 @@
+/* colors are Maya 2027's own palette, read straight off QApplication.palette() in Cody's Maya, and the row colors
+   are the ones main_window.py sets. everything's laid out at 1280x720 and scaled to fit the frame as one piece */
+:root {
+  color-scheme: dark;
+  --window: #444444; --text: #c8c8c8; --wtext: #bbbbbb; --base: #2b2b2b; --alt: #2e2e2e; --button: #5d5d5d;
+  --btext: #eeeeee; --hl: #5285a6; --dim: #808080; --dimbtn: #4b4b4b; --placeholder: #7c7c7c;
+  --good: #8ec493; --warn: #e0a860; --bad: #d67878; --staged: #72aae0; --purge: #ff4444;
+  --asset: #a9a9a9; --proposed: #88c0d0; --dest: #a3be8c; --ready: #2ecc71; --freeze: #ff6b6b;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #222; }
+body { font: 13px "Segoe UI", "Noto Sans", "Helvetica Neue", Arial, sans-serif; color: var(--text); user-select: none; }
+#stage { position: absolute; inset: 0; overflow: hidden; }
+#maya { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; background: var(--window); display: flex; flex-direction: column; }
+button, input, select { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+
+.menubar { position: relative; display: flex; gap: 0; height: 24px; align-items: center; padding: 0 6px; background: var(--window); color: var(--wtext); flex: none; }
+.menubar > span { padding: 3px 7px; border-radius: 2px; }
+.menubar > .menu { cursor: default; }
+.menubar > .menu:hover, .menubar > .menu.on { background: var(--hl); color: #fff; }
+.dropdown { position: absolute; left: 40px; top: 23px; z-index: 30; min-width: 180px; padding: 3px 0; background: var(--window); border: 1px solid #2b2b2b; box-shadow: 2px 3px 6px rgba(0, 0, 0, 0.45); }
+.dropdown button { display: flex; width: 100%; justify-content: space-between; gap: 20px; padding: 3px 14px 3px 22px; border: 0; background: none; text-align: left; color: var(--text); }
+.dropdown button:hover:not(:disabled) { background: var(--hl); color: #fff; }
+.dropdown button:disabled { color: var(--dim); }
+.dropdown kbd { font: inherit; color: inherit; opacity: 0.8; }
+
+.work { flex: 1; display: flex; min-height: 0; border-top: 1px solid #373737; }
+.panel-menu { display: flex; height: 22px; align-items: center; padding: 0 4px; flex: none; color: var(--wtext); }
+.panel-menu span { padding: 0 5px; }
+
+.outliner { width: 310px; flex: none; display: flex; flex-direction: column; border-right: 1px solid #2b2b2b; min-height: 0; }
+.panel-tab { height: 20px; flex: none; padding: 2px 10px 0; align-self: flex-start; background: #3c3c3c; border: 1px solid #2b2b2b; border-bottom: 0; border-radius: 3px 3px 0 0; margin: 3px 0 0 3px; font-size: 12px; }
+.ol-search { display: flex; align-items: center; gap: 2px; height: 24px; margin: 0 3px 2px; flex: none; }
+.ol-search img { width: 20px; height: 20px; opacity: 0.6; }
+.ol-search input { flex: 1; height: 21px; padding: 0 5px; border: 0; border-radius: 2px; background: var(--base); outline: none; }
+.ol-search input::placeholder, .nx-filter::placeholder { color: var(--placeholder); }
+.ol-tree { flex: 1; overflow: auto; outline: none; background: var(--window); padding-bottom: 6px; }
+.ol-row { display: flex; align-items: center; height: 26px; white-space: nowrap; padding-right: 8px; cursor: default; }
+.ol-row.sel { background: var(--hl); color: #fff; }
+.ol-row.cam { color: #7c7c7c; }
+.ol-row .exp { width: 20px; flex: none; height: 26px; display: grid; place-items: center; }
+.ol-row .exp b { width: 9px; height: 9px; border: 1px solid #8a8a8a; position: relative; }
+.ol-row .exp b::before, .ol-row .exp b.closed::after { content: ""; position: absolute; background: #c8c8c8; }
+.ol-row .exp b::before { left: 1px; right: 1px; top: 3px; height: 1px; }
+.ol-row .exp b.closed::after { top: 1px; bottom: 1px; left: 3px; width: 1px; }
+.ol-row img { width: 20px; height: 20px; flex: none; margin-right: 4px; }
+.ol-row.flash { animation: flash 0.9s ease-out; }
+@keyframes flash { from { background: #7aa9c7; } }
+
+.viewport { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.view { position: relative; flex: 1; background: #5c5c5c url("viewport.png") center 42% / 100% auto no-repeat; border: 1px solid #2b2b2b; margin: 0 2px 2px; }
+/* the scene itself, one playblast frame out of Cody's Maya. sorting only reparents and renames, so nothing in here
+   would move anyway */
+.view::before { content: ""; position: absolute; left: 4px; bottom: 4px; width: 30px; height: 30px; background: url("axis.png") 0 0 / 30px 30px no-repeat; }
+.view .cam { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); color: #e8e8e8; font-size: 12px; }
+
+.nexus { width: 640px; flex: none; display: flex; flex-direction: column; border-left: 1px solid #2b2b2b; min-height: 0; }
+.ws-tab { height: 24px; flex: none; display: flex; align-items: flex-end; padding-left: 3px; background: #3c3c3c; border-bottom: 1px solid #2b2b2b; }
+.ws-tab span { padding: 2px 12px 3px; background: var(--window); border: 1px solid #2b2b2b; border-bottom: 0; border-radius: 3px 3px 0 0; font-size: 12px; }
+.nx-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; padding: 4px; }
+.nx-top { display: flex; align-items: center; gap: 6px; height: 22px; flex: none; color: var(--wtext); }
+.nx-top select { height: 22px; width: 132px; padding: 0 6px; border: 0; border-radius: 2px; background: var(--button); color: var(--btext); outline: none; appearance: none;
+  background-image: linear-gradient(var(--window), var(--window)), linear-gradient(45deg, transparent 50%, #bbb 50%), linear-gradient(-45deg, transparent 50%, #bbb 50%);
+  background-size: 1px 100%, 6px 6px, 6px 6px; background-position: right 22px top, right 11px top 6px, right 5px top 6px; background-repeat: no-repeat; }
+.nx-top select option { background: var(--window); color: var(--text); }
+.nx-filter { height: 22px; flex: none; padding: 0 4px; border: 0; border-radius: 2px; background: var(--base); outline: none; }
+
+.nx-tree { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--base); border: 1px solid #2b2b2b; outline: none; position: relative; }
+.nx-head, .nx-row { display: grid; grid-template-columns: 214px 118px 124px 1fr; }
+.nx-head { height: 25px; flex: none; align-items: center; background: var(--button); color: var(--btext); }
+.nx-head span { padding: 0 4px; height: 100%; display: flex; align-items: center; border-right: 1px solid var(--window); }
+.nx-rows { flex: 1; overflow: auto; }
+.nx-row { height: 17px; line-height: 17px; white-space: nowrap; cursor: default; }
+.nx-row:nth-child(even) { background-color: var(--alt); }
+.nx-row > span { overflow: hidden; text-overflow: ellipsis; padding: 0 3px; }
+.nx-row.sel { background: var(--hl) !important; }
+.nx-row.sel > span { color: #fff !important; }
+.nx-row.group > span:first-child { font-weight: 700; color: var(--text); overflow: visible; }
+.nx-row .tw { display: inline-block; width: 12px; text-align: center; font-size: 9px; transform: translateY(-1px); }
+.nx-row .ind { display: inline-block; width: 24px; }
+.nx-row .box { display: inline-block; width: 13px; height: 13px; margin: 0 4px 0 6px; vertical-align: -2px; border: 1px solid #5d5d5d; border-radius: 2px; background: var(--base); position: relative; }
+.nx-row .box.on::after { content: ""; position: absolute; left: 3px; top: 0; width: 4px; height: 8px; border: solid var(--staged); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.nx-row .dest { cursor: pointer; }
+.nx-row .arrow { font-size: 10px; margin-left: 4px; }
+.nx-row .all { color: var(--staged); font-size: 11px; cursor: pointer; }
+.nx-row .all .box { margin: 0 0 0 4px; }
+.nx-row .all .box.part::after { content: ""; position: absolute; left: 2px; right: 2px; top: 5px; height: 2px; background: var(--staged); }
+
+.nx-check { display: flex; align-items: flex-start; gap: 6px; flex: none; color: var(--text); cursor: default; position: relative; }
+.nx-check input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.nx-check i { width: 13px; height: 13px; flex: none; margin-top: 2px; border: 1px solid #5d5d5d; border-radius: 2px; background: var(--base); position: relative; }
+.nx-check input:checked + i::after { content: ""; position: absolute; left: 3px; top: 0; width: 4px; height: 8px; border: solid #e8e8e8; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.nx-check input:focus-visible + i { outline: 1px solid var(--hl); }
+.nx-feedback, .nx-label { margin: 0; padding: 2px 4px; flex: none; min-height: 21px; }
+.nx-feedback a { color: var(--staged); }
+.nx-buttons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; flex: none; }
+.nx-body button:not(.nx-drawer-toggle):not([data-step]) { height: 26px; border: 0; border-radius: 2px; background: var(--button); color: var(--btext); }
+.nx-body button:not(.nx-drawer-toggle):not([data-step]):hover:not(:disabled) { background: #707070; }
+.nx-body button:not(.nx-drawer-toggle):not([data-step]):active:not(:disabled) { background: #3f3f3f; }
+.nx-body button:disabled { background: var(--dimbtn) !important; color: var(--dim) !important; }
+#purge.armed { background: rgba(255, 68, 68, 0.55); }
+.nx-drawer-toggle { align-self: flex-start; border: 0; background: none; padding: 4px 0; color: var(--text); flex: none; }
+.nx-drawer { display: flex; flex-direction: column; gap: 10px; padding: 4px 4px 4px 16px; flex: none; }
+.nx-threshold { display: flex; align-items: center; gap: 10px; }
+.spin { display: inline-flex; position: relative; width: 92px; height: 22px; background: var(--base); border-radius: 2px; }
+.spin input { width: 30px; padding: 0 0 0 6px; border: 0; background: none; outline: none; }
+.spin .suffix { line-height: 22px; }
+.spin button { position: absolute; right: 2px; width: 14px; height: 10px; border: 0; padding: 0; background: var(--button); }
+.spin button[data-step="1"] { top: 1px; border-radius: 2px 2px 0 0; }
+.spin button[data-step="-1"] { bottom: 1px; border-radius: 0 0 2px 2px; }
+.spin button::after { content: ""; position: absolute; left: 4px; top: 3px; border: 3px solid transparent; }
+.spin button[data-step="1"]::after { border-bottom-color: #ddd; top: 0; }
+.spin button[data-step="-1"]::after { border-top-color: #ddd; top: 3px; }
+.nx-status { height: 22px; flex: none; padding: 3px 4px 0; color: var(--text); margin-top: auto; }
+
+.menu-pop { position: absolute; z-index: 40; min-width: 140px; padding: 3px 0; background: var(--window); border: 1px solid #2b2b2b; box-shadow: 2px 3px 6px rgba(0, 0, 0, 0.45); }
+.menu-pop button { display: block; width: 100%; padding: 3px 18px 3px 26px; border: 0; background: none; text-align: left; position: relative; color: var(--text); }
+.menu-pop button:hover { background: var(--hl); color: #fff; }
+.menu-pop button.on::before { content: ""; position: absolute; left: 10px; top: 5px; width: 4px; height: 8px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.tip { position: absolute; z-index: 50; max-width: 420px; padding: 3px 6px; background: #f3f3f3; color: #1b1b1b; border: 1px solid #767676; font-size: 12px; pointer-events: none; white-space: pre-line; }

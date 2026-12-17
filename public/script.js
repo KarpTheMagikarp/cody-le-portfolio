@@ -18,22 +18,24 @@
 
   // the scroll version under the desktop is copies of the windows' content, so the windows stay the one place to edit.
   // ids get a -p (and whatever points at them follows) so the copies never collide with the originals
+  // every match, so a second featured project (or another row) shows up down here without touching the page
   document.querySelectorAll("#page [data-clone]").forEach((slot) => {
-    const from = document.querySelector(slot.dataset.clone);
-    if (!from) return slot.remove();
-    const copy = from.cloneNode(true);
-    const all = [copy, ...copy.querySelectorAll("*")];
-    const ids = new Set(all.filter((el) => el.id).map((el) => el.id));
-    const fix = (v) => v.split(" ").map((x) => (ids.has(x) ? x + "-p" : x)).join(" ");
-    all.forEach((el) => {
-      if (el.id) el.id += "-p";
-      ["for", "aria-controls", "aria-labelledby", "aria-describedby", "data-target"].forEach((a) => el.hasAttribute(a) && el.setAttribute(a, fix(el.getAttribute(a))));
+    const copies = [...document.querySelectorAll(slot.dataset.clone)].map((from) => {
+      const copy = from.cloneNode(true);
+      const all = [copy, ...copy.querySelectorAll("*")];
+      const ids = new Set(all.filter((el) => el.id).map((el) => el.id));
+      const fix = (v) => v.split(" ").map((x) => (ids.has(x) ? x + "-p" : x)).join(" ");
+      all.forEach((el) => {
+        if (el.id) el.id += "-p";
+        ["for", "aria-controls", "aria-labelledby", "aria-describedby", "data-target"].forEach((a) => el.hasAttribute(a) && el.setAttribute(a, fix(el.getAttribute(a))));
+      });
+      // Contact is a section down here, so its buttons scroll to it instead of opening the window, and the demo opens
+      // right in the card instead of in one
+      copy.querySelectorAll('.launch[data-app="contact"]').forEach((b) => { b.classList.remove("launch"); b.dataset.scroll = "contact"; });
+      copy.querySelectorAll('.launch[data-app="armyofone"], .launch[data-app="nexus"]').forEach((b) => { b.classList.remove("launch"); b.dataset.inlineDemo = ""; b.setAttribute("aria-expanded", "false"); });
+      return copy;
     });
-    // Contact is a section down here, so its buttons scroll to it instead of opening the window, and the demo opens
-    // right in the card instead of in one
-    copy.querySelectorAll('.launch[data-app="contact"]').forEach((b) => { b.classList.remove("launch"); b.dataset.scroll = "contact"; });
-    copy.querySelectorAll('.launch[data-app="armyofone"]').forEach((b) => { b.classList.remove("launch"); b.dataset.inlineDemo = ""; b.setAttribute("aria-expanded", "false"); });
-    slot.replaceWith(copy);
+    slot.replaceWith(...copies);
   });
 
   const home        = document.getElementById("home");
@@ -328,7 +330,7 @@
     raise(app);
     growFrom(win, x, y);
     hurry(app);
-    if (app === "armyofone") bootDemo(win);
+    if (win.classList.contains("demo-window")) bootDemo(win);
     if (app === "projects") warmTrailers(windowTrailers());
   }
 
@@ -724,10 +726,10 @@
   // the trailer shows its thumbnail and a play button up front, while YouTube's player loads hidden behind it once
   // the page is up. pressing play just reveals the player and tells it to start over postMessage, so the click is
   // instant instead of waiting on a megabyte of YouTube. clicking before it's ready builds one that autoplays
-  function ytFrame(id, query) {
+  function ytFrame(id, query, title) {
     const frame = document.createElement("iframe");
     frame.src = `${YT}/embed/${id}?${query}`;
-    frame.title = "ArmyOfOne demo video";
+    frame.title = title || "Demo video";
     frame.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
     frame.referrerPolicy = "strict-origin-when-cross-origin";
     return frame;
@@ -737,7 +739,7 @@
   function warmTrailers(only = trailers) {
     only.forEach((t) => {
       if (t.frame) return;
-      t.frame = ytFrame(t.btn.dataset.video, "enablejsapi=1&playsinline=1");
+      t.frame = ytFrame(t.btn.dataset.video, "enablejsapi=1&playsinline=1", t.btn.dataset.title);
       t.frame.classList.add("yt-behind");
       // invisible until play, so it stays out of the tab order and away from screen readers too
       t.frame.inert = true;
@@ -748,7 +750,7 @@
   trailers.forEach((t) => t.btn.addEventListener("click", () => {
     if (!t.ready) {
       t.frame?.remove();
-      const now = ytFrame(t.btn.dataset.video, "autoplay=1&playsinline=1&enablejsapi=1");
+      const now = ytFrame(t.btn.dataset.video, "autoplay=1&playsinline=1&enablejsapi=1", t.btn.dataset.title);
       t.btn.replaceWith(now);
       return now.focus();
     }
@@ -797,6 +799,11 @@
     dressDemo();
     if (!lean) loadDemo(winFor("armyofone").querySelector("iframe"), winFor("armyofone"));
   }, { once: true }));
+  // Nexus's demo lives right here on the site, so there's nothing to dress, it just gets a head start
+  const nexusBtn = document.querySelector('#desktop .launch[data-app="nexus"]');
+  ["pointerenter", "focus"].forEach((ev) => nexusBtn?.addEventListener(ev, () => {
+    if (!lean) loadDemo(winFor("nexus").querySelector("iframe"), winFor("nexus"));
+  }, { once: true }));
 
   // kicks off once the visible loop has a few seconds banked so it never stutters, or after 5s no matter what.
   // reduced motion has no loop, so that just waits on the page
@@ -830,7 +837,9 @@
     // everything's in sprite pixels and scaled by how big a sprite pixel is drawn: 2px in the window, a route cell on
     // the page, where the pair run along the bottom of the route at the art's own size
     let u = 2;
-    const SPEED = 110;  // sprite px a second
+    // sprite px a second. on the page they're a lot bigger and right there, so they take it easier, and their frames
+    // slow down with them so nobody's feet slide
+    const SPEED = route ? 83 : 110, PACE = 110 / SPEED;
     const BEHIND = 52;  // how far back along the path Link runs
     const LANE = 55;    // a lane fits Link and his net's low swing
     const OFF = 35;     // far enough past an edge that Link's net is out of sight
@@ -882,7 +891,7 @@
     const SHEETS = new Map([[cucco, [13, 70, 16]], [chaser, [8, 110, 48]]]);
     function step(el, now) {
       const [count, ms, w] = SHEETS.get(el);
-      const i = calm() ? 0 : Math.floor(now / ms) % count;
+      const i = calm() ? 0 : Math.floor(now / (ms * PACE)) % count;
       if (el.dataset.f === `${i}|${u}`) return;
       el.dataset.f = `${i}|${u}`;
       el.firstElementChild.style.backgroundPosition = `${-i * w * u}px 0`;
@@ -1042,15 +1051,14 @@
 
     // the page's featured card splits into the trailer and story on one side and the pitch on the other, so the two
     // columns run on their own instead of one waiting on the other's height
-    const feat = page.querySelector(".project--feature");
-    if (feat) {
+    page.querySelectorAll(".project--feature").forEach((feat) => {
       const main = Object.assign(document.createElement("div"), { className: "feature-main" });
       const side = Object.assign(document.createElement("div"), { className: "feature-side" });
       const pick = (sel) => feat.querySelector(":scope > " + sel);
       main.append(...[pick(".project-video"), pick(".project-blurb")].filter(Boolean));
       side.append(...[pick(".project-title"), pick("p:not([class])"), pick(".tags"), pick(".project-actions"), pick(".project-sub"), pick(".project-points")].filter(Boolean));
       feat.append(main, side);
-    }
+    });
     // the role reads as two lines in the narrow photo column, not one that strands its dot
     page.querySelectorAll(".profile-role").forEach((r) => { r.innerHTML = r.innerHTML.replace(" · ", "<br>"); });
 
@@ -1105,55 +1113,94 @@
     window.addEventListener("scroll", () => { if (!spyQueued) { spyQueued = true; requestAnimationFrame(spy); } }, { passive: true });
     spy();
 
-    // the page's own demo. a copy of the window's frame, since moving an iframe reloads it anyway, and it only loads
-    // once someone heads for the button
-    const inlineBtn = page.querySelector("[data-inline-demo]");
-    const card = inlineBtn?.closest(".project--feature");
-    let inline = null;
-    const buildInline = () => {
-      if (inline || !card) return;
-      inline = winFor("armyofone").querySelector(".demo-frame").cloneNode(true);
-      inline.classList.add("demo-inline");
-      const frame = inline.querySelector("iframe");
-      loadDemo(frame, inline);
-      card.querySelector(".feature-main").append(inline);
-    };
-    ["pointerenter", "focus"].forEach((ev) => inlineBtn?.addEventListener(ev, () => lean || buildInline(), { once: true }));
-    const setInline = (open) => {
-      buildInline();
-      if (open && stack.includes("armyofone")) hideWindow("armyofone");
-      inline.querySelector("iframe").inert = !open;
-      const swap = () => {
-        card.classList.toggle("demo-open", open);
-        document.getElementById("work").classList.toggle("demo-wide", open);
+    // the page's own demos, one per featured card. each is a copy of its window's frame, since moving an iframe
+    // reloads it anyway, and it only loads once someone heads for the button
+    const inlines = [...page.querySelectorAll("[data-inline-demo]")].map((inlineBtn) => {
+      const app = inlineBtn.dataset.app, card = inlineBtn.closest(".project--feature");
+      let inline = null;
+      const buildInline = () => {
+        if (inline) return;
+        inline = winFor(app).querySelector(".demo-frame").cloneNode(true);
+        inline.classList.add("demo-inline");
+        const frame = inline.querySelector("iframe");
+        // the window may already have it loaded, and a copied src would skip the load the ready state waits on
+        frame.removeAttribute("src");
+        loadDemo(frame, inline);
+        card.querySelector(".feature-main").append(inline);
       };
-      // the card rearranges a lot (columns swap, the video goes, the section widens), so its lines duck out, the
-      // layout changes while nothing's showing, and they rise back in where they now belong, same as scrolling in
-      if (calm()) swap();
-      else {
-        const lines = () => [...card.querySelectorAll(":scope > .feature-side > *, :scope > .feature-main > *")].filter((el) => el.offsetParent);
-        card.dataset.morphing = "";
-        Promise.all(lines().map((el, k) => el.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-10px)" }],
-          { duration: 180, delay: k * 20, easing: "ease-in", fill: "forwards" }).finished)).then(() => {
-          card.getAnimations({ subtree: true }).forEach((a) => a instanceof CSSAnimation || a.cancel());
-          swap();
-          lines().forEach((el, k) => el.animate([{ opacity: 0, transform: "translateY(18px)" }, { opacity: 1, transform: "none" }],
-            { duration: 600, delay: 120 + k * 60, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)", fill: "backwards" }));
-          delete card.dataset.morphing;
+      ["pointerenter", "focus"].forEach((ev) => inlineBtn.addEventListener(ev, () => lean || buildInline(), { once: true }));
+      // only this card spreads out, centred on the page. the section and everything else in it stay right where
+      // they were, so the route around them doesn't move. Nexus's nudge to the right lets go while it's wide
+      // the card's box morphs from one layout to the other in one move: width, height and where it sits all glide
+      // together while its insides are hidden, so nothing reflows on screen. the final height gets measured up front
+      // by laying it out at the final width for a moment, then it's put back where it started and let go
+      const BOX = 520;
+      const morph = (open) => {
+        const box = card.parentElement.getBoundingClientRect(), w = Math.min(1680, page.clientWidth - 48);
+        const wide = open && w > box.width, from = [card.offsetWidth, card.offsetHeight];
+        const width = wide ? w : box.width;
+        card.classList.toggle("demo-open", open);
+        card.style.transition = "none";
+        Object.assign(card.style, { maxWidth: "none", width: width + "px", height: "" });
+        const height = card.offsetHeight;
+        Object.assign(card.style, { width: from[0] + "px", height: from[1] + "px", overflow: "hidden" });
+        void card.offsetWidth;
+        card.style.transition = "";
+        Object.assign(card.style, { width: width + "px", height: height + "px", left: wide ? "0px" : "",
+          marginLeft: wide ? (page.clientWidth - w) / 2 - (box.left - page.getBoundingClientRect().left) + "px" : "0px" });
+        return wait(BOX).then(() => {
+          Object.assign(card.style, { height: "", overflow: "" });
+          if (!card.classList.contains("demo-open")) Object.assign(card.style, { maxWidth: "", width: "", marginLeft: "" });
         });
-      }
-      inlineBtn.textContent = open ? "Close the demo" : "Try the live demo";
-      inlineBtn.setAttribute("aria-expanded", String(open));
-      // once the card's done widening, bring the whole thing into view
-      // centred if it fits, otherwise its top just under the section bar, so the demo never starts behind it
-      if (open) wait(640).then(() => {
-        const r = card.getBoundingClientRect(), room = innerHeight - 80;
-        const top = r.height <= room ? r.top + r.height / 2 - innerHeight / 2 : r.top - 72;
-        window.scrollBy({ top, behavior: calm() ? "auto" : "smooth" });
+      };
+      // a resize while it's open just snaps it to the new size, nobody's watching it glide then
+      window.addEventListener("resize", () => {
+        if (!card.classList.contains("demo-open")) return;
+        const box = card.parentElement.getBoundingClientRect(), w = Math.min(1680, page.clientWidth - 48);
+        card.style.transition = "none";
+        Object.assign(card.style, { width: Math.max(w, box.width) + "px", marginLeft: w > box.width ? (page.clientWidth - w) / 2 - (box.left - page.getBoundingClientRect().left) + "px" : "0px" });
+        void card.offsetWidth;
+        card.style.transition = "";
       });
-    };
-    inlineBtn?.addEventListener("click", () => "morphing" in card.dataset || setInline(!card.classList.contains("demo-open")));
-    closeInlineDemo = () => card?.classList.contains("demo-open") && setInline(false);
+      const setInline = (open) => {
+        buildInline();
+        if (open) {
+          inlines.forEach((o) => o !== self && o.close());
+          if (stack.includes(app)) hideWindow(app);
+        }
+        inline.querySelector("iframe").inert = !open;
+        const lines = () => [...card.querySelectorAll(":scope > .feature-side > *, :scope > .feature-main > *")].filter((el) => el.offsetParent);
+        if (calm()) {
+          card.classList.toggle("demo-open", open);
+          morph(open);
+        } else {
+          // lines duck out, the box glides to its new shape with nothing inside it, then they rise back in where they
+          // now belong, same as scrolling in
+          card.dataset.morphing = "";
+          Promise.all(lines().map((el, k) => el.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-10px)" }],
+            { duration: 160, delay: k * 14, easing: "ease-in", fill: "forwards" }).finished)).then(async () => {
+            await morph(open);
+            card.getAnimations({ subtree: true }).forEach((a) => a instanceof CSSAnimation || a.cancel());
+            lines().forEach((el, k) => el.animate([{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "none" }],
+              { duration: 520, delay: k * 45, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)", fill: "backwards" }));
+            delete card.dataset.morphing;
+          });
+        }
+        inlineBtn.textContent = open ? "Close the demo" : "Try the live demo";
+        inlineBtn.setAttribute("aria-expanded", String(open));
+        // once the card's done widening, bring the whole thing into view
+        // centred if it fits, otherwise its top just under the section bar, so the demo never starts behind it
+        if (open) wait(calm() ? 0 : 160 + BOX).then(() => {
+          const r = card.getBoundingClientRect(), room = innerHeight - 80;
+          const top = r.height <= room ? r.top + r.height / 2 - innerHeight / 2 : r.top - 72;
+          window.scrollBy({ top, behavior: calm() ? "auto" : "smooth" });
+        });
+      };
+      inlineBtn.addEventListener("click", () => "morphing" in card.dataset || setInline(!card.classList.contains("demo-open")));
+      const self = { close: () => card.classList.contains("demo-open") && setInline(false) };
+      return self;
+    });
+    closeInlineDemo = () => inlines.forEach((o) => o.close());
 
     // a scroll over a demo belongs to the demo. the demo itself stops it falling through to the page too, this just
     // doesn't wait on that: the page holds still while the pointer's over one and lets go when it leaves
@@ -1170,6 +1217,10 @@
     // visit, on the route's own grid, and only where there's room beside the column
     const route = page.querySelector(".route");
     const grassLayer = page.querySelector(".route-grass");
+    // the bottom of every flower and tuft is drawn again in with the Pokémon out walking, and everything in there is
+    // sorted by where it touches the ground like the games do. a plant lower on screen than a walker's feet covers
+    // their legs, one behind them stays behind, so they go through the beds instead of floating over them
+    const frontLayer = page.querySelector(".route-walk"), twins = new WeakMap();
     const MONS = ["charmander", "squirtle", "chikorita", "cyndaquil", "totodile", "treecko", "torchic", "turtwig", "chimchar",
       "snivy", "tepig", "chespin", "froakie", "rowlet", "litten", "popplio", "vaporeon", "jolteon", "flareon", "espeon",
       "umbreon", "leafeon", "glaceon", "sylveon"];
@@ -1218,12 +1269,20 @@
       inView.disconnect();
       onScreen.clear();
       grassLayer.textContent = "";
+      frontLayer.querySelectorAll(":scope > .decor").forEach((d) => d.remove());
       const c = cellPx(), W = page.clientWidth, off = route.offsetTop;
       const pw = 32 * c, ph = 30 * c, pad = 2 * c, edge = (W - Math.min(1060, W - 48)) / 2;
       // go by where the sections really are, since the work one gets a lot wider while the demo's open
       const blocks = [...page.querySelectorAll(".sect")].map((s) => ({ t: s.offsetTop - off, b: s.offsetTop - off + s.offsetHeight, l: s.offsetLeft, r: s.offsetLeft + s.offsetWidth }));
+      // and the cards themselves, since Nexus's nudge to the right pokes out past its section's box
+      const pr = page.getBoundingClientRect();
+      for (const el of page.querySelectorAll("#page .project--feature, #page .project-row, #page .about-card, #page .contact-grid > *")) {
+        const q = el.getBoundingClientRect();
+        if (q.width) blocks.push({ t: q.top - pr.top - off, b: q.bottom - pr.top - off, l: q.left - pr.left, r: q.right - pr.left });
+      }
       let seed = 1301;
       const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      blocks.push(...meadow(c, off, rand));
       const snap = (v) => Math.round(v / c) * c;
       const top = 61 * c + 8 * c, bottom = foot.offsetTop - off - ph - 6 * c;
       for (let y = top, left = true, slot = 0; y < bottom; y += 460 + rand() * 300, left = !left, slot++) {
@@ -1238,7 +1297,8 @@
           const [from, to] = left ? [0, lo] : [hi, W];
           const pondW = [56, 40].map((w) => w * c).find((w) => to - from - w - 2 * pad >= 0);
           if (pondW && py + pondH < bottom + ph) {
-            dig(pondW, pondH, snap(from + pad + across * (to - from - pondW - 2 * pad)), py, left, from, to);
+            const px = snap(from + pad + across * (to - from - pondW - 2 * pad));
+            dig(pondW, pondH, px, lift(py, pondH, px, pondW, c, off), left, from, to);
             continue;
           }
         }
@@ -1263,9 +1323,307 @@
         hide(patch);
         inView.observe(patch);
       }
+      decorate(c, W, top, bottom, blocks, rand);
       if (had >= 0) grassLayer.children[Math.min(had, grassLayer.children.length - 1)]?.focus({ preventScroll: true });
       // the Pokémon out walking go wherever the grass isn't, so they move whenever it does
       page.dispatchEvent(new Event("planted"));
+    }
+    // Aerith's flower beds, since she's on Nexus's thumbnail, plus the odd clump of flowers and tall grass all the
+    // way down the route. everything's on the game's 16 cell tiles. none of it's in anyone's way: the Pokémon walk
+    // straight through, with the bottoms of the plants drawn again over their feet
+    const FLOWER = 16, TUFT = 16;
+    // flowers in a bed are offset half a tile every other row, like Floaroma's field, and 12 cells apart down so the
+    // leaves of one row tuck under the blooms of the next
+    function bed(cols, rows, corners) {
+      const out = [];
+      for (let y = 0; y < rows; y++) for (let x = 0; x < cols - (y % 2); x++) {
+        const edge = (y === 0 || y === rows - 1) && (x === 0 || x === cols - 1 - (y % 2));
+        if (corners && edge) continue;
+        out.push([x * FLOWER + (y % 2) * 8, y * 12]);
+      }
+      return out;
+    }
+    // loose clumps for out along the route, in half tiles across like the Triforce, so they lean and scatter
+    // instead of all being the same little brick. any of them can be flipped too
+    const POSIES = [["#.#", ".#."], [".#", "#.#"], ["#..", ".#.#", "..#."], [".#..", "#.#.", "...#"], ["#.#..", ".#..#"],
+      ["..#", "#..", ".#."], ["#...#", ".#.#."], [".#.#", "#.#."], ["#.", ".#", "..#"]];
+    // tall grass in all sorts of shapes, tufts 16 across and 14 down so each row's tips cover the one behind
+    // never fewer than three tufts, a lone one just looks like something got left behind
+    const GRASS = [["###"], ["##", ".#"], ["#..", "###"], [".#.", "###"], ["##.", "###", ".##"],
+      ["###", "#.#"], ["####", ".##."], ["##", "##", "#."], ["#.", "##", ".#"]];
+    // a Triforce of flowers by the About card, since Zelda's on it: Power on top in red for Ganon, Wisdom bottom left
+    // in blue for Zelda, Courage bottom right in green for Link. in half tiles across, a row per line, with the upside
+    // down one in the middle left empty. the big one if there's room, the small one if not
+    const RED = 4, BLUE = 2, GREEN = 5;
+    const TRIFORCE = [
+      [[5], [4, 6], [3, 5, 7], [2, 8], [1, 3, 7, 9], [0, 2, 4, 6, 8, 10]],
+      [[3], [2, 4], [1, 5], [0, 2, 4, 6]],
+    ];
+    const piece = (tri, row, u) => row < tri.length / 2 ? RED : u < tri[tri.length - 1].at(-1) / 2 ? BLUE : GREEN;
+    // Shaymin, standing in the hole in the middle of the Triforce. Sky Forme while it's day, and back to Land Forme
+    // at night like in the games. she never wanders off, just looks around every so often. same 32 cell HGSS frames
+    // as the walkers, but she isn't one, so a reshuffle of the walkers leaves her be
+    const LOOK = { up: [0, 0], down: [0, 2], left: [1, 0], right: [1, 2] };
+    const STANCE = { land: [9, 14, 29], sky: [10, 12, 30] };
+    // where her pixels actually are in the frame facing you (left, top, right, bottom), since neither forme's drawn in
+    // the middle of it and Sky Forme's a lot bigger
+    const DRAWN = { land: [7, 16, 24, 30], sky: [4, 12, 28, 31] };
+    const forme = () => (root.classList.contains("dark") ? "land" : "sky");
+    const nap = (ms) => new Promise((r) => setTimeout(r, ms));
+    let shay = null;
+    function shaymin(field, front, tri, c) {
+      ["land", "sky"].forEach((f) => { new Image().src = `assets/walkers/shaymin-${f}.png`; });
+      const el = document.createElement("button"), shadow = document.createElement("span"), body = document.createElement("span");
+      el.type = "button";
+      el.className = "shaymin";
+      el.setAttribute("aria-label", "Shaymin");
+      shadow.className = "shadow";
+      body.className = "body";
+      el.append(shadow, body);
+      // dead centre of the upside down triangle by the pixels, not the grid, so she can land on half cells. the
+      // flowers' art sits a cell and a half into its tile, and the hole runs from under the bottom of the top
+      // triangle's last row down to the top of the bottom row, with its middle a bit above halfway since it narrows
+      const half = tri.length / 2, top = (half - 1) * 12 + 15, bottom = (tri.length - 1) * 12;
+      const hole = [tri.at(-1).at(-1) * 4 + 8.75, top + (bottom - top) * 0.42];
+      front.append(el);
+      shay = { el, body, shadow, field, front, hole, c, dir: "down", step: 0, busy: false };
+      dress(shay);
+
+      // Sky Forme's flying, so her wings never stop. Land Forme only shuffles her feet when she turns
+      const flap = setInterval(() => {
+        if (!el.isConnected) return clearInterval(flap);
+        if (shay.forme === "sky" && !calm()) { shay.step ^= 1; pose(shay); }
+      }, 280);
+      const idle = async () => {
+        if (!el.isConnected) return;
+        if (!shay.busy) {
+          shay.dir = shay.dir === "down" ? ["left", "right", "left", "right", "up"][Math.floor(Math.random() * 5)] : "down";
+          if (shay.forme === "land" && !calm()) for (const st of [1, 0]) { shay.step = st; pose(shay); await nap(140); }
+          pose(shay);
+        }
+        setTimeout(idle, shay.dir === "down" ? 2500 + Math.random() * 4000 : 700 + Math.random() * 900);
+      };
+      setTimeout(idle, 1500 + Math.random() * 3000);
+      el.addEventListener("click", () => cheer(shay));
+    }
+    function pose(s) {
+      const [col, row] = LOOK[s.dir];
+      s.body.style.backgroundPosition = `${col * 100}% ${(row + s.step) / 3 * 100}%`;
+    }
+    function dress(s) {
+      s.forme = forme();
+      s.body.style.backgroundImage = `url("assets/walkers/shaymin-${s.forme}.png")`;
+      const [l, t, r, b] = DRAWN[s.forme], [hx, hy] = s.hole, x = hx - (l + r) / 2, y = hy - (t + b) / 2;
+      // off the cell grid is fine, off the screen's pixel grid smears her
+      Object.assign(s.el.style, { left: Math.round(x * s.c) + "px", top: Math.round(y * s.c) + "px" });
+      // her feet still sort her against the rows in front and behind
+      ground(s.el, s.front, y + b, s.c);
+      const [sl, sw, sy] = STANCE[s.forme];
+      s.shadow.style.setProperty("--sl", sl); s.shadow.style.setProperty("--sw", sw); s.shadow.style.setProperty("--sy", sy);
+      // only her pixels and her shadow take a click, not the whole 32 cell frame, or she'd steal the flowers around her
+      s.el.style.clipPath = `inset(${t * s.c}px ${(32 - Math.max(r, sl + sw + 2)) * s.c}px ${(32 - Math.max(b, sy + 2)) * s.c}px ${Math.min(l, sl - 2) * s.c}px)`;
+      pose(s);
+    }
+    // she turns to you, hops, and the Triforce ripples out from her feet. when the theme's flipped she also blinks
+    // white a few times like a form change in battle and comes down as the other forme
+    async function morph(s, change) {
+      if (s.busy) return;
+      s.busy = true;
+      Object.assign(s, { dir: "down", step: 0 });
+      pose(s);
+      if (calm()) { if (change) dress(s); s.busy = false; return; }
+      const c = cellPx(), at = s.el.getBoundingClientRect(), mx = at.left + at.width / 2, my = at.top + at.height * 0.8;
+      const hop = [0, -2, -3, -2, 0].map((k) => ({ transform: `translateY(${k * c}px)` }));
+      s.el.animate(hop, { duration: 320, easing: "steps(4)" });
+      for (const f of s.field.querySelectorAll(".fl")) {
+        const q = f.getBoundingClientRect(), d = Math.hypot(q.left + q.width / 2 - mx, q.top + q.height / 2 - my) / c;
+        for (const el of [f, twins.get(f)]) el?.animate(hop, { duration: 320, delay: 60 + d * 9, easing: "steps(4)" });
+      }
+      if (change) {
+        const white = (on) => { s.body.style.filter = on ? "brightness(0) invert(1)" : ""; };
+        for (const ms of [90, 90, 90, 90]) { white(true); await nap(ms); white(false); await nap(ms); }
+        white(true);
+        await nap(160);
+        dress(s);
+        await nap(120);
+        white(false);
+      } else await nap(340);
+      s.busy = false;
+    }
+    // clicked, she's happy to see you like the walkers are: the bubble over her head and her cry, the forme she's in's
+    // own, while she hops and the flowers go with her
+    function cheer(s) {
+      if (s.busy) return;
+      const c = s.c, bubble = document.createElement("span"), [l, t, r] = DRAWN[s.forme];
+      bubble.className = "emote on";
+      const x = parseFloat(s.front.style.left) + parseFloat(s.el.style.left), y = parseFloat(s.front.style.top) + parseFloat(s.el.style.top);
+      bubble.style.transform = `translate(${Math.round(x + Math.round((l + r) / 2 - 7.5) * c)}px, ${Math.round(y + (t - 17) * c)}px)`;
+      page.querySelector(".route-emote").append(bubble);
+      setTimeout(() => bubble.remove(), 1700);
+      const said = page.querySelector("#encounter");
+      if (said) said.textContent = "Shaymin looks happy to see you!";
+      if (sfxOn) Object.assign(new Audio(`assets/cries/shaymin-${s.forme}.mp3`), { volume: CRY }).play().catch(() => {});
+      morph(s, false);
+    }
+    new MutationObserver(() => {
+      if (shay?.el.isConnected && shay.forme !== forme()) morph(shay, true);
+    }).observe(root, { attributes: true, attributeFilter: ["class"] });
+
+    function plantFlowers(field, front, spots, tints, rand, c, stray = 0.18) {
+      // the sheet's rows: pink, purple, blue, yellow, then the red and green that only the Triforce uses. a spot can
+      // carry its own colour, otherwise it's its row's with the odd stray
+      for (const [fx, fy, own] of spots) {
+        const k = own ?? (rand() < stray ? Math.floor(rand() * 3) : tints[Math.floor(fy / 12) % tints.length]);
+        const [back, fore] = [field, front].map((layer) => {
+          const f = document.createElement("span");
+          f.className = "fl";
+          Object.assign(f.style, { left: fx * c + "px", top: fy * c + "px" });
+          f.style.setProperty("--k", k);
+          return layer.appendChild(f);
+        });
+        ground(fore, front, fy + 14, c);
+        twins.set(back, fore);
+      }
+    }
+    function plantGrass(field, front, shape, c) {
+      shape.forEach((row, ry) => [...row].forEach((cell, rx) => {
+        if (cell !== "#") return;
+        const [back, fore] = [field, front].map((layer) => {
+          const t = document.createElement("span");
+          t.className = "tuft" + (rx % 2 ? " r" : "");
+          Object.assign(t.style, { left: rx * TUFT * c + "px", top: ry * 14 * c + "px" });
+          return layer.appendChild(t);
+        });
+        ground(fore, front, ry * 14 + 15, c);
+        twins.set(back, fore);
+      }));
+    }
+    // where a plant meets the ground, in whole cells down the route, as its place in the depth sort. the box it's in
+    // doesn't make its own stacking context, so this sorts against the walkers directly
+    // the box can ride up and down the page later (see ride), so the ground line is kept and the sort redone from it
+    const ground = (el, box, y, c) => { el.dataset.g = y; el.style.zIndex = Math.round(parseFloat(box.style.top) / c + y); };
+    // a decoration is its own box on the grass layer with a twin in with the walkers, same spot and size
+    function place(x, y, w, h, kind) {
+      const field = document.createElement("div"), front = document.createElement("div");
+      field.className = front.className = "decor " + kind;
+      field.setAttribute("aria-hidden", "true");
+      for (const el of [field, front]) Object.assign(el.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
+      grassLayer.append(field);
+      frontLayer.append(front);
+      return [field, front];
+    }
+    const size = (spots, unit, down) => [Math.max(...spots.map(([x]) => x)) + unit, Math.max(...spots.map(([, y]) => y)) + down];
+
+    function meadow(c, off, rand) {
+      const card = page.querySelector(".project--nexus");
+      if (!card || card.offsetParent === null) return [];
+      const pr = page.getBoundingClientRect(), r = card.getBoundingClientRect(), t16 = 16 * c, W = page.clientWidth;
+      const cardL = r.left - pr.left, cardR = r.right - pr.left, cardT = r.top - pr.top - off;
+      const out = [];
+      // Aerith's yellow flowers, the ones she sells in Midgar, with a row of pink running through
+      for (const b of [{ side: "l", at: 0.15, cols: 5, rows: 6, tints: [3, 3, 0, 3, 3, 0] }, { side: "r", at: 0.5, cols: 4, rows: 4, tints: [3, 0, 3, 3] }]) {
+        const room = b.side === "l" ? cardL - 2 * c : W - cardR - 2 * c;
+        const cols = Math.min(b.cols, Math.floor((room - 8 * c) / t16));
+        const y = Math.round((cardT + b.at * r.height) / c) * c;
+        // it stops short of the card's bottom edge, so nothing spills down next to the More projects heading
+        const rows = Math.min(b.rows, Math.floor(((cardT + r.height - 4 * c - y) / c - FLOWER) / 12) + 1);
+        if (cols < 2 || rows < 2) continue;
+        const spots = bed(cols, rows, true), [w, h] = size(spots, FLOWER, FLOWER).map((v) => v * c);
+        if (spots.length < 3) continue;
+        const x = Math.round((b.side === "l" ? (room - w) / 2 + c : cardR + 2 * c + (room - w) / 2) / c) * c;
+        const [field, front] = place(x, y, w, h, "meadow");
+        // just hers, no strays
+        plantFlowers(field, front, spots, b.tints, rand, c, 0);
+        out.push({ t: y - 4 * c, b: y + h + 4 * c, l: b.side === "l" ? 0 : x, r: b.side === "l" ? x + w : W });
+      }
+      // first choice is the empty corner under the links card, right above where Link chases the cucco. beside the
+      // About card (Zelda's in its interests) if that corner's too tight
+      const rect = (sel) => { const el = page.querySelector(sel), q = el?.getBoundingClientRect(); return q && q.width ? { l: q.left - pr.left, r: q.right - pr.left, t: q.top - pr.top - off, b: q.bottom - pr.top - off } : null; };
+      const form = rect("#page .contact-grid > :first-child"), links = rect("#page .contact-grid > :last-child"), about = rect("#page .about-card");
+      const spaces = [];
+      if (form && links) spaces.push({ l: form.r + 2 * c, r: W - 2 * c, t: links.b + 6 * c, b: Math.max(form.b, links.b + 120 * c), lean: 0.2 });
+      if (about) {
+        const left = about.l >= W - about.r;
+        spaces.push(left ? { l: 2 * c, r: about.l - 2 * c, t: about.t, b: about.b } : { l: about.r + 2 * c, r: W - 2 * c, t: about.t, b: about.b });
+      }
+      found: for (const sp of spaces) for (const tri of TRIFORCE) {
+        const spots = tri.flatMap((xs, ry) => xs.map((u) => [u * 8, ry * 12, piece(tri, ry, u)]));
+        const [w, h] = size(spots, FLOWER, FLOWER).map((v) => v * c);
+        if (sp.r - sp.l < w + 4 * c || sp.b - sp.t < h) continue;
+        const x = Math.round((sp.l + (sp.r - sp.l - w) / 2) / c) * c, y = Math.round((sp.t + (sp.b - sp.t - h) * (sp.lean ?? 0.5)) / c) * c;
+        const [field, front] = place(x, y, w, h, "meadow triforce");
+        plantFlowers(field, front, spots, [3], rand, c);
+        shaymin(field, front, tri, c);
+        out.push({ t: y - 6 * c, b: y + h + 6 * c, l: x - 4 * c, r: x + w + 4 * c });
+        break found;
+      }
+      return out;
+    }
+
+    // the rest of the route: a bit of something every so often down both sides, flowers or grass or both together
+    function decorate(c, W, top, bottom, blocks, rand) {
+      // a pond keeps the air over it clear too, its Magikarp jumps about 50 cells up and nothing should be in the way
+      const taken = [...grassLayer.children].map((p) => ({ l: p.offsetLeft - 4 * c, r: p.offsetLeft + p.offsetWidth + 4 * c,
+        t: p.offsetTop - (p.matches(".pond") ? 54 : 4) * c, b: p.offsetTop + p.offsetHeight + 4 * c }));
+      let lastPosy = -1;
+      for (let y = top + 20 * c * rand(); y < bottom; y += 30 * c + rand() * 28 * c) {
+        for (const left of rand() < 0.5 ? [true, false] : [false, true]) {
+          if (rand() < 0.15) continue;
+          const roll = rand();
+          // a clump of a few flowers, a shape of tall grass, or grass with flowers growing along its edge
+          let flowers = [], grass = null;
+          if (roll < 0.4) {
+            // never the same clump twice running
+            let pick;
+            do pick = Math.floor(rand() * POSIES.length); while (pick === lastPosy && POSIES.length > 1);
+            lastPosy = pick;
+            const shape = POSIES[pick], wide = Math.max(...shape.map((row) => row.length)), flip = rand() < 0.5;
+            flowers = shape.flatMap((row, ry) => [...row.padEnd(wide, ".")].flatMap((ch, u) => ch === "#" ? [[(flip ? wide - 1 - u : u) * 8, ry * 12]] : []));
+          } else grass = GRASS[Math.floor(rand() * GRASS.length)];
+          if (roll > 0.75 && grass) {
+            // flowers growing in with the grass, not parked off to the side of it: in the gaps of the shape where
+            // there's grass beside them, or if it hasn't got any, a couple poking out along its front
+            const wide = Math.max(...grass.map((r) => r.length));
+            const at = (rx, ry) => grass[ry]?.[rx] === "#";
+            const holes = grass.flatMap((row, ry) => [...row.padEnd(wide, ".")].flatMap((ch, rx) =>
+              ch === "." && (at(rx - 1, ry) || at(rx + 1, ry) || at(rx, ry - 1) || at(rx, ry + 1)) ? [[rx * TUFT, ry * 14 + 2]] : []));
+            const front = Array.from({ length: wide }, (_, rx) => [rx * TUFT + 4, grass.length * 14 - 6]).filter((_, rx) => at(rx, grass.length - 1));
+            const pool = holes.length ? holes : front.filter((_, i) => i % 2 === Math.floor(rand() * 2));
+            flowers = pool.filter(() => rand() < 0.75);
+            if (!flowers.length && pool.length) flowers = [pool[Math.floor(rand() * pool.length)]];
+          }
+          if (!flowers.length && !grass) continue;
+          const gw = grass ? Math.max(...grass.map((r) => r.length)) * TUFT : 0, gh = grass ? grass.length * 14 + 2 : 0;
+          const [fw, fh] = flowers.length ? size(flowers, FLOWER, FLOWER) : [0, 0];
+          const w = Math.max(gw, fw) * c, h = Math.max(gh, fh) * c;
+          const py = Math.round(y / c) * c;
+          let lo = W, hi = 0;
+          for (const k of blocks) if (k.t < py + h && k.b > py) { lo = Math.min(lo, k.l); hi = Math.max(hi, k.r); }
+          const [from, to] = left ? [c, (lo < W ? lo : W / 2) - 2 * c] : [(hi > 0 ? hi : W / 2) + 2 * c, W - c];
+          if (to - from < w) continue;
+          const px = Math.round((from + rand() * (to - from - w)) / c) * c;
+          if (taken.some((o) => px < o.r && px + w > o.l && py < o.b && py + h > o.t)) continue;
+          const [field, front] = place(px, py, w, h, grass ? "patch" : "meadow");
+          if (grass) plantGrass(field, front, grass, c);
+          const main = Math.floor(rand() * 3), other = (main + 1 + Math.floor(rand() * 2)) % 3;
+          if (flowers.length) plantFlowers(field, front, flowers, rand() < 0.3 ? [main, other] : [main], rand, c);
+          taken.push({ l: px - 4 * c, r: px + w + 4 * c, t: py - 4 * c, b: py + h + 4 * c });
+        }
+      }
+    }
+    // a pond that hangs off the bottom of the card beside it looks dropped there, so it comes up level with the card's
+    // bottom edge, as long as that doesn't put it on top of something already planted
+    function lift(y, h, x, w, c, off) {
+      const pr = page.getBoundingClientRect();
+      const cards = [...page.querySelectorAll(".project--feature, .project-row, .about-card, .contact-grid > *")].map((el) => {
+        const r = el.getBoundingClientRect();
+        return { t: r.top - pr.top - off, b: r.bottom - pr.top - off };
+      });
+      const card = cards.find((k) => k.t < y && k.b > y && k.b < y + h);
+      if (!card) return y;
+      const up = Math.round((card.b - h) / c) * c;
+      const hit = [...grassLayer.children].some((p) => p.offsetTop < y && p.offsetTop + p.offsetHeight > up - 50 * c && p.offsetLeft < x + w && p.offsetLeft + p.offsetWidth > x);
+      return hit ? y : up;
     }
     function dig(w, h, x, y, left, lo, hi) {
       const pond = document.createElement("button");
@@ -1299,8 +1657,37 @@
     // nothing the grass cares about
     let plantedW = innerWidth;
     window.addEventListener("resize", () => { if (innerWidth !== plantedW) { plantedW = innerWidth; replantSoon(); } });
-    // the sections changing size (the demo opening, mostly) moves the gaps, and this waits out the widen animation
-    const sizes = new ResizeObserver(replantSoon);
+    // a card changing height (the demo opening, mostly) doesn't replant. everything just rides along with whatever's
+    // above it, so the grass, flowers and ponds stay put beside their cards instead of the whole route reshuffling.
+    // it's all worked out from where things were when they were planted, never from the last frame, so a demo
+    // opened and closed a hundred times still lands everything exactly back where it started
+    const anchors = () => [...page.querySelectorAll(".sect, .project--feature, .project-row, .about-card, .contact-grid > *, .page-foot")];
+    // by layout, not by what's on screen, since the sections rising in are still nudged down until they're reached
+    const bottomOf = (el) => {
+      let y = el.offsetHeight;
+      for (let at = el; at && at !== page; at = at.offsetParent) y += at.offsetTop;
+      return y - route.offsetTop;
+    };
+    let planted = [];
+    page.addEventListener("planted", () => {
+      planted = anchors().map((el) => [el, bottomOf(el)]).sort((p, q) => p[1] - q[1]);
+      for (const el of [...grassLayer.children, ...frontLayer.querySelectorAll(":scope > .decor")]) el.dataset.y = parseFloat(el.style.top);
+    });
+    function ride() {
+      if (!planted.length || document.readyState !== "complete") return replantSoon();
+      const now = new Map(planted.map(([el, b]) => [el, bottomOf(el) - b]));
+      // where something planted at y is now: moved as far as the bottom of the last thing above it
+      const at = (y) => y + planted.reduce((d, [el, b]) => (b <= y ? now.get(el) : d), 0);
+      const c = cellPx();
+      for (const el of [...grassLayer.children, ...frontLayer.querySelectorAll(":scope > .decor, :scope > [data-up]")]) {
+        if (!el.dataset.y) continue;
+        el.style.top = at(+el.dataset.y) + "px";
+        // a clump that moved but kept its old depth would draw over whoever's walking under it
+        for (const k of el.querySelectorAll(":scope > [data-g]:not([data-up])")) ground(k, el, +k.dataset.g, c);
+      }
+      page.dispatchEvent(new CustomEvent("rode", { detail: at }));
+    }
+    const sizes = new ResizeObserver(ride);
     page.querySelectorAll(".sect").forEach((s) => sizes.observe(s));
     window.addEventListener("load", plant, { once: true });
     plant();
@@ -1338,17 +1725,51 @@
       el.animate(frames, { duration: total * 1000 / 60 });
     }
 
+    // a flower you click hops, a couple of cells up and back down in whole steps
+    // the front copy has to move with it, it's the same plant
+    const twin = (el) => twins.get(el);
+    grassLayer.addEventListener("click", (e) => {
+      const f = e.target.closest(".decor .fl, .decor .tuft");
+      if (!f || f.getAnimations().length || f.dataset.busy) return;
+      const c = cellPx(), both = [f, twin(f)].filter(Boolean);
+      // the grass out along the route is tall grass too, so it turns something up like a patch does
+      if (f.matches(".tuft")) return out < 2 ? tuftEncounter(f, both, c) : rustle(both, c, calm() ? 0 : 520);
+      both.forEach((el) => el.animate([0, -2, -3, -2, 0].map((k) => ({ transform: `translateY(${k * c}px)` })), { duration: calm() ? 0 : 320, easing: "steps(4)" }));
+    });
+    // the grass layer sits under the walkers and the plants' front pieces, so for as long as something's out the patch
+    // or pond moves up over all of them. its own grass still covers it, that's inside the patch. a marker holds its
+    // place, and if a replant cleared the marker out the patch it belonged to is gone too
+    const UP = 100000;
+    function bringUp(patch) {
+      const mark = document.createComment(""), focused = document.activeElement === patch;
+      patch.replaceWith(mark);
+      Object.assign(patch.style, { zIndex: UP });
+      patch.dataset.up = "";
+      frontLayer.append(patch);
+      if (focused) patch.focus({ preventScroll: true });
+      return () => {
+        const focused = document.activeElement === patch;
+        patch.style.zIndex = "";
+        delete patch.dataset.up;
+        if (!mark.isConnected) return patch.remove();
+        mark.replaceWith(patch);
+        if (focused) patch.focus({ preventScroll: true });
+      };
+    }
     grassLayer.addEventListener("click", async (e) => {
       const patch = e.target.closest(".tallgrass, .pond");
       if (!patch || patch.dataset.busy) return;
       patch.dataset.busy = "1";
       const room = out < 2;
       if (room) out++;
-      try { await (patch.matches(".pond") ? fish(patch, room, e) : encounter(patch, room, e)); } finally { if (room) out--; delete patch.dataset.busy; }
+      const back = room && bringUp(patch);
+      try { await (patch.matches(".pond") ? fish(patch, room, e) : encounter(patch, room, e)); } finally { back?.(); if (room) out--; delete patch.dataset.busy; }
     });
 
     // mostly it's a Magikarp, which flops up out of the water twice, Splash and all, and drops back in. the rest of
     // the time it's one of a few other water types that just surfaces, bobs and ducks back under
+    // uncommon, not rare. nobody stays on a portfolio long enough to grind for one, so about one in five gets to see it
+    const SHINY = 1 / 5;
     const KARP = 19;
     // with a fractional cell size the clip's edge lands between pixels, so "just under it" can still leave the top
     // row of the sprite peeking out as a thin dark line. two more pixels down, and hidden outright while it's resting
@@ -1368,7 +1789,7 @@
         pond.style.setProperty("--sy", sy);
       }
       if (!room) return ripple(pond, c, fast ? 0 : 600);
-      const shiny = Math.random() < 1 / 12;
+      const shiny = Math.random() < SHINY;
       if (Math.random() >= 0.55) {
         let name;
         do name = SWIMMERS[Math.floor(Math.random() * SWIMMERS.length)]; while (name === lastSwimmer);
@@ -1455,7 +1876,7 @@
         do name = MONS[Math.floor(Math.random() * MONS.length)]; while (name === last);
         last = name;
       }
-      const shiny = !!name && Math.random() < 1 / 12;
+      const shiny = !!name && Math.random() < SHINY;
       let ready = null;
       if (name) { mon.src = `assets/mons/${name}${shiny ? "-shiny" : ""}.png`; ready = mon.decode().catch(() => {}); }
       // the rustle moves in whole cells, like the game's
@@ -1491,6 +1912,97 @@
       hide(patch);
     }
 
+    // an encounter out of one of the route's grass tufts. same pick, rustle, hop and cry as a patch, standing in the
+    // gap behind the tuft you clicked with its feet 5 cells into it, so that tuft and anything in front covers them
+    // a tuft by a card has less room than a patch, which is only ever planted where the widest sprite fits. this is
+    // how far across (in cells) it has to stand to clear the cards, still somewhere along its own row of grass, or
+    // null if it can't
+    const CARDS = ":is(.project--feature, .project-row, .pixel-card, .sect-bar, .list-head, .see-more, .contact-links, .to-desktop)";
+    function clearOf(box, tuft, w, h, c) {
+      const b = box.getBoundingClientRect(), tx = parseFloat(tuft.style.left) / c, ty = parseFloat(tuft.style.top) / c;
+      const top = b.top + (ty + 5 - h) * c, bottom = b.top + (ty + 5) * c, mid = tx + 8;
+      const row = [...box.querySelectorAll(":scope > .tuft")].filter((t) => t.style.top === tuft.style.top).map((t) => parseFloat(t.style.left) / c);
+      let lo = -Infinity, hi = Infinity;
+      for (const el of page.querySelectorAll(CARDS)) {
+        const r = el.getBoundingClientRect();
+        if (!r.width || r.bottom <= top || r.top >= bottom) continue;
+        const l = (r.left - b.left) / c, rr = (r.right - b.left) / c;
+        if (rr <= mid) lo = Math.max(lo, rr); else if (l >= mid) hi = Math.min(hi, l); else return null;
+      }
+      const from = Math.max(lo + w / 2 + 1, Math.min(...row) + 4), to = Math.min(hi - w / 2 - 1, Math.max(...row) + 12);
+      return from > to ? null : Math.round(Math.min(Math.max(mid, from), to) - mid);
+    }
+    async function tuftEncounter(tuft, both, c) {
+      out++;
+      // one at a time out of any one tuft, or a double click had two stood on top of each other
+      tuft.dataset.busy = "1";
+      const box = tuft.parentElement, fast = calm();
+      let name, row = [];
+      const shiny = Math.random() < SHINY;
+      const clip = document.createElement("span"), mon = document.createElement("img"), spark = document.createElement("span");
+      clip.className = "peek";
+      spark.className = "sparkle";
+      mon.alt = "";
+      const pick = () => {
+        do name = MONS[Math.floor(Math.random() * MONS.length)]; while (name === last);
+        mon.src = `assets/mons/${name}${shiny ? "-shiny" : ""}.png`;
+        return mon.decode().catch(() => {});
+      };
+      const ready = pick();
+      try {
+        await rustle(both, c, fast ? 0 : 480);
+        await ready;
+        if (!box.isConnected) return;
+        // too wide to clear the card next to it even sidestepping, so something else comes out instead
+        let dx = clearOf(box, tuft, mon.naturalWidth, mon.naturalHeight, c);
+        for (let tries = 0; dx === null && tries < 8; tries++) {
+          await pick();
+          dx = clearOf(box, tuft, mon.naturalWidth, mon.naturalHeight, c);
+        }
+        dx ??= 0;
+        last = name;
+        const w = mon.naturalWidth, h = mon.naturalHeight;
+        const tx = Math.round(parseFloat(tuft.style.left) / c) + dx, ty = Math.round(parseFloat(tuft.style.top) / c);
+        // the clip runs 20 cells past the box both ways so a wide one never gets its sides cut, and ends at its feet
+        Object.assign(clip.style, { left: -20 * c + "px", right: -20 * c + "px", top: (ty + 5 - 48) * c + "px", height: 48 * c + "px" });
+        Object.assign(mon.style, { width: w * c + "px", height: h * c + "px", left: (20 + tx + 8 - Math.floor(w / 2)) * c + "px" });
+        clip.append(mon);
+        // whatever comes out of the grass is on top of everything but the grass it came out of. down in the grass layer
+        // every plant further up the route drew over its head. its row draws in full on top so its feet stay buried
+        const fore = twin(tuft), front = fore?.parentElement ?? box;
+        clip.style.zIndex = UP;
+        if (fore) {
+          row = [...front.querySelectorAll(":scope > .tuft")].filter((t) => t.style.top === fore.style.top);
+          for (const t of row) Object.assign(t.style, { clipPath: "none", zIndex: UP + 1 }), t.dataset.up = "";
+        }
+        front.insertBefore(clip, fore ?? tuft);
+        spark.style.zIndex = UP + 2;
+        front.append(spark);
+        said.textContent = `A wild ${shiny ? "shiny " : ""}${title(name)} appeared!`;
+        if (sfxOn) Object.assign(new Audio(`assets/cries/${name}.mp3`), { volume: CRY }).play().catch(() => {});
+        // the sprites face left, so on the left half of the route they turn round to face the page
+        const r = box.getBoundingClientRect(), flip = r.left + r.width / 2 < page.clientWidth / 2 ? -1 : 1;
+        const at = (y) => ({ transform: `translateY(${y}) scaleX(${flip})` });
+        const hop = -2 * c + "px";
+        mon.style.visibility = "visible";
+        await mon.animate([at(GONE), at("0px")], { duration: fast ? 0 : 360, easing: "steps(6)", fill: "forwards" }).finished;
+        if (!fast) await mon.animate([at("0px"), at(hop), at("0px"), at(hop), at("0px")], { duration: 520, easing: "steps(8)" }).finished;
+        if (shiny) sparkleAt(spark.parentElement, tx + 8 - Math.floor(w / 2) + w / 2, ty + 5 - h / 2, c, fast);
+        await new Promise((res) => setTimeout(res, 1500));
+        await mon.animate([at("0px"), at(GONE)], { duration: fast ? 0 : 320, easing: "steps(6)", fill: "forwards" }).finished;
+      } finally {
+        clip.remove();
+        spark.remove();
+        for (const t of row) {
+          t.style.clipPath = "";
+          delete t.dataset.up;
+          ground(t, t.parentElement, +t.dataset.g, cellPx());
+        }
+        delete tuft.dataset.busy;
+        out--;
+      }
+    }
+
     // a few Pokémon wander the open ground between and beside the cards, each on a path of its own so they never walk
     // into each other or the grass. click one and it stops, turns to you, does the happy face from HGSS and cries, then
     // carries on. the sheets are HGSS overworlds: 32 cell frames, feet on row 28, and this is how tall each one stands
@@ -1499,6 +2011,22 @@
     const HEIGHT = { magikarp: 21, pikachu: 18, eevee: 16, psyduck: 18, chikorita: 18, cyndaquil: 19, totodile: 17,
       togepi: 16, marill: 14, wooper: 14, mudkip: 16, piplup: 16 };
     const LEGENDS = { mew: 26, celebi: 19, jirachi: 19, suicune: 28 };
+    // where the middle of each one's head is, in cells across its 32 cell frame, facing you. the sheets aren't drawn
+    // dead centre (most sit a cell or two left), so the bubble's tail goes off this and not the frame
+    // the round shadow on the ground under each one, like the DS games: left edge, width and the row the feet are on,
+    // in cells of its 32 cell frame, facing up, down, left and right. measured off the sheets, so it sits under the
+    // body and not the tail
+    const SHADOW = {"celebi":[[12,10,28],[10,10,28],[10,12,28],[10,12,28]],"chikorita":[[9,12,28],[9,12,28],[8,14,28],[8,14,28]],
+      "cyndaquil":[[9,12,28],[9,12,28],[6,16,28],[8,16,28]],"eevee":[[9,12,28],[9,12,28],[10,14,28],[6,14,28]],
+      "jirachi":[[6,16,26],[6,16,26],[12,12,27],[6,12,27]],"magikarp":[[5,16,27],[7,14,27],[7,16,27],[7,16,27]],
+      "marill":[[4,18,29],[8,18,29],[9,18,29],[3,18,29]],"mew":[[9,10,26],[9,10,26],[7,12,26],[9,12,26]],
+      "mudkip":[[9,12,28],[9,12,28],[10,14,28],[6,14,28]],"pikachu":[[9,12,28],[9,12,28],[10,12,28],[8,12,28]],
+      "piplup":[[9,12,28],[9,12,28],[10,10,28],[10,10,28]],"psyduck":[[9,12,28],[9,12,28],[10,10,28],[10,10,28]],
+      "suicune":[[4,20,27],[4,20,27],[6,20,27],[0,20,27]],"togepi":[[9,12,28],[9,12,28],[9,12,28],[9,12,28]],
+      "totodile":[[9,12,28],[9,12,28],[10,12,28],[8,12,28]],"wooper":[[8,12,28],[10,12,28],[9,12,28],[9,12,28]]};
+    const FACING = ["up", "down", "left", "right"];
+    const HEAD = { magikarp: 17, pikachu: 15, eevee: 14.5, psyduck: 14.5, chikorita: 16.5, cyndaquil: 15, totodile: 15,
+      togepi: 15, marill: 17, wooper: 15, mudkip: 14.5, piplup: 14.5, mew: 14, celebi: 15, jirachi: 14.5, suicune: 13.5 };
     Object.assign(HEIGHT, LEGENDS);
     // the lineup they get handed paths in, set once a visit so a resize doesn't swap everyone out. Magikarp's always
     // first, and about one visit in six a legendary's wandering about too
@@ -1524,7 +2052,8 @@
       const box = (el, top, up, pad) => ({ l: el.offsetLeft - pad, r: el.offsetLeft + el.offsetWidth + pad, t: top - up, b: top + el.offsetHeight + pad });
       const cards = [...page.querySelectorAll(".sect")].map((s) => box(s, s.offsetTop - off, 2 * c, 2 * c)).sort((a, b) => a.t - b.t);
       if (!cards.length) return [];
-      const spots = [...grassLayer.children].map((p) => box(p, p.offsetTop, (p.matches(".pond") ? 52 : 14) * c, 2 * c));
+      // flower beds aren't in the way, they walk right over them like in Floaroma. the Triforce is, that's Shaymin's
+      const spots = [...grassLayer.children].filter((p) => !p.matches(".decor:not(.triforce)")).map((p) => box(p, p.offsetTop, (p.matches(".pond") ? 52 : 14) * c, 2 * c));
       const floor = foot.offsetTop - off - 4 * c, half = 16 * c, found = [];
       [...cards, { t: floor }].forEach((next, i, all) => {
         if (!i) return;
@@ -1533,9 +2062,14 @@
         const cuts = spots.filter((s) => s.t < feet && s.b > ceil).map((s) => [s.l - half, s.r + half]);
         for (const [a, b] of free(half, W - half, cuts)) found.push({ across: true, at: feet, a, b, room, t: ceil, bt: feet, l: a - half, r: b + half });
       });
+      // the column the Triforce sits in is Shaymin's, nobody walks up and down it. whoever'd go there takes the
+      // open ground on the other side of the section instead
+      const tri = grassLayer.querySelector(".triforce");
+      const shaymins = tri ? { l: tri.offsetLeft - half, r: tri.offsetLeft + tri.offsetWidth + half } : null;
       for (const s of cards) for (const [gl, gr] of [[0, s.l], [s.r, W]]) {
         if (gr - gl < 36 * c) continue;
         const x = Math.round((gl + gr) / 2 / c) * c;
+        if (shaymins && x > shaymins.l && x < shaymins.r) continue;
         const cuts = [...cards, ...spots].filter((o) => o.l < x + half && o.r > x - half).map((o) => [o.t, o.b + 29 * c]);
         const run = free(cards[0].t + 29 * c, floor, cuts).filter(([a, b]) => b - a >= 40 * c && a < s.b && b > s.t)
           .sort(([a, b], [p, q]) => q - p - (b - a))[0];
@@ -1543,7 +2077,7 @@
       }
       const kept = [];
       for (const p of found.sort((p, q) => q.b - q.a - (p.b - p.a))) {
-        if (kept.length < 5 && !kept.some((k) => p.l < k.r && p.r > k.l && p.t < k.bt && p.bt > k.t)) kept.push(p);
+        if (kept.length < 7 && !kept.some((k) => p.l < k.r && p.r > k.l && p.t < k.bt && p.bt > k.t)) kept.push(p);
       }
       return kept;
     }
@@ -1557,12 +2091,17 @@
       w.drawn = drawn;
       w.x = x - 16 * c; w.y = y - 29 * c;
       w.el.style.transform = `translate(${w.x}px, ${w.y}px)`;
+      // feet are the bottom of the frame less 3 cells, the same ground line the plants sort on
+      w.el.style.zIndex = Math.round(y / c);
       w.body.style.backgroundPosition = `${col * 100}% ${(row + w.step) / 3 * 100}%`;
+      const [sl, sw, sy] = SHADOW[w.name]?.[FACING.indexOf(w.dir)] ?? [9, 12, 28];
+      w.shadow.style.setProperty("--sl", sl); w.shadow.style.setProperty("--sw", sw); w.shadow.style.setProperty("--sy", sy);
     }
     // just over its head, a cell to the right of centre like the game's
     const bubbleOver = (w) => {
       const c = cellPx();
-      w.bubble.style.transform = `translate(${w.x + 9 * c}px, ${w.y + (29 - HEIGHT[w.name] - 17) * c}px)`;
+      // the tail's the bubble's 8th column, so that column goes over the head, snapped to a whole cell
+      w.bubble.style.transform = `translate(${w.x + Math.round((HEAD[w.name] ?? 16) - 7.5) * c}px, ${w.y + (29 - HEIGHT[w.name] - 17) * c}px)`;
     };
 
     function wander(w) {
@@ -1608,10 +2147,12 @@
     document.addEventListener("visibilitychange", wake);
 
     function spread() {
-      const had = [...walkLayer.children].indexOf(document.activeElement);
+      const walkers = () => [...walkLayer.querySelectorAll(":scope > .walker")];
+      const had = walkers().indexOf(document.activeElement);
       watching.disconnect();
       awake.clear();
-      walkLayer.textContent = emoteLayer.textContent = "";
+      walkers().forEach((w) => w.remove());
+      emoteLayer.textContent = "";
       const used = new Set(), now = performance.now();
       for (const path of paths()) {
         const name = lineup.find((n) => !used.has(n) && HEIGHT[n] <= path.room);
@@ -1621,11 +2162,11 @@
         el.type = "button";
         el.className = "walker";
         el.setAttribute("aria-label", title(name));
-        el.innerHTML = '<span class="body"></span>';
-        const body = el.firstChild, bubble = document.createElement("span");
+        el.innerHTML = '<span class="shadow"></span><span class="body"></span>';
+        const body = el.querySelector(".body"), shadow = el.firstChild, bubble = document.createElement("span");
         body.style.backgroundImage = `url("assets/walkers/${name}.png")`;
         bubble.className = "emote";
-        const w = { el, body, bubble, path, name, pos: path.a + Math.random() * (path.b - path.a), dir: path.across ? "right" : "down", step: 0 };
+        const w = { el, body, shadow, bubble, path, name, pos: path.a + Math.random() * (path.b - path.a), dir: path.across ? "right" : "down", step: 0 };
         rest(w, now, Math.random() * 3000);
         crowd.set(el, w);
         walkLayer.append(el);
@@ -1633,9 +2174,22 @@
         stand(w);
         watching.observe(el);
       }
-      if (had >= 0) walkLayer.children[Math.min(had, walkLayer.children.length - 1)]?.focus({ preventScroll: true });
+      if (had >= 0) walkers()[Math.min(had, walkers().length - 1)]?.focus({ preventScroll: true });
     }
     page.addEventListener("planted", spread);
+    // a card above grew or shrank: everyone keeps walking, just that much further down (or up) the page
+    page.addEventListener("rode", (e) => {
+      for (const el of walkLayer.querySelectorAll(":scope > .walker")) {
+        const w = crowd.get(el), p = w.path, moved = p.moved ?? 0, home = (p.across ? p.at : p.a) - moved;
+        const d = e.detail(home) - home - moved;
+        if (!d) continue;
+        p.moved = moved + d;
+        if (p.across) p.at += d; else { p.a += d; p.b += d; w.pos += d; if (w.to != null) w.to += d; }
+        p.t += d; p.bt += d;
+        w.drawn = "";
+        stand(w);
+      }
+    });
     spread();
 
     walkLayer.addEventListener("click", (e) => {

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Nexus Sorter live demo</title>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+  <div id="stage">
+    <div id="maya">
+      <nav class="menubar" aria-label="Maya menus">
+        <span>File</span>
+        <span class="menu" data-menu="edit">Edit</span>
+        <span>Create</span><span>Select</span><span>Modify</span><span>Display</span><span>Windows</span><span>Mesh</span>
+        <span>Edit Mesh</span><span>Mesh Tools</span><span>Mesh Display</span><span>Curves</span><span>Surfaces</span><span>Deform</span>
+        <span>UV</span><span>Generate</span><span>Cache</span><span>Arnold</span><span>Help</span>
+        <div class="dropdown" id="editMenu" hidden>
+          <button type="button" data-act="undo"><span>Undo</span><kbd>Ctrl+Z</kbd></button>
+          <button type="button" data-act="redo"><span>Redo</span><kbd>Ctrl+Y</kbd></button>
+        </div>
+      </nav>
+
+      <div class="work">
+        <section class="outliner" aria-label="Outliner">
+          <div class="panel-tab">Outliner</div>
+          <div class="panel-menu"><span>Display</span><span>Show</span><span>Help</span></div>
+          <label class="ol-search"><img src="icons/search.png" alt=""/><input id="olSearch" type="text" placeholder="Search..." spellcheck="false"/></label>
+          <div class="ol-tree" id="olTree" role="tree" tabindex="0"></div>
+        </section>
+
+        <section class="viewport" aria-label="Viewport">
+          <div class="panel-menu"><span>View</span><span>Shading</span><span>Lighting</span><span>Show</span><span>Renderer</span><span>Panels</span></div>
+          <div class="view"><span class="cam">persp</span></div>
+        </section>
+
+        <section class="nexus" aria-label="Nexus Sorter">
+          <div class="ws-tab"><span>Nexus Sorter</span></div>
+          <div class="nx-body">
+            <div class="nx-top">
+              <span>Scope:</span>
+              <select id="scope"><option>Selected Assets</option><option selected>All Assets</option></select>
+              <span>Override:</span>
+              <select id="force"><option>Auto-Detect</option><option>01_CHARACTERS</option><option>02_PROPS</option><option>03_ENVIRONMENT</option><option>04_VFX</option><option>05_LIGHTING</option></select>
+            </div>
+            <input id="filter" class="nx-filter" type="text" placeholder="Filter assets..." spellcheck="false"/>
+            <div class="nx-tree" id="nxTree" role="tree" tabindex="0">
+              <div class="nx-head"><span>Asset</span><span>Status</span><span>Proposed</span><span>Destination</span></div>
+              <div class="nx-rows" id="nxRows"></div>
+            </div>
+            <label class="nx-check" title="Off by default on purpose. Freezing bakes translate/rotate/scale to identity - safe for a plain static prop, but maya will refuse it on anything with an incoming connection (constraints, expressions, anim curves) or on instanced geometry. Rig-shielded assets are always skipped regardless of this checkbox.">
+              <input id="freeze" type="checkbox"/><i></i><span>Freeze unfrozen transforms on commit (rigs and skeletons are always exempt)</span>
+            </label>
+            <p class="nx-feedback" id="feedback"></p>
+            <div class="nx-buttons">
+              <button type="button" id="analyze">Analyze</button>
+              <button type="button" id="commit" disabled>Commit Changes</button>
+              <button type="button" id="export" title="Writes one FBX per sorted asset plus a manifest an engine importer can read. Doesn't change the scene.">Export for Engine...</button>
+            </div>
+            <button type="button" class="nx-drawer-toggle" id="purgeToggle" aria-expanded="false">▸ Advanced: Purge Deprecated Folders</button>
+            <div class="nx-drawer" id="purgeDrawer" hidden>
+              <div class="nx-threshold">
+                <span>Purge folders quarantined more than:</span>
+                <span class="spin"><input id="purgeDays" type="text" inputmode="numeric" value="14"/><span class="suffix">day(s)</span><button type="button" data-step="1" aria-label="More days"></button><button type="button" data-step="-1" aria-label="Fewer days"></button></span>
+              </div>
+              <p class="nx-label" id="purgeDate"></p>
+              <p class="nx-label" id="purgeStatus" hidden></p>
+              <label class="nx-check"><input id="purgeBypass" type="checkbox"/><i></i><span>Bypass threshold and delete all backups immediately</span></label>
+              <label class="nx-check"><input id="purgeConfirm" type="checkbox"/><i></i><span>I understand this permanently deletes these folders - this is not another quarantine step.</span></label>
+              <button type="button" id="purge" disabled>Purge Old Backups</button>
+            </div>
+            <div class="nx-status" id="status">Ready</div>
+          </div>
+        </section>
+      </div>
+
+      <div class="menu-pop" id="destMenu" role="menu" hidden></div>
+      <div class="tip" id="tip" hidden></div>
+    </div>
+  </div>
+  <script src="scene.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -292,6 +292,7 @@ body {
 .profile-name { margin: 0; font-family: 'Nunito', sans-serif; font-size: 42px; line-height: 1.15; color: #7B4F2E; }
 :root.dark .profile-name { color: #30e86a; }
 .profile-role { margin: 6px 0 0; font-family: 'Nunito', sans-serif; font-size: 16px; opacity: 0.85; }
+.resume-btn { display: inline-block; margin-top: 14px; font-size: 14px; text-decoration: none; }
 .about-heading { margin: 0 0 14px 0; font-family: 'Nunito', sans-serif; font-size: 18px; }
 .about-section { margin: 26px 0 10px; font-family: 'Nunito', sans-serif; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }
 .interests { margin: 0; padding-left: 20px; }
@@ -333,11 +334,16 @@ body {
 /* Link's feet are 13 rows up from the bottom of his frame (the net swings through the rest), so the box ends at his feet
    and he stands on the same ground as the cucco */
 .runner.link i { margin-bottom: -26px; }
-/* a little oval on the ground under each of them, like the game, in place of a drop shadow that smeared in motion */
-.runner::after { content: ""; position: absolute; left: 50%; bottom: -3px; width: 26px; height: 6px; margin-left: -13px; border-radius: 50%; background: rgba(0,0,0,0.18); }
+/* a little oval on the ground under each of them, like the game, stepped in their own pixels the same as the
+   Pokémon's: 12 across and 4 down for the cucco, 14 for Link, two pixel corners. --sx is a corner's share of the width */
+.runner::after {
+  content: ""; position: absolute; left: 50%; bottom: -4px; width: 24px; height: 8px; margin-left: -12px; background: rgba(0,0,0,0.18); --sx: 16.667%;
+  clip-path: polygon(var(--sx) 0, calc(100% - var(--sx)) 0, calc(100% - var(--sx)) 25%, 100% 25%, 100% 75%, calc(100% - var(--sx)) 75%,
+    calc(100% - var(--sx)) 100%, var(--sx) 100%, var(--sx) 75%, 0 75%, 0 25%, var(--sx) 25%);
+}
 /* nothing of them shows, shadows included, until both sprite sheets are in */
 .chase-layer:not(.ready) { visibility: hidden; }
-.runner.link::after { left: 48%; width: 30px; margin-left: -15px; }
+.runner.link::after { left: 48%; width: 28px; margin-left: -14px; --sx: 14.286%; }
 :root.dark .runner::after { background: rgba(0,0,0,0.35); }
 /* phones stack them, icon beside its name, and the whole row is the link */
 @media (max-width: 768px) {
@@ -409,6 +415,9 @@ body {
 :root.dark .project-title { color: #30e86a; }
 
 .project--feature { display: block; }
+/* a second featured project gets a line between it and the first, so they don't run together */
+.project--feature + .project--feature { margin-top: 26px; padding-top: 22px; border-top: 2px dashed rgba(17,17,17,0.25); }
+:root.dark .project--feature + .project--feature { border-top-color: rgba(255,255,255,0.2); }
 .project-blurb { margin: 18px 0 0; line-height: 1.7; }
 .project-sub { margin: 20px 0 8px; font-family: 'Nunito', sans-serif; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }
 .project-points { margin: 0; padding-left: 20px; line-height: 1.6; }
@@ -687,13 +696,23 @@ body { overflow: visible; background: var(--page-bg); }
 .route-emote { z-index: 2; }
 /* an HGSS overworld frame is 32 cells with the feet on row 28. the sheet is two columns by four rows: back and front
    view down the first, facing left and right down the second, two steps each. moved about by transform */
-.walker {
+.walker, .shaymin {
   position: absolute; left: 0; top: 0; width: calc(var(--c) * 32); height: calc(var(--c) * 32); padding: 0; border: 0;
   background: none; pointer-events: auto; cursor: var(--glove);
 }
-.walker .body { position: absolute; inset: 0; background: 0 0 / 200% 400% no-repeat; }
-:root.dark .walker .body { filter: brightness(0.82) saturate(0.9); }
-.walker:focus-visible { outline: 3px solid #0d1424; outline-offset: 2px; box-shadow: 0 0 0 3px #fff; border-radius: 2px; }
+.walker .body, .shaymin .body { position: absolute; inset: 0; background: 0 0 / 200% 400% no-repeat; }
+/* the DS games' round shadow, a flat 4 cell tall oval stepped in pixels, a bit wider than the feet and tucked up
+   under them, so it's mostly behind the body and shows round the bottom like HGSS's. it's inside the walker, so the plants in front cover it too */
+.walker .shadow, .shaymin .shadow {
+  position: absolute; left: calc(var(--c) * (var(--sl) - 2)); top: calc(var(--c) * (var(--sy) - 3));
+  width: calc(var(--c) * (var(--sw) + 4)); height: calc(var(--c) * 4); background: rgba(8, 24, 26, 0.3); pointer-events: none;
+  clip-path: polygon(calc(var(--c) * 2) 0, calc(100% - var(--c) * 2) 0, calc(100% - var(--c) * 2) var(--c), 100% var(--c),
+    100% calc(var(--c) * 3), calc(100% - var(--c) * 2) calc(var(--c) * 3), calc(100% - var(--c) * 2) 100%, calc(var(--c) * 2) 100%,
+    calc(var(--c) * 2) calc(var(--c) * 3), 0 calc(var(--c) * 3), 0 var(--c), calc(var(--c) * 2) var(--c));
+}
+:root.dark .walker .shadow, :root.dark .shaymin .shadow { background: rgba(0, 8, 14, 0.34); }
+:root.dark .walker .body, :root.dark .shaymin .body { filter: brightness(0.82) saturate(0.9); }
+.walker:focus-visible, .shaymin:focus-visible { outline: 3px solid #0d1424; outline-offset: 2px; box-shadow: 0 0 0 3px #fff; border-radius: 2px; }
 /* the ^-^ and ^o^ faces swap back and forth like the game's */
 .emote {
   position: absolute; left: 0; top: 0; width: calc(var(--c) * 15); height: calc(var(--c) * 16); visibility: hidden;
@@ -751,10 +770,64 @@ body { overflow: visible; background: var(--page-bg); }
 
 /* a shiny gets the gen 3 sparkle, 35 frames on one strip. it's drawn at half a cell a pixel because the game's sparkle
    is sized for a 64px battle sprite and these are about half that */
-.tallgrass .sparkle, .pond .sparkle {
+.tallgrass .sparkle, .pond .sparkle, .decor .sparkle {
   position: absolute; z-index: 4; width: calc(var(--c) * 35.5); height: calc(var(--c) * 34.5); visibility: hidden; pointer-events: none;
   background: url("assets/mons/shiny-sparkle.png") 0 0 / calc(var(--c) * 1242.5) 100% no-repeat;
 }
+
+/* flowers and tall grass dotted down the route. each one's 16 cells square off its sheet. the flowers sway on the
+   game's own three frames at half its speed, all in step like the real meadow */
+.decor { position: absolute; }
+.route-grass .decor { pointer-events: auto; }
+/* something peeking out of one of the route's tufts, clipped at its feet like in a patch */
+.decor .peek { position: absolute; overflow: hidden; pointer-events: none; }
+.decor .peek img { position: absolute; bottom: 0; visibility: hidden; transform: translateY(calc(100% + 2px)); image-rendering: pixelated; }
+:root.dark .decor .peek img { filter: brightness(0.82) saturate(0.9); }
+.decor .fl, .decor .tuft { position: absolute; width: calc(var(--c) * 16); height: calc(var(--c) * 16); cursor: var(--glove); }
+.decor .fl {
+  background: url("assets/route/flowers-day.png") 0 calc(var(--c) * -16 * var(--k)) / calc(var(--c) * 48) calc(var(--c) * 96) no-repeat;
+  animation: sway 1.6s infinite;
+}
+:root.dark .decor .fl { background-image: url("assets/route/flowers-night.png"); }
+.decor .tuft { background: url("assets/route/tallgrass-row-day.png") 0 0 / 200% 100% no-repeat; }
+.decor .tuft.r { background-position-x: 100%; }
+:root.dark .decor .tuft { background-image: url("assets/route/tallgrass-row-night.png"); }
+/* the copies in with the walkers are only each plant's bottom few rows, a flower's leaves and a tuft's front blades,
+   and they're depth sorted against them by where they meet the ground */
+.route-walk .decor { pointer-events: none; }
+.route-walk .fl, .route-walk .tuft { clip-path: inset(62% 0 0 0); cursor: default; }
+@keyframes sway {
+  0% { background-position-x: 0; animation-timing-function: step-end; }
+  20% { background-position-x: calc(var(--c) * -16); animation-timing-function: step-end; }
+  70% { background-position-x: calc(var(--c) * -32); animation-timing-function: step-end; }
+  100% { background-position-x: calc(var(--c) * -32); }
+}
+@media (prefers-reduced-motion: reduce) { .decor .fl { animation: none; } }
+/* the work section is a full width box, so clicks in the room beside a narrower card fall through to the flowers */
+/* a section's box is mostly empty grass, so it lets clicks through to the route under it and only its cards and
+   headings take them. Contact's grid is the same: two cards with open ground beside and under them */
+#page .sect, #page .sect-body, #page .contact-grid { pointer-events: none; }
+#page .sect > *, #page .sect-body > *, #page .contact-grid > * { pointer-events: auto; }
+#page .sect > .sect-body, #page .sect-body > .contact-grid { pointer-events: none; }
+/* the footer's the same, Link and the cucco run through it but only the way back up is a button */
+#page .page-foot { pointer-events: none; }
+#page .page-foot .to-desktop { pointer-events: auto; filter: var(--chip-shadow); }
+#page #work .sect-body { position: relative; }
+
+/* Nexus gets the pink off its thumbnail for its title */
+.project--nexus .project-title { color: #c9546f; }
+:root.dark .project--nexus .project-title { color: #f68ea2; }
+/* down on the page it's ArmyOfOne's size, mirrored so the pitch is first and the video's on the right */
+#page .project--feature.project--nexus { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }
+#page .project--nexus .feature-side { grid-column: 1; grid-row: 1; }
+#page .project--nexus .feature-main { grid-column: 2; grid-row: 1; }
+/* nudged right of ArmyOfOne so they zigzag down the route instead of stacking. it's a shift, not a squeeze, so it
+   only goes as far as the room past the column allows and never off the edge of the screen */
+@media (min-width: 1101px) {
+  #page .project--feature.project--nexus { position: relative; left: clamp(0px, calc((100vw - 1060px) / 2 - 32px), calc(var(--c) * 40)); }
+}
+/* real grass between the two cards, for the garden path and so they stop crowding each other */
+#page .project--feature + .project--feature.project--nexus { margin-top: calc(var(--c) * 20); }
 
 /* the same DS style screen grid that's baked into the desktop art: soft dark columns, fainter rows, one cell a pixel */
 /* the route doesn't make its own layer, so the grid can sit up at z-index 1 over the grass (which comes last in the
@@ -766,11 +839,17 @@ body { overflow: visible; background: var(--page-bg); }
 :root.dark .route::after { --gx: 0.2; --gy: 0.1; }
 /* below the desktop it's a plain, readable site on top of the route. the playful window stuff stays up there */
 #page {
-  --card: rgba(252, 248, 240, 0.95); --card-edge: rgba(60, 40, 20, 0.14); --card-shadow: 0 18px 40px rgba(20, 50, 40, 0.22);
+  /* cards cast the flat, hard edged shadow HGSS buildings do, down and to the right on whole cells, the same tint as
+     the Pokémon's shadows so the whole route reads as lit by one sun. it's a drop-shadow and not a box-shadow so it
+     follows the stepped corners, a box-shadow left the grass peeking through the notch at the bottom right. the little
+     chips are signposts, not buildings, so theirs is a faint cell tucked right under them */
+  --card: rgba(252, 248, 240, 0.95); --card-edge: rgba(60, 40, 20, 0.14);
+  --shade: rgba(8, 24, 26, 0.24); --card-shadow: drop-shadow(calc(var(--c) * 3) calc(var(--c) * 2) 0 var(--shade));
+  --chip-shade: rgba(8, 24, 26, 0.13); --chip-shadow: drop-shadow(0 var(--c) 0 var(--chip-shade));
   --muted: rgba(29, 27, 22, 0.62); --frame: url("assets/ui/frame-day.svg");
 }
 :root.dark #page {
-  --card: rgba(13, 21, 38, 0.93); --card-edge: rgba(160, 190, 255, 0.16); --card-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+  --card: rgba(13, 21, 38, 0.93); --card-edge: rgba(160, 190, 255, 0.16); --shade: rgba(0, 8, 14, 0.36); --chip-shade: rgba(0, 8, 14, 0.22);
   --muted: rgba(232, 240, 255, 0.6); --frame: url("assets/ui/frame-night.svg");
 }
 /* corners are pixel steps instead of curves, so the UI is drawn on the same grid idea as the art under it. the boxes
@@ -801,14 +880,13 @@ body { overflow: visible; background: var(--page-bg); }
 #contact { margin-right: calc(var(--room) - var(--lean) * 0.5); margin-left: auto; }
 /* a bit more air before Contact, it's the last stop */
 #about { margin-bottom: 190px; }
-#work.demo-wide { margin-left: auto; }
 .sect:not(.seen) { opacity: 0; transform: translateY(24px); }
 .sect-body { position: relative; }
 
 /* titles sit right on the grass in a chip of their own */
 .sect-bar {
   display: inline-flex; align-items: baseline; margin: 0 0 22px; padding: 12px 24px 13px;
-  box-shadow: var(--card-shadow);
+  filter: var(--chip-shadow);
 }
 .sect-bar h2 { font-size: 30px; letter-spacing: 0.03em; }
 
@@ -818,12 +896,12 @@ body { overflow: visible; background: var(--page-bg); }
 #page .reveal.in { opacity: 1; transform: none; }
 /* the cards */
 #page :is(.project--feature, .project-row, .pixel-card) {
-  box-shadow: var(--card-shadow);
-  padding: 30px 34px; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  filter: var(--card-shadow);
+  padding: 30px 34px;
 }
 /* little labels on the grass between cards */
 #page :is(.list-head, .see-more) {
-  display: inline-block; margin: 0 0 14px; padding: 6px 14px; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15);
+  display: inline-block; margin: 0 0 14px; padding: 6px 14px; filter: var(--chip-shadow);
 }
 #page .list-head:not(.list-head--first) { margin-top: 34px; }
 #page .see-more { margin-top: 18px; }
@@ -842,14 +920,20 @@ body { overflow: visible; background: var(--page-bg); }
 #page .feature-side > .project-actions { margin: 16px 0 26px; }
 #page .feature-side > .project-sub { margin: 0 0 6px; }
 #page .feature-side > .project-points { margin: 0; }
+/* down here each one is its own card, so no line, just room */
+#page .project--feature + .project--feature { margin-top: 22px; padding-top: 30px; border-top: 0; }
 #page .project-row { grid-template-columns: 220px 1fr; gap: 26px; }
 
-/* Try the live demo, down here: the card spreads into the empty space either side, the pitch slides into a column on
+/* Try the live demo, down here: the card alone spreads into the empty space either side, the pitch slides into a column on
    the left and the demo opens big on the right, right in the page */
-#work { transition: opacity 0.6s ease, transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1), max-width 0.5s cubic-bezier(0.2, 0.7, 0.2, 1); }
-#work.demo-wide { max-width: min(1680px, 100%); }
+#work { transition: opacity 0.6s ease, transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1); }
+#page .project--feature { transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1), height 0.5s cubic-bezier(0.4, 0, 0.2, 1), margin-left 0.5s cubic-bezier(0.4, 0, 0.2, 1), left 0.5s cubic-bezier(0.4, 0, 0.2, 1); }
+/* sized by its border box, so the px widths and heights the morph hands it are the size it actually ends up */
+#page .project--feature { box-sizing: border-box; }
+/* nothing inside shows while the box changes shape, the lines come back once it's settled */
+#page .project--feature[data-morphing] :is(.feature-side, .feature-main) > * { opacity: 0; }
 #page .demo-inline { display: none; overflow: hidden; }
-#page .project--feature.demo-open { grid-template-columns: 320px minmax(0, 1fr); }
+#page .project--feature.demo-open, #page .project--feature.project--nexus.demo-open { grid-template-columns: 320px minmax(0, 1fr); }
 #page .demo-open .feature-side { grid-column: 1; }
 #page .demo-open .feature-main { grid-column: 2; }
 #page .demo-open .feature-main > :is(.project-video, .project-blurb) { display: none; }
@@ -874,7 +958,7 @@ html.hold-scroll { overflow: hidden; }
 
 /* Contact: the form, and beside it the other places to find me as rows with their handles */
 .contact-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
-.contact-links { padding: 14px; box-shadow: var(--card-shadow); }
+.contact-links { padding: 14px; filter: var(--card-shadow); }
 .contact-links .links-grid { flex-direction: column; align-items: stretch; gap: 4px; padding: 0; }
 .contact-links .link-tile { flex-direction: row; justify-content: flex-start; gap: 14px; padding: 10px; color: var(--ink); }
 .contact-links .link-tile:hover { background: rgba(127, 127, 127, 0.14); }
@@ -902,16 +986,15 @@ html.hold-scroll { overflow: hidden; }
 .page-foot .chase-layer { left: -24px; right: -24px; bottom: calc(var(--c) * -21); }
 .page-foot .runner.cucco i { width: calc(var(--cu) * 16); height: calc(var(--cu) * 19); background-size: calc(var(--cu) * 208) 100%; }
 .page-foot .runner.link i { width: calc(var(--cu) * 48); height: calc(var(--cu) * 44); background-size: calc(var(--cu) * 384) 100%; margin-bottom: calc(var(--cu) * -13); }
-.page-foot .runner::after { bottom: calc(var(--cu) * -1.5); width: calc(var(--cu) * 13); height: calc(var(--cu) * 3); margin-left: calc(var(--cu) * -6.5); }
-.page-foot .runner.link::after { width: calc(var(--cu) * 15); margin-left: calc(var(--cu) * -7.5); }
+.page-foot .runner::after { bottom: calc(var(--cu) * -2); width: calc(var(--cu) * 12); height: calc(var(--cu) * 4); margin-left: calc(var(--cu) * -6); }
+.page-foot .runner.link::after { width: calc(var(--cu) * 14); margin-left: calc(var(--cu) * -7); }
 .to-desktop { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; color: var(--ink); font-family: 'DotGothic16', sans-serif; font-size: 15px; text-decoration: none; cursor: var(--glove); }
 .to-desktop .arrow { display: inline-block; animation: hop 1s linear infinite reverse; }
 
 /* a slim bar for the sections that shows up once you're down here, with the one you're in lit */
 .page-nav {
   position: fixed; top: 14px; left: 50%; z-index: 500; display: flex; gap: 4px; padding: 6px;
-  box-shadow: var(--card-shadow);
-  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  filter: var(--card-shadow);
   transform: translate(-50%, -140%); opacity: 0; transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.25s ease;
 }
 /* tabbing into it brings it out even up on the desktop. that's :focus-visible and not :focus-within, which a mouse
