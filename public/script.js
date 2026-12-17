@@ -1894,8 +1894,8 @@
       const box = (el, top, up, pad) => ({ l: el.offsetLeft - pad, r: el.offsetLeft + el.offsetWidth + pad, t: top - up, b: top + el.offsetHeight + pad });
       const cards = [...page.querySelectorAll(".sect")].map((s) => box(s, s.offsetTop - off, 2 * c, 2 * c)).sort((a, b) => a.t - b.t);
       if (!cards.length) return [];
-      // flower beds aren't in the way, they walk right over them like in Floaroma
-      const spots = [...grassLayer.children].filter((p) => !p.matches(".decor")).map((p) => box(p, p.offsetTop, (p.matches(".pond") ? 52 : 14) * c, 2 * c));
+      // flower beds aren't in the way, they walk right over them like in Floaroma. the Triforce is, that's Shaymin's
+      const spots = [...grassLayer.children].filter((p) => !p.matches(".decor:not(.triforce)")).map((p) => box(p, p.offsetTop, (p.matches(".pond") ? 52 : 14) * c, 2 * c));
       const floor = foot.offsetTop - off - 4 * c, half = 16 * c, found = [];
       [...cards, { t: floor }].forEach((next, i, all) => {
         if (!i) return;
